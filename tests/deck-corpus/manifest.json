@@ -1,0 +1,275 @@
+{
+  "schemaVersion": "1.0.0",
+  "corpusVersion": "2026-12-04.1",
+  "generatedAt": "2026-12-04T09:11:03.433Z",
+  "acceptancePolicy": {
+    "minimumEntries": 10,
+    "requiredSplits": [
+      "development",
+      "calibration",
+      "holdout"
+    ]
+  },
+  "entries": [
+    {
+      "id": "eldrazi-unbound-cmm",
+      "name": "Eldrazi Unbound",
+      "format": "commander",
+      "deckFile": "decks/official-precons/eldrazi-unbound-cmm.txt",
+      "visibility": "public",
+      "split": "development",
+      "tags": [
+        "official-precon",
+        "colorless",
+        "big-mana"
+      ],
+      "origin": {
+        "kind": "official-precon",
+        "provider": "mtgjson",
+        "sourceUrl": "https://mtgjson.com/api/v5/decks/EldraziUnbound_CMM.json",
+        "retrievedAt": "2026-08-18T08:15:40.588Z",
+        "dataVersion": "5.3.0+20260817",
+        "license": "MIT"
+      },
+      "expected": {
+        "commanderCount": 1,
+        "totalCardCount": 100,
+        "unresolvedCardCount": 0
+      }
+    },
+    {
+      "id": "enduring-enchantments-cmm",
+      "name": "Enduring Enchantments",
+      "format": "commander",
+      "deckFile": "decks/official-precons/enduring-enchantments-cmm.txt",
+      "visibility": "public",
+      "split": "development",
+      "tags": [
+        "official-precon",
+        "enchantments",
+        "graveyard"
+      ],
+      "origin": {
+        "kind": "official-precon",
+        "provider": "mtgjson",
+        "sourceUrl": "https://mtgjson.com/api/v5/decks/EnduringEnchantments_CMM.json",
+        "retrievedAt": "2026-08-18T08:15:40.588Z",
+        "dataVersion": "5.3.0+20260817",
+        "license": "MIT"
+      },
+      "expected": {
+        "commanderCount": 1,
+        "totalCardCount": 100,
+        "unresolvedCardCount": 0
+      }
+    },
+    {
+      "id": "planeswalker-party-cmm",
+      "name": "Planeswalker Party",
+      "format": "commander",
+      "deckFile": "decks/official-precons/planeswalker-party-cmm.txt",
+      "visibility": "public",
+      "split": "development",
+      "tags": [
+        "official-precon",
+        "planeswalkers",
+        "tokens"
+      ],
+      "origin": {
+        "kind": "official-precon",
+        "provider": "mtgjson",
+        "sourceUrl": "https://mtgjson.com/api/v5/decks/PlaneswalkerParty_CMM.json",
+        "retrievedAt": "2026-08-18T08:15:40.588Z",
+        "dataVersion": "5.3.0+20260817",
+        "license": "MIT"
+      },
+      "expected": {
+        "commanderCount": 1,
+        "totalCardCount": 100,
+        "unresolvedCardCount": 0
+      }
+    },
+    {
+      "id": "sliver-swarm-cmm",
+      "name": "Sliver Swarm",
+      "format": "commander",
+      "deckFile": "decks/official-precons/sliver-swarm-cmm.txt",
+      "visibility": "public",
+      "split": "development",
+      "tags": [
+        "official-precon",
+        "five-color",
+        "typal"
+      ],
+      "origin": {
+        "kind": "official-precon",
+        "provider": "mtgjson",
+        "sourceUrl": "https://mtgjson.com/api/v5/decks/SliverSwarm_CMM.json",
+        "retrievedAt": "2026-08-18T08:15:40.588Z",
+        "dataVersion": "5.3.0+20260817",
+        "license": "MIT"
+      },
+      "expected": {
+        "commanderCount": 1,
+        "totalCardCount": 100,
+        "unresolvedCardCount": 0
+      }
+    },
+    {
+      "id": "veloci-ramp-tor-lcc",
+      "name": "Veloci-Ramp-Tor",
+      "format": "commander",
+      "deckFile": "decks/official-precons/veloci-ramp-tor-lcc.txt",
+      "visibility": "public",
+      "split": "development",
+      "tags": [
+        "official-precon",
+        "dinosaurs",
+        "ramp"
+      ],
+      "origin": {
+        "kind": "official-precon",
+        "provider": "mtgjson",
+        "sourceUrl": "https://mtgjson.com/api/v5/decks/VelociRampTor_LCC.json",
+        "retrievedAt": "2026-08-18T08:15:40.588Z",
+        "dataVersion": "5.3.0+20260817",
+        "license": "MIT"
+      },
+      "expected": {
+        "commanderCount": 1,
+        "totalCardCount": 100,
+        "unresolvedCardCount": 0
+      }
+    },
+    {
+      "id": "quick-draw-otc",
+      "name": "Quick Draw",
+      "format": "commander",
+      "deckFile": "decks/official-precons/quick-draw-otc.txt",
+      "visibility": "public",
+      "split": "development",
+      "tags": [
+        "official-precon",
+        "spellslinger",
+        "tempo"
+      ],
+      "origin": {
+        "kind": "official-precon",
+        "provider": "mtgjson",
+        "sourceUrl": "https://mtgjson.com/api/v5/decks/QuickDraw_OTC.json",
+        "retrievedAt": "2026-08-18T08:15:40.588Z",
+        "dataVersion": "5.3.0+20260817",
+        "license": "MIT"
+      },
+      "expected": {
+        "commanderCount": 1,
+        "totalCardCount": 100,
+        "unresolvedCardCount": 0
+      }
+    },
+    {
+      "id": "revenant-recon-mkc",
+      "name": "Revenant Recon",
+      "format": "commander",
+      "deckFile": "decks/official-precons/revenant-recon-mkc.txt",
+      "visibility": "public",
+      "split": "calibration",
+      "tags": [
+        "official-precon",
+        "graveyard",
+        "surveil"
+      ],
+      "origin": {
+        "kind": "official-precon",
+        "provider": "mtgjson",
+        "sourceUrl": "https://mtgjson.com/api/v5/decks/RevenantRecon_MKC.json",
+        "retrievedAt": "2026-08-18T08:15:40.588Z",
+        "dataVersion": "5.3.0+20260817",
+        "license": "MIT"
+      },
+      "expected": {
+        "commanderCount": 1,
+        "totalCardCount": 100,
+        "unresolvedCardCount": 0
+      }
+    },
+    {
+      "id": "deep-clue-sea-mkc",
+      "name": "Deep Clue Sea",
+      "format": "commander",
+      "deckFile": "decks/official-precons/deep-clue-sea-mkc.txt",
+      "visibility": "public",
+      "split": "calibration",
+      "tags": [
+        "official-precon",
+        "artifacts",
+        "tokens"
+      ],
+      "origin": {
+        "kind": "official-precon",
+        "provider": "mtgjson",
+        "sourceUrl": "https://mtgjson.com/api/v5/decks/DeepClueSea_MKC.json",
+        "retrievedAt": "2026-08-18T08:15:40.588Z",
+        "dataVersion": "5.3.0+20260817",
+        "license": "MIT"
+      },
+      "expected": {
+        "commanderCount": 1,
+        "totalCardCount": 100,
+        "unresolvedCardCount": 0
+      }
+    },
+    {
+      "id": "mutant-menace-pip",
+      "name": "Mutant Menace",
+      "format": "commander",
+      "deckFile": "decks/official-precons/mutant-menace-pip.txt",
+      "visibility": "public",
+      "split": "holdout",
+      "tags": [
+        "official-precon",
+        "counters",
+        "mill"
+      ],
+      "origin": {
+        "kind": "official-precon",
+        "provider": "mtgjson",
+        "sourceUrl": "https://mtgjson.com/api/v5/decks/MutantMenace_PIP.json",
+        "retrievedAt": "2026-08-18T08:15:40.588Z",
+        "dataVersion": "5.3.0+20260817",
+        "license": "MIT"
+      },
+      "expected": {
+        "commanderCount": 1,
+        "totalCardCount": 100,
+        "unresolvedCardCount": 0
+      }
+    },
+    {
+      "id": "hail-caesar-pip",
+      "name": "Hail, Caesar",
+      "format": "commander",
+      "deckFile": "decks/official-precons/hail-caesar-pip.txt",
+      "visibility": "public",
+      "split": "holdout",
+      "tags": [
+        "official-precon",
+        "tokens",
+        "aristocrats"
+      ],
+      "origin": {
+        "kind": "official-precon",
+        "provider": "mtgjson",
+        "sourceUrl": "https://mtgjson.com/api/v5/decks/HailCaesar_PIP.json",
+        "retrievedAt": "2026-08-18T08:15:40.588Z",
+        "dataVersion": "5.3.0+20260817",
+        "license": "MIT"
+      },
+      "expected": {
+        "commanderCount": 1,
+        "totalCardCount": 100,
+        "unresolvedCardCount": 0
+      }
+    }
+  ]
+}

@@ -1,0 +1,2358 @@
+{
+  "schemaVersion": "ProjectImplementationMap@1",
+  "scopes": [
+    "src",
+    "scripts",
+    "tests"
+  ],
+  "modules": {
+    "data": {
+      "title": "数据基础",
+      "documentation": "docs/modules/data-foundation/IMPLEMENTATION.md"
+    },
+    "management": {
+      "title": "套牌管理",
+      "documentation": "docs/modules/deck-management/IMPLEMENTATION.md"
+    },
+    "basic": {
+      "title": "基础信息分析",
+      "documentation": "docs/modules/deck-analysis/01-basic-analysis/IMPLEMENTATION.md"
+    },
+    "initial": {
+      "title": "初步计划",
+      "documentation": "docs/modules/deck-analysis/02-advanced-analysis/initial-plan/IMPLEMENTATION.md"
+    },
+    "combos": {
+      "title": "组合技分析",
+      "documentation": "docs/modules/deck-analysis/02-advanced-analysis/combos/IMPLEMENTATION.md"
+    },
+    "synergy": {
+      "title": "协同与机制",
+      "documentation": "docs/modules/deck-analysis/02-advanced-analysis/synergies/IMPLEMENTATION.md"
+    },
+    "review": {
+      "title": "综合复核与评估",
+      "documentation": "docs/modules/deck-analysis/03-review-and-evaluation/IMPLEMENTATION.md"
+    },
+    "report": {
+      "title": "报告与分析包",
+      "documentation": "docs/modules/deck-analysis/04-report/IMPLEMENTATION.md"
+    },
+    "assistant": {
+      "title": "智能辅助",
+      "documentation": "docs/modules/assistant/IMPLEMENTATION.md"
+    },
+    "workflow": {
+      "title": "工作流与证据",
+      "documentation": "docs/modules/workflow-and-evidence/IMPLEMENTATION.md"
+    }
+  },
+  "compatibilityExports": [
+    {
+      "from": "src/lib/card-dataset-location.ts",
+      "to": "src/modules/data-foundation/card-dataset-location.ts"
+    },
+    {
+      "from": "src/lib/scryfall-card-data.ts",
+      "to": "src/modules/data-foundation/scryfall-card-data.ts"
+    },
+    {
+      "from": "src/lib/deck-template-selection.ts",
+      "to": "src/modules/deck-management/deck-template-selection.ts"
+    },
+    {
+      "from": "src/lib/scryfall-resources.ts",
+      "to": "src/modules/data-foundation/scryfall-resources.ts"
+    },
+    {
+      "from": "src/lib/import/deck-input.ts",
+      "to": "src/modules/deck-management/import/deck-input.ts"
+    },
+    {
+      "from": "src/lib/import/deck-export-profiles.ts",
+      "to": "src/modules/deck-management/import/deck-export-profiles.ts"
+    }
+  ],
+  "files": [
+    {
+      "path": "scripts/activate-card-data.ts",
+      "moduleId": "data",
+      "role": "command",
+      "placement": "provenance-sensitive-original"
+    },
+    {
+      "path": "scripts/bench-hard10-m1-m4.ts",
+      "moduleId": "report",
+      "role": "script",
+      "placement": "module-owned"
+    },
+    {
+      "path": "scripts/check-analysis-independent-chain.ts",
+      "moduleId": "workflow",
+      "role": "command",
+      "placement": "provenance-sensitive-original"
+    },
+    {
+      "path": "scripts/check-analysis-s22-gate.ts",
+      "moduleId": "synergy",
+      "role": "command",
+      "placement": "provenance-sensitive-original"
+    },
+    {
+      "path": "scripts/check-independent-analysis-fixture-gate.ts",
+      "moduleId": "workflow",
+      "role": "command",
+      "placement": "provenance-sensitive-original"
+    },
+    {
+      "path": "scripts/check-model-provider.ts",
+      "moduleId": "workflow",
+      "role": "command",
+      "placement": "provenance-sensitive-original"
+    },
+    {
+      "path": "scripts/compare-v1-v2-analysis.ts",
+      "moduleId": "workflow",
+      "role": "script",
+      "placement": "shared-original"
+    },
+    {
+      "path": "scripts/db-query.ts",
+      "moduleId": "workflow",
+      "role": "command",
+      "placement": "provenance-sensitive-original"
+    },
+    {
+      "path": "scripts/dev-analysis-v2-driver.ts",
+      "moduleId": "report",
+      "role": "script",
+      "placement": "preserved-source"
+    },
+    {
+      "path": "scripts/fetch-deck-corpus.ts",
+      "moduleId": "workflow",
+      "role": "command",
+      "placement": "provenance-sensitive-original"
+    },
+    {
+      "path": "scripts/fetch-scryfall-resources.ts",
+      "moduleId": "data",
+      "role": "command",
+      "placement": "provenance-sensitive-original"
+    },
+    {
+      "path": "scripts/fetch-scryfall.ts",
+      "moduleId": "data",
+      "role": "command",
+      "placement": "provenance-sensitive-original"
+    },
+    {
+      "path": "scripts/lib/independent-analysis-gate.ts",
+      "moduleId": "workflow",
+      "role": "command-support",
+      "placement": "provenance-sensitive-original"
+    },
+    {
+      "path": "scripts/pox-npm.ps1",
+      "moduleId": "workflow",
+      "role": "command",
+      "placement": "provenance-sensitive-original"
+    },
+    {
+      "path": "scripts/run-module3-v2-review.ts",
+      "moduleId": "review",
+      "role": "command",
+      "placement": "module-owned"
+    },
+    {
+      "path": "scripts/run-module4-v2-report.ts",
+      "moduleId": "report",
+      "role": "script",
+      "placement": "preserved-source"
+    },
+    {
+      "path": "scripts/sync-mana-symbols.ts",
+      "moduleId": "data",
+      "role": "command",
+      "placement": "provenance-sensitive-original"
+    },
+    {
+      "path": "scripts/test-deck-corpus.ts",
+      "moduleId": "workflow",
+      "role": "command",
+      "placement": "provenance-sensitive-original"
+    },
+    {
+      "path": "scripts/test-deck-workbench.ts",
+      "moduleId": "management",
+      "role": "command",
+      "placement": "provenance-sensitive-original"
+    },
+    {
+      "path": "scripts/test-moxfield-playwright.ts",
+      "moduleId": "workflow",
+      "role": "command",
+      "placement": "provenance-sensitive-original"
+    },
+    {
+      "path": "scripts/verify-capability-projection.ts",
+      "moduleId": "data",
+      "role": "command",
+      "placement": "module-owned"
+    },
+    {
+      "path": "scripts/verify-frozen-analysis-node.ts",
+      "moduleId": "workflow",
+      "role": "command",
+      "placement": "provenance-sensitive-original"
+    },
+    {
+      "path": "scripts/verify-project-structure.mjs",
+      "moduleId": "workflow",
+      "role": "command",
+      "placement": "shared-original"
+    },
+    {
+      "path": "scripts/workbench-autosave-scenario.ts",
+      "moduleId": "management",
+      "role": "command",
+      "placement": "provenance-sensitive-original"
+    },
+    {
+      "path": "scripts/workbench-grid-scenario.ts",
+      "moduleId": "management",
+      "role": "command",
+      "placement": "provenance-sensitive-original"
+    },
+    {
+      "path": "scripts/workbench-management-scenarios.ts",
+      "moduleId": "management",
+      "role": "command",
+      "placement": "provenance-sensitive-original"
+    },
+    {
+      "path": "src/app/api/cards/details/route.ts",
+      "moduleId": "data",
+      "role": "next-entry",
+      "placement": "framework-convention"
+    },
+    {
+      "path": "src/app/api/cards/printings/route.ts",
+      "moduleId": "data",
+      "role": "next-entry",
+      "placement": "framework-convention"
+    },
+    {
+      "path": "src/app/api/cards/search/route.ts",
+      "moduleId": "data",
+      "role": "next-entry",
+      "placement": "framework-convention"
+    },
+    {
+      "path": "src/app/api/cards/version/route.ts",
+      "moduleId": "data",
+      "role": "next-entry",
+      "placement": "framework-convention"
+    },
+    {
+      "path": "src/app/api/decks/import-moxfield/route.test.ts",
+      "moduleId": "management",
+      "role": "test",
+      "placement": "framework-convention"
+    },
+    {
+      "path": "src/app/api/decks/import-moxfield/route.ts",
+      "moduleId": "management",
+      "role": "next-entry",
+      "placement": "framework-convention"
+    },
+    {
+      "path": "src/app/api/decks/import/route.test.ts",
+      "moduleId": "management",
+      "role": "test",
+      "placement": "framework-convention"
+    },
+    {
+      "path": "src/app/api/decks/import/route.ts",
+      "moduleId": "management",
+      "role": "next-entry",
+      "placement": "framework-convention"
+    },
+    {
+      "path": "src/app/api/decks/resolve/route.test.ts",
+      "moduleId": "management",
+      "role": "test",
+      "placement": "framework-convention"
+    },
+    {
+      "path": "src/app/api/decks/resolve/route.ts",
+      "moduleId": "management",
+      "role": "next-entry",
+      "placement": "framework-convention"
+    },
+    {
+      "path": "src/app/cards/page.tsx",
+      "moduleId": "data",
+      "role": "next-entry",
+      "placement": "framework-convention"
+    },
+    {
+      "path": "src/app/decks/[id]/page.tsx",
+      "moduleId": "management",
+      "role": "next-entry",
+      "placement": "framework-convention"
+    },
+    {
+      "path": "src/app/favicon.ico",
+      "moduleId": "workflow",
+      "role": "next-entry",
+      "placement": "framework-convention"
+    },
+    {
+      "path": "src/app/globals.css",
+      "moduleId": "workflow",
+      "role": "next-entry",
+      "placement": "framework-convention"
+    },
+    {
+      "path": "src/app/layout.tsx",
+      "moduleId": "workflow",
+      "role": "next-entry",
+      "placement": "framework-convention"
+    },
+    {
+      "path": "src/app/page.tsx",
+      "moduleId": "management",
+      "role": "next-entry",
+      "placement": "framework-convention"
+    },
+    {
+      "path": "src/app/workbench.css",
+      "moduleId": "management",
+      "role": "next-entry",
+      "placement": "framework-convention"
+    },
+    {
+      "path": "src/legacy/data-foundation/card-printings.ts",
+      "moduleId": "data",
+      "role": "implementation",
+      "placement": "legacy-isolated"
+    },
+    {
+      "path": "src/lib/__tests__/cards.test.ts",
+      "moduleId": "data",
+      "role": "test",
+      "placement": "provenance-sensitive-original"
+    },
+    {
+      "path": "src/lib/__tests__/d10-card-facts-upgrade.test.ts",
+      "moduleId": "basic",
+      "role": "test",
+      "placement": "shared-original"
+    },
+    {
+      "path": "src/lib/__tests__/d11-official-oracle-tags.test.ts",
+      "moduleId": "basic",
+      "role": "test",
+      "placement": "shared-original"
+    },
+    {
+      "path": "src/lib/__tests__/d11-rule-classification-integrity.test.ts",
+      "moduleId": "basic",
+      "role": "test",
+      "placement": "shared-original"
+    },
+    {
+      "path": "src/lib/__tests__/d11-rule-classification.test.ts",
+      "moduleId": "basic",
+      "role": "test",
+      "placement": "provenance-sensitive-original"
+    },
+    {
+      "path": "src/lib/__tests__/d12-mana-layout.test.ts",
+      "moduleId": "basic",
+      "role": "test",
+      "placement": "shared-original"
+    },
+    {
+      "path": "src/lib/__tests__/deck.test.ts",
+      "moduleId": "management",
+      "role": "test",
+      "placement": "provenance-sensitive-original"
+    },
+    {
+      "path": "src/lib/__tests__/fixtures/moxfield-nine-fingers.txt",
+      "moduleId": "workflow",
+      "role": "validation-data",
+      "placement": "shared-original"
+    },
+    {
+      "path": "src/lib/__tests__/fixtures/moxfield-plain-frodo-sam.txt",
+      "moduleId": "workflow",
+      "role": "validation-data",
+      "placement": "shared-original"
+    },
+    {
+      "path": "src/lib/__tests__/fixtures/moxfield-sample.txt",
+      "moduleId": "workflow",
+      "role": "validation-data",
+      "placement": "shared-original"
+    },
+    {
+      "path": "src/lib/__tests__/fixtures/mtgch-kraum-tymna.txt",
+      "moduleId": "workflow",
+      "role": "validation-data",
+      "placement": "shared-original"
+    },
+    {
+      "path": "src/lib/__tests__/fixtures/mtgso-sefris.txt",
+      "moduleId": "workflow",
+      "role": "validation-data",
+      "placement": "shared-original"
+    },
+    {
+      "path": "src/lib/__tests__/fixtures/plain-text-sample.txt",
+      "moduleId": "workflow",
+      "role": "validation-data",
+      "placement": "shared-original"
+    },
+    {
+      "path": "src/lib/__tests__/i01-deck-ingest.test.ts",
+      "moduleId": "basic",
+      "role": "test",
+      "placement": "shared-original"
+    },
+    {
+      "path": "src/lib/__tests__/i02-i04-node-hardening.test.ts",
+      "moduleId": "basic",
+      "role": "test",
+      "placement": "shared-original"
+    },
+    {
+      "path": "src/lib/__tests__/llm-corpus-selection.test.ts",
+      "moduleId": "workflow",
+      "role": "test",
+      "placement": "shared-original"
+    },
+    {
+      "path": "src/lib/__tests__/mana-analysis.test.ts",
+      "moduleId": "basic",
+      "role": "test",
+      "placement": "provenance-sensitive-original"
+    },
+    {
+      "path": "src/lib/__tests__/mana-fixtures.test.ts",
+      "moduleId": "basic",
+      "role": "test",
+      "placement": "provenance-sensitive-original"
+    },
+    {
+      "path": "src/lib/__tests__/model-provider-config.test.ts",
+      "moduleId": "workflow",
+      "role": "test",
+      "placement": "shared-original"
+    },
+    {
+      "path": "src/lib/__tests__/model-provider-contracts.test.ts",
+      "moduleId": "workflow",
+      "role": "test",
+      "placement": "shared-original"
+    },
+    {
+      "path": "src/lib/__tests__/mtgjson-deck-corpus.test.ts",
+      "moduleId": "workflow",
+      "role": "test",
+      "placement": "shared-original"
+    },
+    {
+      "path": "src/lib/__tests__/openai-compatible-model-provider.test.ts",
+      "moduleId": "workflow",
+      "role": "test",
+      "placement": "shared-original"
+    },
+    {
+      "path": "src/lib/__tests__/owner-export-integration.test.ts",
+      "moduleId": "workflow",
+      "role": "test",
+      "placement": "shared-original"
+    },
+    {
+      "path": "src/lib/__tests__/phase3-gate-selection.test.ts",
+      "moduleId": "workflow",
+      "role": "test",
+      "placement": "shared-original"
+    },
+    {
+      "path": "src/lib/__tests__/phase3-gate1-artifact.test.ts",
+      "moduleId": "workflow",
+      "role": "test",
+      "placement": "shared-original"
+    },
+    {
+      "path": "src/lib/__tests__/phase4-frozen-vertical.test.ts",
+      "moduleId": "workflow",
+      "role": "test",
+      "placement": "shared-original"
+    },
+    {
+      "path": "src/lib/__tests__/phase5-policy.test.ts",
+      "moduleId": "review",
+      "role": "test",
+      "placement": "shared-original"
+    },
+    {
+      "path": "src/lib/__tests__/phase6-run-contracts.test.ts",
+      "moduleId": "workflow",
+      "role": "test",
+      "placement": "shared-original"
+    },
+    {
+      "path": "src/lib/__tests__/plist-resolution.test.ts",
+      "moduleId": "workflow",
+      "role": "test",
+      "placement": "shared-original"
+    },
+    {
+      "path": "src/lib/__tests__/printing-face-render.test.ts",
+      "moduleId": "data",
+      "role": "test",
+      "placement": "shared-original"
+    },
+    {
+      "path": "src/lib/__tests__/private-deck-corpus.test.ts",
+      "moduleId": "workflow",
+      "role": "test",
+      "placement": "shared-original"
+    },
+    {
+      "path": "src/lib/__tests__/repository-scope.test.ts",
+      "moduleId": "workflow",
+      "role": "test",
+      "placement": "shared-original"
+    },
+    {
+      "path": "src/lib/__tests__/role-taxonomy.test.ts",
+      "moduleId": "workflow",
+      "role": "test",
+      "placement": "shared-original"
+    },
+    {
+      "path": "src/lib/__tests__/scryfall-card-data.test.ts",
+      "moduleId": "data",
+      "role": "test",
+      "placement": "shared-original"
+    },
+    {
+      "path": "src/lib/__tests__/scryfall-oracle-tags-integrity.test.ts",
+      "moduleId": "data",
+      "role": "test",
+      "placement": "shared-original"
+    },
+    {
+      "path": "src/lib/__tests__/scryfall-oracle-tags.test.ts",
+      "moduleId": "data",
+      "role": "test",
+      "placement": "provenance-sensitive-original"
+    },
+    {
+      "path": "src/lib/__tests__/scryfall-resources.test.ts",
+      "moduleId": "data",
+      "role": "test",
+      "placement": "shared-original"
+    },
+    {
+      "path": "src/lib/__tests__/workflow-contracts.test.ts",
+      "moduleId": "workflow",
+      "role": "test",
+      "placement": "shared-original"
+    },
+    {
+      "path": "src/lib/__tests__/workflow-deterministic-nodes.test.ts",
+      "moduleId": "workflow",
+      "role": "test",
+      "placement": "provenance-sensitive-original"
+    },
+    {
+      "path": "src/lib/__tests__/workflow-engine.test.ts",
+      "moduleId": "workflow",
+      "role": "test",
+      "placement": "shared-original"
+    },
+    {
+      "path": "src/lib/__tests__/workflow-output-validation.test.ts",
+      "moduleId": "workflow",
+      "role": "test",
+      "placement": "shared-original"
+    },
+    {
+      "path": "src/lib/__tests__/workflow-run-contracts.test.ts",
+      "moduleId": "workflow",
+      "role": "test",
+      "placement": "shared-original"
+    },
+    {
+      "path": "src/lib/__tests__/workflow-sqlite-store.test.ts",
+      "moduleId": "workflow",
+      "role": "test",
+      "placement": "provenance-sensitive-original"
+    },
+    {
+      "path": "src/lib/__tests__/workflow-v1.test.ts",
+      "moduleId": "workflow",
+      "role": "test",
+      "placement": "shared-original"
+    },
+    {
+      "path": "src/lib/analysis-feasibility/finite-access-policy.test.ts",
+      "moduleId": "review",
+      "role": "test",
+      "placement": "provenance-sensitive-original"
+    },
+    {
+      "path": "src/lib/analysis-feasibility/finite-access-policy.ts",
+      "moduleId": "review",
+      "role": "implementation",
+      "placement": "provenance-sensitive-original"
+    },
+    {
+      "path": "src/lib/analysis-feasibility/finite-decision.test.ts",
+      "moduleId": "review",
+      "role": "test",
+      "placement": "provenance-sensitive-original"
+    },
+    {
+      "path": "src/lib/analysis-feasibility/finite-decision.ts",
+      "moduleId": "review",
+      "role": "implementation",
+      "placement": "provenance-sensitive-original"
+    },
+    {
+      "path": "src/lib/analysis-v2/__fixtures__/candidate-plan-fixture.ts",
+      "moduleId": "review",
+      "role": "implementation",
+      "placement": "provenance-sensitive-original"
+    },
+    {
+      "path": "src/lib/analysis-v2/__fixtures__/deck-context-fixture.ts",
+      "moduleId": "initial",
+      "role": "implementation",
+      "placement": "provenance-sensitive-original"
+    },
+    {
+      "path": "src/lib/analysis-v2/__fixtures__/mechanism-fixture.ts",
+      "moduleId": "synergy",
+      "role": "implementation",
+      "placement": "provenance-sensitive-original"
+    },
+    {
+      "path": "src/lib/analysis-v2/__fixtures__/online-source-fixture.ts",
+      "moduleId": "workflow",
+      "role": "implementation",
+      "placement": "provenance-sensitive-original"
+    },
+    {
+      "path": "src/lib/analysis-v2/ability-contracts.test.ts",
+      "moduleId": "workflow",
+      "role": "test",
+      "placement": "provenance-sensitive-original"
+    },
+    {
+      "path": "src/lib/analysis-v2/ability-contracts.ts",
+      "moduleId": "workflow",
+      "role": "implementation",
+      "placement": "provenance-sensitive-original"
+    },
+    {
+      "path": "src/lib/analysis-v2/ability-methods.ts",
+      "moduleId": "workflow",
+      "role": "implementation",
+      "placement": "provenance-sensitive-original"
+    },
+    {
+      "path": "src/lib/analysis-v2/agent-authoring-check.test.ts",
+      "moduleId": "workflow",
+      "role": "test",
+      "placement": "provenance-sensitive-original"
+    },
+    {
+      "path": "src/lib/analysis-v2/agent-authoring-verification.ts",
+      "moduleId": "workflow",
+      "role": "implementation",
+      "placement": "provenance-sensitive-original"
+    },
+    {
+      "path": "src/lib/analysis-v2/agent-generation-context.test.ts",
+      "moduleId": "workflow",
+      "role": "test",
+      "placement": "provenance-sensitive-original"
+    },
+    {
+      "path": "src/lib/analysis-v2/agent-generation-context.ts",
+      "moduleId": "workflow",
+      "role": "implementation",
+      "placement": "provenance-sensitive-original"
+    },
+    {
+      "path": "src/lib/analysis-v2/agent-generation-executor.test.ts",
+      "moduleId": "workflow",
+      "role": "test",
+      "placement": "provenance-sensitive-original"
+    },
+    {
+      "path": "src/lib/analysis-v2/agent-response-writer.test.ts",
+      "moduleId": "workflow",
+      "role": "test",
+      "placement": "provenance-sensitive-original"
+    },
+    {
+      "path": "src/lib/analysis-v2/agent-response-writer.ts",
+      "moduleId": "workflow",
+      "role": "implementation",
+      "placement": "provenance-sensitive-original"
+    },
+    {
+      "path": "src/lib/analysis-v2/analysis-candidate-pool.test.ts",
+      "moduleId": "review",
+      "role": "test",
+      "placement": "provenance-sensitive-original"
+    },
+    {
+      "path": "src/lib/analysis-v2/analysis-candidate-pool.ts",
+      "moduleId": "review",
+      "role": "implementation",
+      "placement": "provenance-sensitive-original"
+    },
+    {
+      "path": "src/lib/analysis-v2/candidate-plan.test.ts",
+      "moduleId": "review",
+      "role": "test",
+      "placement": "provenance-sensitive-original"
+    },
+    {
+      "path": "src/lib/analysis-v2/candidate-plan.ts",
+      "moduleId": "review",
+      "role": "implementation",
+      "placement": "provenance-sensitive-original"
+    },
+    {
+      "path": "src/lib/analysis-v2/capability-identity.test.ts",
+      "moduleId": "workflow",
+      "role": "test",
+      "placement": "provenance-sensitive-original"
+    },
+    {
+      "path": "src/lib/analysis-v2/capability-identity.ts",
+      "moduleId": "workflow",
+      "role": "implementation",
+      "placement": "provenance-sensitive-original"
+    },
+    {
+      "path": "src/lib/analysis-v2/combo-retrieval-v2.test.ts",
+      "moduleId": "combos",
+      "role": "test",
+      "placement": "provenance-sensitive-original"
+    },
+    {
+      "path": "src/lib/analysis-v2/combo-retrieval-v2.ts",
+      "moduleId": "combos",
+      "role": "implementation",
+      "placement": "provenance-sensitive-original"
+    },
+    {
+      "path": "src/lib/analysis-v2/combo-source-procedure.test.ts",
+      "moduleId": "combos",
+      "role": "test",
+      "placement": "provenance-sensitive-original"
+    },
+    {
+      "path": "src/lib/analysis-v2/combo-source-procedure.ts",
+      "moduleId": "combos",
+      "role": "implementation",
+      "placement": "provenance-sensitive-original"
+    },
+    {
+      "path": "src/lib/analysis-v2/complete-ledger-node.test.ts",
+      "moduleId": "review",
+      "role": "test",
+      "placement": "provenance-sensitive-original"
+    },
+    {
+      "path": "src/lib/analysis-v2/complete-ledger-node.ts",
+      "moduleId": "review",
+      "role": "implementation",
+      "placement": "provenance-sensitive-original"
+    },
+    {
+      "path": "src/lib/analysis-v2/deck-context-adapter.ts",
+      "moduleId": "initial",
+      "role": "implementation",
+      "placement": "provenance-sensitive-original"
+    },
+    {
+      "path": "src/lib/analysis-v2/deck-context.test.ts",
+      "moduleId": "initial",
+      "role": "test",
+      "placement": "provenance-sensitive-original"
+    },
+    {
+      "path": "src/lib/analysis-v2/deck-context.ts",
+      "moduleId": "initial",
+      "role": "implementation",
+      "placement": "provenance-sensitive-original"
+    },
+    {
+      "path": "src/lib/analysis-v2/final-ledger.test.ts",
+      "moduleId": "review",
+      "role": "test",
+      "placement": "provenance-sensitive-original"
+    },
+    {
+      "path": "src/lib/analysis-v2/final-ledger.ts",
+      "moduleId": "review",
+      "role": "implementation",
+      "placement": "provenance-sensitive-original"
+    },
+    {
+      "path": "src/lib/analysis-v2/frozen-adapters.ts",
+      "moduleId": "workflow",
+      "role": "implementation",
+      "placement": "provenance-sensitive-original"
+    },
+    {
+      "path": "src/lib/analysis-v2/frozen-node.test.ts",
+      "moduleId": "workflow",
+      "role": "test",
+      "placement": "provenance-sensitive-original"
+    },
+    {
+      "path": "src/lib/analysis-v2/frozen-node.ts",
+      "moduleId": "workflow",
+      "role": "implementation",
+      "placement": "provenance-sensitive-original"
+    },
+    {
+      "path": "src/lib/analysis-v2/frozen-source-registry.ts",
+      "moduleId": "workflow",
+      "role": "implementation",
+      "placement": "provenance-sensitive-original"
+    },
+    {
+      "path": "src/lib/analysis-v2/gate-progression.test.ts",
+      "moduleId": "workflow",
+      "role": "test",
+      "placement": "provenance-sensitive-original"
+    },
+    {
+      "path": "src/lib/analysis-v2/gate-progression.ts",
+      "moduleId": "workflow",
+      "role": "implementation",
+      "placement": "provenance-sensitive-original"
+    },
+    {
+      "path": "src/lib/analysis-v2/independent-fixture-scope.test.ts",
+      "moduleId": "workflow",
+      "role": "test",
+      "placement": "provenance-sensitive-original"
+    },
+    {
+      "path": "src/lib/analysis-v2/independent-fixture-scope.ts",
+      "moduleId": "workflow",
+      "role": "implementation",
+      "placement": "provenance-sensitive-original"
+    },
+    {
+      "path": "src/lib/analysis-v2/independent-node-adapters.ts",
+      "moduleId": "workflow",
+      "role": "implementation",
+      "placement": "provenance-sensitive-original"
+    },
+    {
+      "path": "src/lib/analysis-v2/known-combo-analysis.test.ts",
+      "moduleId": "combos",
+      "role": "test",
+      "placement": "provenance-sensitive-original"
+    },
+    {
+      "path": "src/lib/analysis-v2/known-combo-analysis.ts",
+      "moduleId": "combos",
+      "role": "implementation",
+      "placement": "provenance-sensitive-original"
+    },
+    {
+      "path": "src/lib/analysis-v2/mechanism-analysis.test.ts",
+      "moduleId": "synergy",
+      "role": "test",
+      "placement": "provenance-sensitive-original"
+    },
+    {
+      "path": "src/lib/analysis-v2/mechanism-analysis.ts",
+      "moduleId": "synergy",
+      "role": "implementation",
+      "placement": "provenance-sensitive-original"
+    },
+    {
+      "path": "src/lib/analysis-v2/mechanism-candidates.test.ts",
+      "moduleId": "synergy",
+      "role": "test",
+      "placement": "provenance-sensitive-original"
+    },
+    {
+      "path": "src/lib/analysis-v2/mechanism-candidates.ts",
+      "moduleId": "synergy",
+      "role": "implementation",
+      "placement": "provenance-sensitive-original"
+    },
+    {
+      "path": "src/lib/analysis-v2/mechanism-policy.ts",
+      "moduleId": "workflow",
+      "role": "implementation",
+      "placement": "provenance-sensitive-original"
+    },
+    {
+      "path": "src/lib/analysis-v2/online-audit-catalog.test.ts",
+      "moduleId": "review",
+      "role": "test",
+      "placement": "provenance-sensitive-original"
+    },
+    {
+      "path": "src/lib/analysis-v2/online-audit-catalog.ts",
+      "moduleId": "review",
+      "role": "implementation",
+      "placement": "provenance-sensitive-original"
+    },
+    {
+      "path": "src/lib/analysis-v2/online-audit-static.test.ts",
+      "moduleId": "review",
+      "role": "test",
+      "placement": "provenance-sensitive-original"
+    },
+    {
+      "path": "src/lib/analysis-v2/online-audit.test.ts",
+      "moduleId": "review",
+      "role": "test",
+      "placement": "provenance-sensitive-original"
+    },
+    {
+      "path": "src/lib/analysis-v2/online-audit.ts",
+      "moduleId": "review",
+      "role": "implementation",
+      "placement": "provenance-sensitive-original"
+    },
+    {
+      "path": "src/lib/analysis-v2/request-static-contract.test.ts",
+      "moduleId": "workflow",
+      "role": "test",
+      "placement": "provenance-sensitive-original"
+    },
+    {
+      "path": "src/lib/analysis-v2/request-static-contract.ts",
+      "moduleId": "workflow",
+      "role": "implementation",
+      "placement": "provenance-sensitive-original"
+    },
+    {
+      "path": "src/lib/analysis-v2/request-static-types-v2.test.ts",
+      "moduleId": "workflow",
+      "role": "test",
+      "placement": "provenance-sensitive-original"
+    },
+    {
+      "path": "src/lib/analysis-v2/request-static-types-v2.ts",
+      "moduleId": "workflow",
+      "role": "implementation",
+      "placement": "provenance-sensitive-original"
+    },
+    {
+      "path": "src/lib/analysis-v2/request-static-types.test.ts",
+      "moduleId": "workflow",
+      "role": "test",
+      "placement": "provenance-sensitive-original"
+    },
+    {
+      "path": "src/lib/analysis-v2/request-static-types.ts",
+      "moduleId": "workflow",
+      "role": "implementation",
+      "placement": "provenance-sensitive-original"
+    },
+    {
+      "path": "src/lib/analysis-v2/rule-evidence.test.ts",
+      "moduleId": "workflow",
+      "role": "test",
+      "placement": "provenance-sensitive-original"
+    },
+    {
+      "path": "src/lib/analysis-v2/rule-evidence.ts",
+      "moduleId": "workflow",
+      "role": "implementation",
+      "placement": "provenance-sensitive-original"
+    },
+    {
+      "path": "src/lib/analysis-v2/s20-abilities-v2.test.ts",
+      "moduleId": "data",
+      "role": "test",
+      "placement": "provenance-sensitive-original"
+    },
+    {
+      "path": "src/lib/analysis-v2/s20-abilities-v2.ts",
+      "moduleId": "data",
+      "role": "implementation",
+      "placement": "provenance-sensitive-original"
+    },
+    {
+      "path": "src/lib/analysis-v2/s20-abilities-v3.test.ts",
+      "moduleId": "data",
+      "role": "test",
+      "placement": "provenance-sensitive-original"
+    },
+    {
+      "path": "src/lib/analysis-v2/s20-abilities-v3.ts",
+      "moduleId": "data",
+      "role": "implementation",
+      "placement": "provenance-sensitive-original"
+    },
+    {
+      "path": "src/lib/analysis-v2/s20-abilities-v4.test.ts",
+      "moduleId": "data",
+      "role": "test",
+      "placement": "provenance-sensitive-original"
+    },
+    {
+      "path": "src/lib/analysis-v2/s20-abilities-v4.ts",
+      "moduleId": "data",
+      "role": "implementation",
+      "placement": "provenance-sensitive-original"
+    },
+    {
+      "path": "src/lib/analysis-v2/s20-abilities-v5.test.ts",
+      "moduleId": "data",
+      "role": "test",
+      "placement": "provenance-sensitive-original"
+    },
+    {
+      "path": "src/lib/analysis-v2/s20-abilities-v5.ts",
+      "moduleId": "data",
+      "role": "implementation",
+      "placement": "provenance-sensitive-original"
+    },
+    {
+      "path": "src/lib/analysis-v2/s20-abilities.test.ts",
+      "moduleId": "data",
+      "role": "test",
+      "placement": "provenance-sensitive-original"
+    },
+    {
+      "path": "src/lib/analysis-v2/s20-abilities.ts",
+      "moduleId": "data",
+      "role": "implementation",
+      "placement": "provenance-sensitive-original"
+    },
+    {
+      "path": "src/lib/analysis-v2/spellbook-procedure-http.test.ts",
+      "moduleId": "combos",
+      "role": "test",
+      "placement": "provenance-sensitive-original"
+    },
+    {
+      "path": "src/lib/analysis-v2/spellbook-procedure-http.ts",
+      "moduleId": "combos",
+      "role": "implementation",
+      "placement": "provenance-sensitive-original"
+    },
+    {
+      "path": "src/lib/card-dataset-location.ts",
+      "moduleId": "data",
+      "role": "implementation",
+      "placement": "compatibility-export"
+    },
+    {
+      "path": "src/lib/cards.ts",
+      "moduleId": "data",
+      "role": "implementation",
+      "placement": "provenance-sensitive-original"
+    },
+    {
+      "path": "src/lib/deck-corpus-runner.ts",
+      "moduleId": "workflow",
+      "role": "implementation",
+      "placement": "shared-original"
+    },
+    {
+      "path": "src/lib/deck-corpus.ts",
+      "moduleId": "workflow",
+      "role": "implementation",
+      "placement": "shared-original"
+    },
+    {
+      "path": "src/lib/deck-template-selection.ts",
+      "moduleId": "management",
+      "role": "implementation",
+      "placement": "compatibility-export"
+    },
+    {
+      "path": "src/lib/deck.ts",
+      "moduleId": "management",
+      "role": "implementation",
+      "placement": "provenance-sensitive-original"
+    },
+    {
+      "path": "src/lib/game-changers.ts",
+      "moduleId": "workflow",
+      "role": "implementation",
+      "placement": "shared-original"
+    },
+    {
+      "path": "src/lib/import/deck-export-profiles.ts",
+      "moduleId": "management",
+      "role": "implementation",
+      "placement": "compatibility-export"
+    },
+    {
+      "path": "src/lib/import/deck-input.ts",
+      "moduleId": "management",
+      "role": "implementation",
+      "placement": "compatibility-export"
+    },
+    {
+      "path": "src/lib/llm-corpus-selection.ts",
+      "moduleId": "workflow",
+      "role": "implementation",
+      "placement": "provenance-sensitive-original"
+    },
+    {
+      "path": "src/lib/mana-symbol-catalog.json",
+      "moduleId": "workflow",
+      "role": "validation-data",
+      "placement": "provenance-sensitive-original"
+    },
+    {
+      "path": "src/lib/mtgjson-deck-corpus.ts",
+      "moduleId": "workflow",
+      "role": "implementation",
+      "placement": "shared-original"
+    },
+    {
+      "path": "src/lib/private-deck-corpus.ts",
+      "moduleId": "workflow",
+      "role": "implementation",
+      "placement": "shared-original"
+    },
+    {
+      "path": "src/lib/scryfall-card-data.ts",
+      "moduleId": "data",
+      "role": "implementation",
+      "placement": "compatibility-export"
+    },
+    {
+      "path": "src/lib/scryfall-oracle-tags.ts",
+      "moduleId": "data",
+      "role": "implementation",
+      "placement": "provenance-sensitive-original"
+    },
+    {
+      "path": "src/lib/scryfall-resources.ts",
+      "moduleId": "data",
+      "role": "implementation",
+      "placement": "compatibility-export"
+    },
+    {
+      "path": "src/lib/tier0/mana.ts",
+      "moduleId": "basic",
+      "role": "implementation",
+      "placement": "provenance-sensitive-original"
+    },
+    {
+      "path": "src/lib/workflow/content-hash.ts",
+      "moduleId": "workflow",
+      "role": "implementation",
+      "placement": "provenance-sensitive-original"
+    },
+    {
+      "path": "src/lib/workflow/contracts.ts",
+      "moduleId": "workflow",
+      "role": "implementation",
+      "placement": "provenance-sensitive-original"
+    },
+    {
+      "path": "src/lib/workflow/engine.ts",
+      "moduleId": "workflow",
+      "role": "implementation",
+      "placement": "provenance-sensitive-original"
+    },
+    {
+      "path": "src/lib/workflow/luna6-agent-artifacts.ts",
+      "moduleId": "workflow",
+      "role": "implementation",
+      "placement": "provenance-sensitive-original"
+    },
+    {
+      "path": "src/lib/workflow/luna6-gate-attempt.ts",
+      "moduleId": "workflow",
+      "role": "implementation",
+      "placement": "provenance-sensitive-original"
+    },
+    {
+      "path": "src/lib/workflow/model-provider-config.ts",
+      "moduleId": "workflow",
+      "role": "implementation",
+      "placement": "provenance-sensitive-original"
+    },
+    {
+      "path": "src/lib/workflow/model-provider-contracts.ts",
+      "moduleId": "workflow",
+      "role": "implementation",
+      "placement": "provenance-sensitive-original"
+    },
+    {
+      "path": "src/lib/workflow/nodes/d10-card-facts.ts",
+      "moduleId": "basic",
+      "role": "implementation",
+      "placement": "provenance-sensitive-original"
+    },
+    {
+      "path": "src/lib/workflow/nodes/d11-rule-classification.ts",
+      "moduleId": "basic",
+      "role": "implementation",
+      "placement": "provenance-sensitive-original"
+    },
+    {
+      "path": "src/lib/workflow/nodes/d12-mana-analysis.ts",
+      "moduleId": "basic",
+      "role": "implementation",
+      "placement": "provenance-sensitive-original"
+    },
+    {
+      "path": "src/lib/workflow/nodes/i01-deck-ingest.ts",
+      "moduleId": "basic",
+      "role": "implementation",
+      "placement": "provenance-sensitive-original"
+    },
+    {
+      "path": "src/lib/workflow/nodes/i02-card-resolve.ts",
+      "moduleId": "basic",
+      "role": "implementation",
+      "placement": "provenance-sensitive-original"
+    },
+    {
+      "path": "src/lib/workflow/nodes/i03-deck-validate.ts",
+      "moduleId": "basic",
+      "role": "implementation",
+      "placement": "provenance-sensitive-original"
+    },
+    {
+      "path": "src/lib/workflow/nodes/i04-snapshot-build.ts",
+      "moduleId": "basic",
+      "role": "implementation",
+      "placement": "provenance-sensitive-original"
+    },
+    {
+      "path": "src/lib/workflow/openai-compatible-model-provider.ts",
+      "moduleId": "workflow",
+      "role": "implementation",
+      "placement": "provenance-sensitive-original"
+    },
+    {
+      "path": "src/lib/workflow/phase4-contracts.ts",
+      "moduleId": "workflow",
+      "role": "implementation",
+      "placement": "provenance-sensitive-original"
+    },
+    {
+      "path": "src/lib/workflow/phase5-policy.ts",
+      "moduleId": "review",
+      "role": "implementation",
+      "placement": "provenance-sensitive-original"
+    },
+    {
+      "path": "src/lib/workflow/phase6-contracts.ts",
+      "moduleId": "workflow",
+      "role": "implementation",
+      "placement": "provenance-sensitive-original"
+    },
+    {
+      "path": "src/lib/workflow/role-taxonomy.ts",
+      "moduleId": "workflow",
+      "role": "implementation",
+      "placement": "provenance-sensitive-original"
+    },
+    {
+      "path": "src/lib/workflow/run-contracts.ts",
+      "moduleId": "workflow",
+      "role": "implementation",
+      "placement": "provenance-sensitive-original"
+    },
+    {
+      "path": "src/lib/workflow/semantic-cache.ts",
+      "moduleId": "workflow",
+      "role": "implementation",
+      "placement": "provenance-sensitive-original"
+    },
+    {
+      "path": "src/lib/workflow/semantic-contracts.ts",
+      "moduleId": "workflow",
+      "role": "implementation",
+      "placement": "provenance-sensitive-original"
+    },
+    {
+      "path": "src/lib/workflow/semantic-invocation-records.ts",
+      "moduleId": "workflow",
+      "role": "implementation",
+      "placement": "provenance-sensitive-original"
+    },
+    {
+      "path": "src/lib/workflow/semantic-invocation-runtime.ts",
+      "moduleId": "workflow",
+      "role": "implementation",
+      "placement": "provenance-sensitive-original"
+    },
+    {
+      "path": "src/lib/workflow/sqlite-store.ts",
+      "moduleId": "workflow",
+      "role": "implementation",
+      "placement": "provenance-sensitive-original"
+    },
+    {
+      "path": "src/lib/workflow/workflow-ids.ts",
+      "moduleId": "workflow",
+      "role": "implementation",
+      "placement": "provenance-sensitive-original"
+    },
+    {
+      "path": "src/lib/workflow/workflow-v1.ts",
+      "moduleId": "workflow",
+      "role": "implementation",
+      "placement": "provenance-sensitive-original"
+    },
+    {
+      "path": "src/modules/data-foundation/__tests__/capability-projection.test.ts",
+      "moduleId": "data",
+      "role": "test",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/data-foundation/__tests__/card-browser-routes.test.ts",
+      "moduleId": "data",
+      "role": "test",
+      "placement": "module-directory"
+    },
+    {
+      "path": "src/modules/data-foundation/__tests__/card-dataset-location.test.ts",
+      "moduleId": "data",
+      "role": "test",
+      "placement": "module-directory"
+    },
+    {
+      "path": "src/modules/data-foundation/__tests__/card-detail-route.test.ts",
+      "moduleId": "data",
+      "role": "test",
+      "placement": "module-directory"
+    },
+    {
+      "path": "src/modules/data-foundation/__tests__/card-details-render.test.ts",
+      "moduleId": "data",
+      "role": "test",
+      "placement": "module-directory"
+    },
+    {
+      "path": "src/modules/data-foundation/__tests__/card-printings.test.ts",
+      "moduleId": "data",
+      "role": "test",
+      "placement": "module-directory"
+    },
+    {
+      "path": "src/modules/data-foundation/__tests__/card-query.test.ts",
+      "moduleId": "data",
+      "role": "test",
+      "placement": "module-directory"
+    },
+    {
+      "path": "src/modules/data-foundation/__tests__/card-resolution-cache.test.ts",
+      "moduleId": "data",
+      "role": "test",
+      "placement": "module-directory"
+    },
+    {
+      "path": "src/modules/data-foundation/__tests__/cards-lifecycle.test.ts",
+      "moduleId": "data",
+      "role": "test",
+      "placement": "module-directory"
+    },
+    {
+      "path": "src/modules/data-foundation/__tests__/catalog-consumer.test.ts",
+      "moduleId": "data",
+      "role": "test",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/data-foundation/__tests__/editor-default-printing.test.ts",
+      "moduleId": "data",
+      "role": "test",
+      "placement": "module-directory"
+    },
+    {
+      "path": "src/modules/data-foundation/__tests__/v2-upgrades.test.ts",
+      "moduleId": "data",
+      "role": "test",
+      "placement": "module-test"
+    },
+    {
+      "path": "src/modules/data-foundation/card-dataset-location.ts",
+      "moduleId": "data",
+      "role": "implementation",
+      "placement": "module-directory"
+    },
+    {
+      "path": "src/modules/data-foundation/card-details.ts",
+      "moduleId": "data",
+      "role": "implementation",
+      "placement": "module-directory"
+    },
+    {
+      "path": "src/modules/data-foundation/card-faces.ts",
+      "moduleId": "data",
+      "role": "implementation",
+      "placement": "module-directory"
+    },
+    {
+      "path": "src/modules/data-foundation/card-facts-v2.ts",
+      "moduleId": "data",
+      "role": "implementation",
+      "placement": "module-implementation"
+    },
+    {
+      "path": "src/modules/data-foundation/card-query.ts",
+      "moduleId": "data",
+      "role": "implementation",
+      "placement": "module-directory"
+    },
+    {
+      "path": "src/modules/data-foundation/card-search.ts",
+      "moduleId": "data",
+      "role": "implementation",
+      "placement": "module-directory"
+    },
+    {
+      "path": "src/modules/data-foundation/components/CardSearch.tsx",
+      "moduleId": "data",
+      "role": "implementation",
+      "placement": "module-directory"
+    },
+    {
+      "path": "src/modules/data-foundation/components/ManaSymbols.tsx",
+      "moduleId": "data",
+      "role": "implementation",
+      "placement": "module-directory"
+    },
+    {
+      "path": "src/modules/data-foundation/printing-selection.ts",
+      "moduleId": "data",
+      "role": "implementation",
+      "placement": "module-directory"
+    },
+    {
+      "path": "src/modules/data-foundation/scryfall-card-data.ts",
+      "moduleId": "data",
+      "role": "implementation",
+      "placement": "module-directory"
+    },
+    {
+      "path": "src/modules/data-foundation/scryfall-resources.ts",
+      "moduleId": "data",
+      "role": "implementation",
+      "placement": "module-directory"
+    },
+    {
+      "path": "src/modules/data-foundation/semantics/capability-projection-v2.ts",
+      "moduleId": "data",
+      "role": "implementation",
+      "placement": "module-implementation"
+    },
+    {
+      "path": "src/modules/data-foundation/semantics/capability-projection.ts",
+      "moduleId": "data",
+      "role": "implementation",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/data-foundation/semantics/catalog-consumer.ts",
+      "moduleId": "data",
+      "role": "implementation",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/data-foundation/semantics/selector-evaluator.ts",
+      "moduleId": "data",
+      "role": "implementation",
+      "placement": "module-implementation"
+    },
+    {
+      "path": "src/modules/data-foundation/semantics/semantic-catalog.ts",
+      "moduleId": "data",
+      "role": "implementation",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/deck-analysis/01-basic-analysis/analysis-content-identity.test.ts",
+      "moduleId": "basic",
+      "role": "test",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/deck-analysis/01-basic-analysis/analysis-content-identity.ts",
+      "moduleId": "basic",
+      "role": "implementation",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/deck-analysis/01-basic-analysis/basic-entry.test.ts",
+      "moduleId": "basic",
+      "role": "test",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/deck-analysis/01-basic-analysis/basic-v2.ts",
+      "moduleId": "basic",
+      "role": "implementation",
+      "placement": "module-implementation"
+    },
+    {
+      "path": "src/modules/deck-analysis/01-basic-analysis/capability-features.test.ts",
+      "moduleId": "basic",
+      "role": "test",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/deck-analysis/01-basic-analysis/capability-features.ts",
+      "moduleId": "basic",
+      "role": "implementation",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/deck-analysis/01-basic-analysis/components/ManaLab.tsx",
+      "moduleId": "basic",
+      "role": "implementation",
+      "placement": "module-directory"
+    },
+    {
+      "path": "src/modules/deck-analysis/01-basic-analysis/construction-v2.ts",
+      "moduleId": "basic",
+      "role": "implementation",
+      "placement": "module-implementation"
+    },
+    {
+      "path": "src/modules/deck-analysis/01-basic-analysis/contracts.ts",
+      "moduleId": "basic",
+      "role": "implementation",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/deck-analysis/01-basic-analysis/foundation-nodes.ts",
+      "moduleId": "basic",
+      "role": "implementation",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/deck-analysis/01-basic-analysis/mana-v2.ts",
+      "moduleId": "basic",
+      "role": "implementation",
+      "placement": "module-implementation"
+    },
+    {
+      "path": "src/modules/deck-analysis/01-basic-analysis/role-taxonomy-v3.test.ts",
+      "moduleId": "basic",
+      "role": "test",
+      "placement": "module-test"
+    },
+    {
+      "path": "src/modules/deck-analysis/01-basic-analysis/role-taxonomy-v3.ts",
+      "moduleId": "basic",
+      "role": "implementation",
+      "placement": "module-implementation"
+    },
+    {
+      "path": "src/modules/deck-analysis/01-basic-analysis/static-characteristics-policy.ts",
+      "moduleId": "basic",
+      "role": "implementation",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/deck-analysis/01-basic-analysis/static-characteristics-v2.ts",
+      "moduleId": "basic",
+      "role": "implementation",
+      "placement": "module-implementation"
+    },
+    {
+      "path": "src/modules/deck-analysis/01-basic-analysis/static-characteristics.ts",
+      "moduleId": "basic",
+      "role": "implementation",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/deck-analysis/01-basic-analysis/workflow-v2.ts",
+      "moduleId": "basic",
+      "role": "implementation",
+      "placement": "module-implementation"
+    },
+    {
+      "path": "src/modules/deck-analysis/02-advanced-analysis/archetype-classifier-v2.ts",
+      "moduleId": "workflow",
+      "role": "implementation",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/deck-analysis/02-advanced-analysis/combos/combo-feature-scoring.ts",
+      "moduleId": "combos",
+      "role": "implementation",
+      "placement": "module-implementation"
+    },
+    {
+      "path": "src/modules/deck-analysis/02-advanced-analysis/combos/combo-v2.ts",
+      "moduleId": "combos",
+      "role": "implementation",
+      "placement": "module-implementation"
+    },
+    {
+      "path": "src/modules/deck-analysis/02-advanced-analysis/combos/combo-v3-deterministic.test.ts",
+      "moduleId": "combos",
+      "role": "test",
+      "placement": "module-test"
+    },
+    {
+      "path": "src/modules/deck-analysis/02-advanced-analysis/combos/fixed-combos.ts",
+      "moduleId": "combos",
+      "role": "implementation",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/deck-analysis/02-advanced-analysis/combos/spellbook-metadata-v2.ts",
+      "moduleId": "combos",
+      "role": "implementation",
+      "placement": "module-implementation"
+    },
+    {
+      "path": "src/modules/deck-analysis/02-advanced-analysis/initial-plan/fixed-plan.ts",
+      "moduleId": "initial",
+      "role": "implementation",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/deck-analysis/02-advanced-analysis/initial-plan/plan-v2.ts",
+      "moduleId": "initial",
+      "role": "implementation",
+      "placement": "module-implementation"
+    },
+    {
+      "path": "src/modules/deck-analysis/02-advanced-analysis/m2-optimization.test.ts",
+      "moduleId": "workflow",
+      "role": "test",
+      "placement": "module-test"
+    },
+    {
+      "path": "src/modules/deck-analysis/02-advanced-analysis/synergies/mechanism-engine-v2.ts",
+      "moduleId": "synergy",
+      "role": "implementation",
+      "placement": "module-implementation"
+    },
+    {
+      "path": "src/modules/deck-analysis/02-advanced-analysis/synergies/synergy-scoring-v2.ts",
+      "moduleId": "synergy",
+      "role": "implementation",
+      "placement": "module-implementation"
+    },
+    {
+      "path": "src/modules/deck-analysis/02-advanced-analysis/v2-upgrades.test.ts",
+      "moduleId": "workflow",
+      "role": "test",
+      "placement": "module-test"
+    },
+    {
+      "path": "src/modules/deck-analysis/02-advanced-analysis/workflow-v2.ts",
+      "moduleId": "workflow",
+      "role": "implementation",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/deck-analysis/03-review-and-evaluation/__tests__/joint-feasibility.test.ts",
+      "moduleId": "review",
+      "role": "test",
+      "placement": "module-test"
+    },
+    {
+      "path": "src/modules/deck-analysis/03-review-and-evaluation/__tests__/m3-optimization.test.ts",
+      "moduleId": "review",
+      "role": "test",
+      "placement": "module-test"
+    },
+    {
+      "path": "src/modules/deck-analysis/03-review-and-evaluation/__tests__/pilot-fixes-regression.test.ts",
+      "moduleId": "review",
+      "role": "test",
+      "placement": "module-test"
+    },
+    {
+      "path": "src/modules/deck-analysis/03-review-and-evaluation/__tests__/review-audit-and-ledger.test.ts",
+      "moduleId": "review",
+      "role": "test",
+      "placement": "module-test"
+    },
+    {
+      "path": "src/modules/deck-analysis/03-review-and-evaluation/__tests__/scoring-and-privacy.test.ts",
+      "moduleId": "review",
+      "role": "test",
+      "placement": "module-test"
+    },
+    {
+      "path": "src/modules/deck-analysis/03-review-and-evaluation/__tests__/structural-interval-v2.test.ts",
+      "moduleId": "review",
+      "role": "test",
+      "placement": "module-test"
+    },
+    {
+      "path": "src/modules/deck-analysis/03-review-and-evaluation/__tests__/test-fixtures.ts",
+      "moduleId": "review",
+      "role": "test",
+      "placement": "module-test"
+    },
+    {
+      "path": "src/modules/deck-analysis/03-review-and-evaluation/__tests__/workflow-v2.test.ts",
+      "moduleId": "review",
+      "role": "test",
+      "placement": "module-test"
+    },
+    {
+      "path": "src/modules/deck-analysis/03-review-and-evaluation/bracket-policy-v2.ts",
+      "moduleId": "review",
+      "role": "implementation",
+      "placement": "module-implementation"
+    },
+    {
+      "path": "src/modules/deck-analysis/03-review-and-evaluation/contracts.ts",
+      "moduleId": "review",
+      "role": "implementation",
+      "placement": "module-implementation"
+    },
+    {
+      "path": "src/modules/deck-analysis/03-review-and-evaluation/evidence-confidence-v2.ts",
+      "moduleId": "review",
+      "role": "implementation",
+      "placement": "module-implementation"
+    },
+    {
+      "path": "src/modules/deck-analysis/03-review-and-evaluation/feature-aggregate-v2.ts",
+      "moduleId": "review",
+      "role": "implementation",
+      "placement": "module-implementation"
+    },
+    {
+      "path": "src/modules/deck-analysis/03-review-and-evaluation/final-ledger-v2.ts",
+      "moduleId": "review",
+      "role": "implementation",
+      "placement": "module-implementation"
+    },
+    {
+      "path": "src/modules/deck-analysis/03-review-and-evaluation/handoff.ts",
+      "moduleId": "review",
+      "role": "implementation",
+      "placement": "module-implementation"
+    },
+    {
+      "path": "src/modules/deck-analysis/03-review-and-evaluation/index.ts",
+      "moduleId": "review",
+      "role": "implementation",
+      "placement": "module-implementation"
+    },
+    {
+      "path": "src/modules/deck-analysis/03-review-and-evaluation/joint-feasibility.ts",
+      "moduleId": "review",
+      "role": "implementation",
+      "placement": "module-implementation"
+    },
+    {
+      "path": "src/modules/deck-analysis/03-review-and-evaluation/policies.ts",
+      "moduleId": "review",
+      "role": "implementation",
+      "placement": "module-implementation"
+    },
+    {
+      "path": "src/modules/deck-analysis/03-review-and-evaluation/power-estimate-v2.ts",
+      "moduleId": "review",
+      "role": "implementation",
+      "placement": "module-implementation"
+    },
+    {
+      "path": "src/modules/deck-analysis/03-review-and-evaluation/review-audit.ts",
+      "moduleId": "review",
+      "role": "implementation",
+      "placement": "module-implementation"
+    },
+    {
+      "path": "src/modules/deck-analysis/03-review-and-evaluation/structural-interval-v2.ts",
+      "moduleId": "review",
+      "role": "implementation",
+      "placement": "module-implementation"
+    },
+    {
+      "path": "src/modules/deck-analysis/03-review-and-evaluation/workflow-v2.ts",
+      "moduleId": "review",
+      "role": "implementation",
+      "placement": "module-implementation"
+    },
+    {
+      "path": "src/modules/deck-analysis/04-report/__tests__/analysis-report-view.test.ts",
+      "moduleId": "report",
+      "role": "test",
+      "placement": "module-test"
+    },
+    {
+      "path": "src/modules/deck-analysis/04-report/__tests__/assistant-pack-and-diff-v2.test.ts",
+      "moduleId": "report",
+      "role": "test",
+      "placement": "module-test"
+    },
+    {
+      "path": "src/modules/deck-analysis/04-report/__tests__/m4-optimization.test.ts",
+      "moduleId": "report",
+      "role": "test",
+      "placement": "module-test"
+    },
+    {
+      "path": "src/modules/deck-analysis/04-report/__tests__/report-compose-v2.test.ts",
+      "moduleId": "report",
+      "role": "test",
+      "placement": "module-test"
+    },
+    {
+      "path": "src/modules/deck-analysis/04-report/__tests__/workflow-v2-and-privacy.test.ts",
+      "moduleId": "report",
+      "role": "test",
+      "placement": "module-test"
+    },
+    {
+      "path": "src/modules/deck-analysis/04-report/assistant-pack-v2.ts",
+      "moduleId": "report",
+      "role": "implementation",
+      "placement": "module-implementation"
+    },
+    {
+      "path": "src/modules/deck-analysis/04-report/components/AnalysisReportView.tsx",
+      "moduleId": "report",
+      "role": "implementation",
+      "placement": "module-implementation"
+    },
+    {
+      "path": "src/modules/deck-analysis/04-report/contracts.ts",
+      "moduleId": "report",
+      "role": "implementation",
+      "placement": "module-implementation"
+    },
+    {
+      "path": "src/modules/deck-analysis/04-report/index.ts",
+      "moduleId": "report",
+      "role": "implementation",
+      "placement": "module-implementation"
+    },
+    {
+      "path": "src/modules/deck-analysis/04-report/policies.ts",
+      "moduleId": "report",
+      "role": "implementation",
+      "placement": "module-implementation"
+    },
+    {
+      "path": "src/modules/deck-analysis/04-report/report-compose-v2.ts",
+      "moduleId": "report",
+      "role": "implementation",
+      "placement": "module-implementation"
+    },
+    {
+      "path": "src/modules/deck-analysis/04-report/report-enrichers-v2.ts",
+      "moduleId": "report",
+      "role": "implementation",
+      "placement": "module-implementation"
+    },
+    {
+      "path": "src/modules/deck-analysis/04-report/version-diff-v2.ts",
+      "moduleId": "report",
+      "role": "implementation",
+      "placement": "module-implementation"
+    },
+    {
+      "path": "src/modules/deck-analysis/04-report/workflow-v2.ts",
+      "moduleId": "report",
+      "role": "implementation",
+      "placement": "module-implementation"
+    },
+    {
+      "path": "src/modules/deck-management/__tests__/deck-autosave.test.ts",
+      "moduleId": "management",
+      "role": "test",
+      "placement": "module-directory"
+    },
+    {
+      "path": "src/modules/deck-management/__tests__/deck-card-client.test.ts",
+      "moduleId": "management",
+      "role": "test",
+      "placement": "module-directory"
+    },
+    {
+      "path": "src/modules/deck-management/__tests__/deck-card-presentation.test.ts",
+      "moduleId": "management",
+      "role": "test",
+      "placement": "module-directory"
+    },
+    {
+      "path": "src/modules/deck-management/__tests__/deck-color-statistics.test.ts",
+      "moduleId": "management",
+      "role": "test",
+      "placement": "module-directory"
+    },
+    {
+      "path": "src/modules/deck-management/__tests__/deck-construction.test.ts",
+      "moduleId": "management",
+      "role": "test",
+      "placement": "module-directory"
+    },
+    {
+      "path": "src/modules/deck-management/__tests__/deck-corpus-real.test.ts",
+      "moduleId": "management",
+      "role": "test",
+      "placement": "module-directory"
+    },
+    {
+      "path": "src/modules/deck-management/__tests__/deck-corpus.test.ts",
+      "moduleId": "management",
+      "role": "test",
+      "placement": "module-directory"
+    },
+    {
+      "path": "src/modules/deck-management/__tests__/deck-export-profiles.test.ts",
+      "moduleId": "management",
+      "role": "test",
+      "placement": "module-directory"
+    },
+    {
+      "path": "src/modules/deck-management/__tests__/deck-file.test.ts",
+      "moduleId": "management",
+      "role": "test",
+      "placement": "module-directory"
+    },
+    {
+      "path": "src/modules/deck-management/__tests__/deck-import-printing-integration.test.ts",
+      "moduleId": "management",
+      "role": "test",
+      "placement": "module-directory"
+    },
+    {
+      "path": "src/modules/deck-management/__tests__/deck-input-preview.test.ts",
+      "moduleId": "management",
+      "role": "test",
+      "placement": "module-directory"
+    },
+    {
+      "path": "src/modules/deck-management/__tests__/deck-input.test.ts",
+      "moduleId": "management",
+      "role": "test",
+      "placement": "module-directory"
+    },
+    {
+      "path": "src/modules/deck-management/__tests__/deck-link.test.ts",
+      "moduleId": "management",
+      "role": "test",
+      "placement": "module-directory"
+    },
+    {
+      "path": "src/modules/deck-management/__tests__/deck-operations.test.ts",
+      "moduleId": "management",
+      "role": "test",
+      "placement": "module-directory"
+    },
+    {
+      "path": "src/modules/deck-management/__tests__/deck-printing-picker.test.ts",
+      "moduleId": "management",
+      "role": "test",
+      "placement": "module-directory"
+    },
+    {
+      "path": "src/modules/deck-management/__tests__/deck-resolution-route.test.ts",
+      "moduleId": "management",
+      "role": "test",
+      "placement": "module-directory"
+    },
+    {
+      "path": "src/modules/deck-management/__tests__/deck-resolution.test.ts",
+      "moduleId": "management",
+      "role": "test",
+      "placement": "module-directory"
+    },
+    {
+      "path": "src/modules/deck-management/__tests__/deck-resolve-route.test.ts",
+      "moduleId": "management",
+      "role": "test",
+      "placement": "module-directory"
+    },
+    {
+      "path": "src/modules/deck-management/__tests__/deck-store.test.ts",
+      "moduleId": "management",
+      "role": "test",
+      "placement": "module-directory"
+    },
+    {
+      "path": "src/modules/deck-management/__tests__/deck-template-selection.test.ts",
+      "moduleId": "management",
+      "role": "test",
+      "placement": "module-directory"
+    },
+    {
+      "path": "src/modules/deck-management/__tests__/deck-url-importer.test.ts",
+      "moduleId": "management",
+      "role": "test",
+      "placement": "module-directory"
+    },
+    {
+      "path": "src/modules/deck-management/__tests__/deck-workbench.test.ts",
+      "moduleId": "management",
+      "role": "test",
+      "placement": "module-directory"
+    },
+    {
+      "path": "src/modules/deck-management/__tests__/game-changer-render.test.ts",
+      "moduleId": "management",
+      "role": "test",
+      "placement": "module-directory"
+    },
+    {
+      "path": "src/modules/deck-management/__tests__/mana-symbol-ui.test.ts",
+      "moduleId": "management",
+      "role": "test",
+      "placement": "module-directory"
+    },
+    {
+      "path": "src/modules/deck-management/__tests__/management-render.test.ts",
+      "moduleId": "management",
+      "role": "test",
+      "placement": "module-directory"
+    },
+    {
+      "path": "src/modules/deck-management/__tests__/navigation-guard.test.ts",
+      "moduleId": "management",
+      "role": "test",
+      "placement": "module-directory"
+    },
+    {
+      "path": "src/modules/deck-management/card-resolution-cache.ts",
+      "moduleId": "management",
+      "role": "implementation",
+      "placement": "module-directory"
+    },
+    {
+      "path": "src/modules/deck-management/components/CardDetails.tsx",
+      "moduleId": "management",
+      "role": "implementation",
+      "placement": "module-directory"
+    },
+    {
+      "path": "src/modules/deck-management/components/CardFlipButton.tsx",
+      "moduleId": "management",
+      "role": "implementation",
+      "placement": "module-directory"
+    },
+    {
+      "path": "src/modules/deck-management/components/CardImage.tsx",
+      "moduleId": "management",
+      "role": "implementation",
+      "placement": "module-directory"
+    },
+    {
+      "path": "src/modules/deck-management/components/CardPreview.tsx",
+      "moduleId": "management",
+      "role": "implementation",
+      "placement": "module-directory"
+    },
+    {
+      "path": "src/modules/deck-management/components/DeckCards.tsx",
+      "moduleId": "management",
+      "role": "implementation",
+      "placement": "module-directory"
+    },
+    {
+      "path": "src/modules/deck-management/components/DeckImport.tsx",
+      "moduleId": "management",
+      "role": "implementation",
+      "placement": "module-directory"
+    },
+    {
+      "path": "src/modules/deck-management/components/DeckImportPreview.tsx",
+      "moduleId": "management",
+      "role": "implementation",
+      "placement": "module-directory"
+    },
+    {
+      "path": "src/modules/deck-management/components/DeckSearch.tsx",
+      "moduleId": "management",
+      "role": "implementation",
+      "placement": "module-directory"
+    },
+    {
+      "path": "src/modules/deck-management/components/DeckStatistics.tsx",
+      "moduleId": "management",
+      "role": "implementation",
+      "placement": "module-directory"
+    },
+    {
+      "path": "src/modules/deck-management/components/DeckStatus.tsx",
+      "moduleId": "management",
+      "role": "implementation",
+      "placement": "module-directory"
+    },
+    {
+      "path": "src/modules/deck-management/components/DeckToolsDrawer.tsx",
+      "moduleId": "management",
+      "role": "implementation",
+      "placement": "module-directory"
+    },
+    {
+      "path": "src/modules/deck-management/components/DeckWorkbench.tsx",
+      "moduleId": "management",
+      "role": "implementation",
+      "placement": "module-directory"
+    },
+    {
+      "path": "src/modules/deck-management/components/GameChangerBadge.tsx",
+      "moduleId": "management",
+      "role": "implementation",
+      "placement": "module-directory"
+    },
+    {
+      "path": "src/modules/deck-management/components/NavigationGuard.tsx",
+      "moduleId": "management",
+      "role": "implementation",
+      "placement": "module-directory"
+    },
+    {
+      "path": "src/modules/deck-management/components/PrintingPicker.tsx",
+      "moduleId": "management",
+      "role": "implementation",
+      "placement": "module-directory"
+    },
+    {
+      "path": "src/modules/deck-management/components/VisualGrid.tsx",
+      "moduleId": "management",
+      "role": "implementation",
+      "placement": "module-directory"
+    },
+    {
+      "path": "src/modules/deck-management/deck-autosave.ts",
+      "moduleId": "management",
+      "role": "implementation",
+      "placement": "module-directory"
+    },
+    {
+      "path": "src/modules/deck-management/deck-card-contracts.ts",
+      "moduleId": "management",
+      "role": "implementation",
+      "placement": "module-directory"
+    },
+    {
+      "path": "src/modules/deck-management/deck-cards.ts",
+      "moduleId": "management",
+      "role": "implementation",
+      "placement": "module-directory"
+    },
+    {
+      "path": "src/modules/deck-management/deck-color-statistics.ts",
+      "moduleId": "management",
+      "role": "implementation",
+      "placement": "module-directory"
+    },
+    {
+      "path": "src/modules/deck-management/deck-construction.ts",
+      "moduleId": "management",
+      "role": "implementation",
+      "placement": "module-directory"
+    },
+    {
+      "path": "src/modules/deck-management/deck-printing-picker.ts",
+      "moduleId": "management",
+      "role": "implementation",
+      "placement": "module-directory"
+    },
+    {
+      "path": "src/modules/deck-management/deck-store.ts",
+      "moduleId": "management",
+      "role": "implementation",
+      "placement": "module-directory"
+    },
+    {
+      "path": "src/modules/deck-management/deck-template-selection.ts",
+      "moduleId": "management",
+      "role": "implementation",
+      "placement": "module-directory"
+    },
+    {
+      "path": "src/modules/deck-management/deck-workbench.ts",
+      "moduleId": "management",
+      "role": "implementation",
+      "placement": "module-directory"
+    },
+    {
+      "path": "src/modules/deck-management/editor-default-printing.ts",
+      "moduleId": "management",
+      "role": "implementation",
+      "placement": "module-directory"
+    },
+    {
+      "path": "src/modules/deck-management/import/deck-export-profiles.ts",
+      "moduleId": "management",
+      "role": "implementation",
+      "placement": "module-directory"
+    },
+    {
+      "path": "src/modules/deck-management/import/deck-file.ts",
+      "moduleId": "management",
+      "role": "implementation",
+      "placement": "module-directory"
+    },
+    {
+      "path": "src/modules/deck-management/import/deck-import-contracts.ts",
+      "moduleId": "management",
+      "role": "implementation",
+      "placement": "module-directory"
+    },
+    {
+      "path": "src/modules/deck-management/import/deck-input.ts",
+      "moduleId": "management",
+      "role": "implementation",
+      "placement": "module-directory"
+    },
+    {
+      "path": "src/modules/deck-management/import/deck-link.ts",
+      "moduleId": "management",
+      "role": "implementation",
+      "placement": "module-directory"
+    },
+    {
+      "path": "src/modules/deck-management/import/deck-url-importer.ts",
+      "moduleId": "management",
+      "role": "implementation",
+      "placement": "module-directory"
+    },
+    {
+      "path": "src/modules/deck-management/import/deck-xml.ts",
+      "moduleId": "management",
+      "role": "implementation",
+      "placement": "module-directory"
+    },
+    {
+      "path": "src/modules/deck-management/import/moxfield-contracts.ts",
+      "moduleId": "management",
+      "role": "implementation",
+      "placement": "module-directory"
+    },
+    {
+      "path": "src/modules/deck-management/import/moxfield-importer.test.ts",
+      "moduleId": "management",
+      "role": "test",
+      "placement": "module-directory"
+    },
+    {
+      "path": "src/modules/deck-management/import/moxfield-importer.ts",
+      "moduleId": "management",
+      "role": "implementation",
+      "placement": "module-directory"
+    },
+    {
+      "path": "src/modules/deck-management/import/source-printing.ts",
+      "moduleId": "management",
+      "role": "implementation",
+      "placement": "module-directory"
+    },
+    {
+      "path": "src/modules/deck-management/navigation-guard.ts",
+      "moduleId": "management",
+      "role": "implementation",
+      "placement": "module-directory"
+    },
+    {
+      "path": "tests/deck-corpus/README.md",
+      "moduleId": "workflow",
+      "role": "documentation",
+      "placement": "shared-original"
+    },
+    {
+      "path": "tests/deck-corpus/decks/official-precons/deep-clue-sea-mkc.txt",
+      "moduleId": "workflow",
+      "role": "validation-data",
+      "placement": "provenance-sensitive-original"
+    },
+    {
+      "path": "tests/deck-corpus/decks/official-precons/eldrazi-unbound-cmm.txt",
+      "moduleId": "workflow",
+      "role": "validation-data",
+      "placement": "provenance-sensitive-original"
+    },
+    {
+      "path": "tests/deck-corpus/decks/official-precons/enduring-enchantments-cmm.txt",
+      "moduleId": "workflow",
+      "role": "validation-data",
+      "placement": "provenance-sensitive-original"
+    },
+    {
+      "path": "tests/deck-corpus/decks/official-precons/hail-caesar-pip.txt",
+      "moduleId": "workflow",
+      "role": "validation-data",
+      "placement": "provenance-sensitive-original"
+    },
+    {
+      "path": "tests/deck-corpus/decks/official-precons/mutant-menace-pip.txt",
+      "moduleId": "workflow",
+      "role": "validation-data",
+      "placement": "provenance-sensitive-original"
+    },
+    {
+      "path": "tests/deck-corpus/decks/official-precons/planeswalker-party-cmm.txt",
+      "moduleId": "workflow",
+      "role": "validation-data",
+      "placement": "provenance-sensitive-original"
+    },
+    {
+      "path": "tests/deck-corpus/decks/official-precons/quick-draw-otc.txt",
+      "moduleId": "workflow",
+      "role": "validation-data",
+      "placement": "provenance-sensitive-original"
+    },
+    {
+      "path": "tests/deck-corpus/decks/official-precons/revenant-recon-mkc.txt",
+      "moduleId": "workflow",
+      "role": "validation-data",
+      "placement": "provenance-sensitive-original"
+    },
+    {
+      "path": "tests/deck-corpus/decks/official-precons/sliver-swarm-cmm.txt",
+      "moduleId": "workflow",
+      "role": "validation-data",
+      "placement": "provenance-sensitive-original"
+    },
+    {
+      "path": "tests/deck-corpus/decks/official-precons/veloci-ramp-tor-lcc.txt",
+      "moduleId": "workflow",
+      "role": "validation-data",
+      "placement": "provenance-sensitive-original"
+    },
+    {
+      "path": "tests/deck-corpus/latest-report.json",
+      "moduleId": "workflow",
+      "role": "validation-data",
+      "placement": "provenance-sensitive-original"
+    },
+    {
+      "path": "tests/deck-corpus/manifest.json",
+      "moduleId": "workflow",
+      "role": "validation-data",
+      "placement": "provenance-sensitive-original"
+    },
+    {
+      "path": "tests/fixtures/licenses/synthetic-combo-fixture.md",
+      "moduleId": "combos",
+      "role": "documentation",
+      "placement": "shared-original"
+    }
+  ]
+}

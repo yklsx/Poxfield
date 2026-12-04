@@ -1,0 +1,81 @@
+1 Greven, Predator Captain (C19) 43 *F*
+1 Anger (CMA) 76
+1 Arc Runner (M11) 123 *F*
+1 Arcane Signet (CMR) 297 *F*
+1 Ball Lightning (MB2) 130
+1 Black Market Connections (LCC) 181
+1 Blackcleave Cliffs (ONE) 370 *F*
+1 Blessing of Belzenlok (DOM) 77 *F*
+1 Blightstep Pathway / Searstep Pathway (KHM) 252 *F*
+1 Blood Crypt (ECL) 262
+1 Boggart Trawler / Boggart Bog (MH3) 243
+1 Bolas's Citadel (PWAR) 79 *F*
+1 Bygone Colossus (EOE) 235 *F*
+1 Chandra's Ignition (M3C) 209
+1 Coldsteel Heart (2X2) 301 *F*
+1 Combat Celebrant (J25) 531
+1 Command Tower (CMR) 350 *F*
+1 Cosmic Larva (5DN) 63 *F*
+1 Dark Confidant (J25) 114
+1 Dark Ritual (SLD) 2678 *F*
+1 Descent into Avernus (CLB) 169
+1 Desperate Ritual (UMA) 127
+1 Dragonskull Summit (XLN) 252
+1 Enduring Courage (DSK) 133 *F*
+1 Essence Harvest (AVR) 100
+1 Fabled Passage (M21) 246
+1 Feed the Swarm (SOA) 29
+1 Fell the Profane / Fell Mire (MH3) 244
+1 Fire Covenant (ICE) 289
+1 Foreboding Ruins (SOI) 272
+1 Generator Servant (UMA) 133 *F*
+1 Grand Coliseum (C16) 299
+1 Graven Cairns (2XM) 320
+1 Haunted Ridge (MID) 263 *F*
+1 Hunted Horror (CLB) 758
+1 Immolating Souleater (NPH) 139 *F*
+1 Imp's Mischief (CMM) 167
+1 Infernal Grasp (MID) 107 *F*
+1 Kalakscion, Hunger Tyrant (DFT) 93 *F*
+1 Kediss, Emberclaw Familiar (CMR) 188 *F*
+1 Keen Duelist (SOC) 218
+1 Lightning Skelemental (PLST) MH1-208
+1 Lupine Prototype (EMN) 197 *F*
+1 Mask of Griselbrand (MID) 111 *F*
+1 Mind Stone (DMR) 385 *F*
+1 Monoist Sentry (EOE) 111 *F*
+10 Mountain (C19) 298
+1 Night's Whisper (EMA) 100
+1 Pact Weapon (CLB) 576 *F*
+1 Pain for All (EOE) 151 *F*
+1 Phyrexian Purge (MIR) 273
+1 Phyrexian Reclamation (TDC) 194
+1 Pyretic Ritual (SOA) 46 *F*
+1 Rakdos Charm (C16) 218
+1 Rakdos Signet (GK2) 76
+1 Return the Favor (SOA) 47 *F*
+1 Rotting Regisaur (M20) 111 *F*
+1 Rush of Vitality (KLD) 99 *F*
+1 Shadowblood Ridge (M3C) 373
+1 Smoldering Marsh (BFZ) 247
+1 Sol Ring (CMR) 472
+1 Soul's Fire (CMR) 200 *F*
+1 Sulfurous Springs (DMU) 256
+11 Swamp (C19) 294
+1 Swiftfoot Boots (BRR) 121 *F*
+1 Tainted Peak (M3C) 382
+1 Talisman of Indulgence (MRD) 255
+1 Temple of Malice (M3C) 389
+1 Temur Battle Rage (CMM) 264 *F*
+1 Terminate (2X2) 284 *F*
+1 Thunderblust (MM2) 131 *F*
+1 Toxic Deluge (MKC) 142
+1 Unspeakable Symbol (PLST) SCG-79
+1 Vampiric Link (PLST) PLC-92
+1 Vilis, Broker of Blood (M20) 122
+1 Vindictive Lich (CMM) 196 *F*
+1 Vorrac Battlehorns (MRD) 271
+1 Wall of Blood (PLST) MRD-82
+1 Wheel of Misfortune (CMR) 211 *F*
+1 Whip of Erebos (THS) 110
+1 Withering Torment (DSK) 124

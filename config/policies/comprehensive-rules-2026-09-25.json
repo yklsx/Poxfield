@@ -1,0 +1,11 @@
+{
+  "schemaVersion": "PinnedRuleSource@1",
+  "sourceId": "wotc-comprehensive-rules",
+  "version": "2026-09-25",
+  "url": "https://media.wizards.com/2026/downloads/MagicCompRules%2020260925.txt",
+  "localPath": "data/rules/MagicCompRules-2026-09-25.txt",
+  "effectiveStatement": "These rules are effective as of September 25, 2026.",
+  "bytes": 977752,
+  "sha256": "8d860e451f20f38865b725b42d82feb714c725373dd8f3b32b8652b3eeb070ca",
+  "retrievedAt": "2026-10-29T05:49:39.000Z"
+}

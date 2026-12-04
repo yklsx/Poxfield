@@ -1,0 +1,149 @@
+# See https://help.github.com/articles/ignoring-files/ for more about ignoring files.
+
+# dependencies
+/node_modules
+/.pnp
+.pnp.*
+.yarn/*
+!.yarn/patches
+!.yarn/plugins
+!.yarn/releases
+!.yarn/versions
+
+# testing
+/coverage
+
+# next.js
+/.next/
+/out/
+
+# production
+/build
+
+# misc
+.DS_Store
+*.pem
+.idea/
+
+# debug
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.pnpm-debug.log*
+
+# env files (can opt-in for committing if needed)
+.env*
+
+# vercel
+.vercel
+
+# typescript
+*.tsbuildinfo
+next-env.d.ts
+
+# pox: local data (card DB / caches)
+data/
+.runtime/
+# Legacy private deck bundle; current input lives under data/private-inputs/.
+/temp
+*.sqlite
+*.sqlite3
+*.db
+*.jsonl.gz
+
+# pox: environment
+.env
+.env.*
+!.env.example
+
+# pox: tsbuildinfo
+*.tsbuildinfo
+
+# pox: local agent/tooling config (not for public repo)
+/AGENTS.md
+/CLAUDE.md
+/FRAMEWORK.md
+/.codex/
+/.zcode/
+/.agents/
+
+# pox: narrative docs (runtime-required data moved to config/; module inventories stay tracked)
+/docs/*.md
+/docs/modules/**/*.md
+!/docs/modules/**/IMPLEMENTATION.md
+/docs/references/
+/docs/coordination/
+/docs/design/
+
+# pox: private data-generation tooling and method (card scores / semantic library).
+# Not for the public repo: these describe how private card scores and the
+# semantic library are produced. Only the few consumer-side files are kept.
+/scripts/build-intrinsic-*.ts
+/scripts/build-rule-aligned-semantic-snapshot.ts
+/scripts/manage-semantic-data-task.ts
+/scripts/generate-*.ts
+/scripts/manage-*-semantic-data-task*.ts
+/scripts/prepare-*.ts
+/scripts/semantic-library-catalog.ts
+/scripts/verify-intrinsic-semantic-reuse.ts
+/scripts/card-scores.ts
+/scripts/compose-intrinsic-audited-data.ts
+/scripts/bind-luna6-response.ts
+/scripts/inspect-analysis-declaration-request.ts
+/scripts/check-agent-local-contexts.ts
+/scripts/check-agent-authoring-references.ts
+/scripts/check-analysis-s20-*.ts
+/scripts/check-*-s20-gate.ts
+/scripts/check-legacy-declaration-reaudit-gate.ts
+/scripts/check-analysis-declaration-*.ts
+/scripts/check-analysis-intrinsic-*.ts
+/scripts/check-analysis-rule-*-audit*.ts
+/scripts/check-*-audit-gate.ts
+/scripts/README.md
+/config/policies/card-score-*.json
+/src/modules/data-foundation/card-scores/
+/src/modules/data-foundation/semantics/*
+!/src/modules/data-foundation/semantics/capability-projection.ts
+!/src/modules/data-foundation/semantics/capability-projection-v2.ts
+!/src/modules/data-foundation/semantics/catalog-consumer.ts
+!/src/modules/data-foundation/semantics/selector-evaluator.ts
+!/src/modules/data-foundation/semantics/semantic-catalog.ts
+/src/modules/data-foundation/__tests__/*
+!/src/modules/data-foundation/__tests__/card-*.test.ts
+!/src/modules/data-foundation/__tests__/cards-lifecycle.test.ts
+!/src/modules/data-foundation/__tests__/editor-default-printing.test.ts
+!/src/modules/data-foundation/__tests__/v2-upgrades.test.ts
+!/src/modules/data-foundation/__tests__/capability-projection.test.ts
+!/src/modules/data-foundation/__tests__/catalog-consumer.test.ts
+/src/modules/deck-analysis/01-basic-analysis/card-scores*
+/src/modules/deck-analysis/01-basic-analysis/scored-workflow*
+# Regression test whose fixture embeds the private card-score weight policy.
+/src/modules/deck-analysis/01-basic-analysis/v2-upgrades.test.ts
+/src/modules/deck-analysis/02-advanced-analysis/card-scores*
+/src/modules/deck-analysis/02-advanced-analysis/semantic-authoring*
+/src/modules/deck-analysis/02-advanced-analysis/combos/combo-feature-scores-*.json
+/src/lib/__tests__/*a30*
+/src/lib/__tests__/*s20*
+/src/lib/__tests__/*semantic*
+/src/lib/__tests__/*luna6*
+/src/lib/analysis-v2/intrinsic-semantics/
+/src/lib/analysis-v2/intrinsic-mechanism-*
+/src/lib/analysis-v2/agent-generation-executor.ts
+/src/lib/analysis-v2/agent-authoring-check.ts
+/src/lib/analysis-v2/__fixtures__/rules-grammar-fixture.ts
+/src/lib/analysis-v2/__fixtures__/rules-snapshot-fixture.ts
+/src/lib/analysis-v2/__fixtures__/declarations-fixture.ts
+
+# pox: private player decks and local research material
+/tests/deck-corpus/decks/community-private/
+/commander-test-decks-100/
+/Power Level Algorithm.pdf
+
+# pox: third-party notice for a prompt that is not published
+/THIRD_PARTY_NOTICES.md
+/third_party/
+
+# workbuddy workspace memory (local only)
+/.workbuddy/
+# Tool that imports the private player deck bundle (lists private deck metadata).
+/scripts/import-private-deck-corpus.ts

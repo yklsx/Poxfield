@@ -1,0 +1,100 @@
+1 Abhorrent Oculus
+1 Adarkar Wastes
+1 Angel of Indemnity
+1 Animate Dead
+1 Arcane Signet
+1 Archon of Emeria
+1 Benevolent Bodyguard
+1 Bleachbone Verge
+1 Boggart Trawler
+1 Caves of Koilos
+1 Chameleon, Master of Disguise
+1 City of Brass
+1 Clever Impersonator
+1 Command Tower
+1 Dark Ritual
+1 Dauthi Voidwalker
+1 Deep Gnome Terramancer
+1 Dovin's Veto
+1 Drana and Linvala
+1 Eidolon of Rhetoric
+1 Eiganjo, Seat of the Empire
+1 Elesh Norn, Grand Cenobite
+1 Elesh Norn, Mother of Machines
+1 Entomb
+1 Esper Sentinel
+1 Ethersworn Canonist
+1 Exotic Orchard
+1 Faerie Mastermind
+1 Felidar Guardian
+1 Fierce Guardianship
+1 Flare of Denial
+1 Flesh Duplicate
+1 Flooded Strand
+1 Floodfarm Verge
+1 Ghostly Pilferer
+1 Gloomlake Verge
+1 Godless Shrine
+1 Hallowed Fountain
+1 Hydroelectric Specimen
+1 Island
+1 Karmic Guide
+1 Lotho, Corrupt Shirriff
+1 Mana Drain
+1 Marsh Flats
+1 Meticulous Archive
+1 Midnight Pathlighter
+1 Morphic Pool
+1 Mystic Remora
+1 Nadaar, Selfless Paladin
+1 Necromancy
+1 Netherborn Phalanx
+1 Opposition Agent
+1 Orcish Bowmasters
+1 Otawara, Soaring City
+1 Persist
+1 Phantasmal Image
+1 Phyrexian Censor
+1 Phyrexian Metamorph
+1 Phyrexian Tower
+2 Plains
+1 Polluted Delta
+1 Preston, the Vanisher
+1 Psychic Frog
+1 Radiant Solar
+1 Ravenloft Adventurer
+1 Reanimate
+1 Sakashima the Impostor
+1 Saw in Half
+1 Sea of Clouds
+1 Seasoned Dungeoneer
+1 Sevinne's Reclamation
+1 Shadowy Backstreet
+1 Sol Ring
+1 Spellskite
+1 Starfield Vocalist
+1 Street Wraith
+1 Swamp
+1 Swan Song
+1 Swords to Plowshares
+1 Takenuma, Abandoned Mire
+1 Talisman of Dominance
+1 Talisman of Hierarchy
+1 Talisman of Progress
+1 Tataru Taru
+1 The Queen of Dale
+1 The Unagi of Kyoshi Island
+1 Tortured Existence
+1 Twilight Diviner
+1 Undercity Sewers
+1 Underground River
+1 Unmarked Grave
+1 Vault of Champions
+1 Victimize
+1 Volatile Stormdrake
+1 Watery Grave
+1 Waxen Shapethief
+1 White Plume Adventurer
+1 Witch Enchanter
+
+1 Sefris of the Hidden Ways

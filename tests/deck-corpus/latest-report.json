@@ -1,0 +1,420 @@
+{
+  "schemaVersion": "1.1.0",
+  "cardDataVersion": "2026-11-22T10:22:11.520+00:00|ee755343c27ae023dc2c640dd1e0992458db1c45a75fc6441f1fa07fbf4114d5|2.0.0|scryfall-faces@1|en-paper-standard-recent@1",
+  "corpusVersion": "2026-12-04.1",
+  "verifiedAt": "2026-12-04T09:11:30.890Z",
+  "status": "passed",
+  "total": 10,
+  "passed": 10,
+  "oracleTagDataVersion": "2026-11-22T10:00:42.609+00:00",
+  "totalTaggingCount": 5891,
+  "privateAggregate": {
+    "deckCount": 0,
+    "passed": 0,
+    "taggedCardCount": 0,
+    "untaggedCardCount": 0,
+    "directOracleTaggingCount": 0
+  },
+  "entries": [
+    {
+      "id": "eldrazi-unbound-cmm",
+      "name": "Eldrazi Unbound",
+      "split": "development",
+      "cardCount": 100,
+      "uniqueCardCount": 86,
+      "unresolvedCardCount": 0,
+      "landCount": 38,
+      "averageManaValue": 4.61,
+      "minimumProbability": 0,
+      "maximumProbability": 1,
+      "validationPassed": true,
+      "snapshotContentHash": "60fa2b260b1b7994e559b70326d02f759249c940bb466ecb4fcb8a21780634c7",
+      "cardFactProfileCount": 86,
+      "oracleTagDataVersion": "2026-11-22T10:00:42.609+00:00",
+      "oracleTagClassificationCount": 86,
+      "taggedCardCount": 86,
+      "untaggedCardCount": 0,
+      "directOracleTaggingCount": 625,
+      "workflowCheckpointCount": 7,
+      "workflowLevels": [
+        [
+          "I-01"
+        ],
+        [
+          "I-02"
+        ],
+        [
+          "I-03"
+        ],
+        [
+          "I-04"
+        ],
+        [
+          "D-10",
+          "D-11",
+          "D-12"
+        ]
+      ]
+    },
+    {
+      "id": "enduring-enchantments-cmm",
+      "name": "Enduring Enchantments",
+      "split": "development",
+      "cardCount": 100,
+      "uniqueCardCount": 84,
+      "unresolvedCardCount": 0,
+      "landCount": 37,
+      "averageManaValue": 3.63,
+      "minimumProbability": 0,
+      "maximumProbability": 0.9997860309507537,
+      "validationPassed": true,
+      "snapshotContentHash": "ec74103f59c335480d4256db8bd0bb832e73d4a3d1bc45e417c33d53fabaa789",
+      "cardFactProfileCount": 84,
+      "oracleTagDataVersion": "2026-11-22T10:00:42.609+00:00",
+      "oracleTagClassificationCount": 84,
+      "taggedCardCount": 84,
+      "untaggedCardCount": 0,
+      "directOracleTaggingCount": 551,
+      "workflowCheckpointCount": 7,
+      "workflowLevels": [
+        [
+          "I-01"
+        ],
+        [
+          "I-02"
+        ],
+        [
+          "I-03"
+        ],
+        [
+          "I-04"
+        ],
+        [
+          "D-10",
+          "D-11",
+          "D-12"
+        ]
+      ]
+    },
+    {
+      "id": "planeswalker-party-cmm",
+      "name": "Planeswalker Party",
+      "split": "development",
+      "cardCount": 100,
+      "uniqueCardCount": 85,
+      "unresolvedCardCount": 0,
+      "landCount": 38,
+      "averageManaValue": 3.52,
+      "minimumProbability": 0,
+      "maximumProbability": 0.9998421539800642,
+      "validationPassed": true,
+      "snapshotContentHash": "a657514c38db8f4dbceb817473eb1e8bd1fa4fdd2b42d866f2e255097d8a580e",
+      "cardFactProfileCount": 85,
+      "oracleTagDataVersion": "2026-11-22T10:00:42.609+00:00",
+      "oracleTagClassificationCount": 85,
+      "taggedCardCount": 85,
+      "untaggedCardCount": 0,
+      "directOracleTaggingCount": 660,
+      "workflowCheckpointCount": 7,
+      "workflowLevels": [
+        [
+          "I-01"
+        ],
+        [
+          "I-02"
+        ],
+        [
+          "I-03"
+        ],
+        [
+          "I-04"
+        ],
+        [
+          "D-10",
+          "D-11",
+          "D-12"
+        ]
+      ]
+    },
+    {
+      "id": "sliver-swarm-cmm",
+      "name": "Sliver Swarm",
+      "split": "development",
+      "cardCount": 100,
+      "uniqueCardCount": 94,
+      "unresolvedCardCount": 0,
+      "landCount": 37,
+      "averageManaValue": 3.16,
+      "minimumProbability": 0,
+      "maximumProbability": 0.9997860309507537,
+      "validationPassed": true,
+      "snapshotContentHash": "68e15f8c1d87c92e132f8c2d591f30e3269df19c0541467b1ff789355099359b",
+      "cardFactProfileCount": 94,
+      "oracleTagDataVersion": "2026-11-22T10:00:42.609+00:00",
+      "oracleTagClassificationCount": 94,
+      "taggedCardCount": 94,
+      "untaggedCardCount": 0,
+      "directOracleTaggingCount": 589,
+      "workflowCheckpointCount": 7,
+      "workflowLevels": [
+        [
+          "I-01"
+        ],
+        [
+          "I-02"
+        ],
+        [
+          "I-03"
+        ],
+        [
+          "I-04"
+        ],
+        [
+          "D-10",
+          "D-11",
+          "D-12"
+        ]
+      ]
+    },
+    {
+      "id": "veloci-ramp-tor-lcc",
+      "name": "Veloci-Ramp-Tor",
+      "split": "development",
+      "cardCount": 100,
+      "uniqueCardCount": 87,
+      "unresolvedCardCount": 0,
+      "landCount": 39,
+      "averageManaValue": 4.08,
+      "minimumProbability": 0,
+      "maximumProbability": 0.9998842462520471,
+      "validationPassed": true,
+      "snapshotContentHash": "2de3fca1f9a73391942ac20cf8cff117885be3e153d9acac17f938606065e90b",
+      "cardFactProfileCount": 87,
+      "oracleTagDataVersion": "2026-11-22T10:00:42.609+00:00",
+      "oracleTagClassificationCount": 87,
+      "taggedCardCount": 87,
+      "untaggedCardCount": 0,
+      "directOracleTaggingCount": 552,
+      "workflowCheckpointCount": 7,
+      "workflowLevels": [
+        [
+          "I-01"
+        ],
+        [
+          "I-02"
+        ],
+        [
+          "I-03"
+        ],
+        [
+          "I-04"
+        ],
+        [
+          "D-10",
+          "D-11",
+          "D-12"
+        ]
+      ]
+    },
+    {
+      "id": "quick-draw-otc",
+      "name": "Quick Draw",
+      "split": "development",
+      "cardCount": 100,
+      "uniqueCardCount": 75,
+      "unresolvedCardCount": 0,
+      "landCount": 38,
+      "averageManaValue": 3.27,
+      "minimumProbability": 0,
+      "maximumProbability": 0.9998421539800642,
+      "validationPassed": true,
+      "snapshotContentHash": "2c0a351ab5f10f95952bcf162da83732f9038311c6e6e3564cca168ca7b2eddf",
+      "cardFactProfileCount": 75,
+      "oracleTagDataVersion": "2026-11-22T10:00:42.609+00:00",
+      "oracleTagClassificationCount": 75,
+      "taggedCardCount": 75,
+      "untaggedCardCount": 0,
+      "directOracleTaggingCount": 532,
+      "workflowCheckpointCount": 7,
+      "workflowLevels": [
+        [
+          "I-01"
+        ],
+        [
+          "I-02"
+        ],
+        [
+          "I-03"
+        ],
+        [
+          "I-04"
+        ],
+        [
+          "D-10",
+          "D-11",
+          "D-12"
+        ]
+      ]
+    },
+    {
+      "id": "revenant-recon-mkc",
+      "name": "Revenant Recon",
+      "split": "calibration",
+      "cardCount": 100,
+      "uniqueCardCount": 84,
+      "unresolvedCardCount": 0,
+      "landCount": 37,
+      "averageManaValue": 3.49,
+      "minimumProbability": 0,
+      "maximumProbability": 1,
+      "validationPassed": true,
+      "snapshotContentHash": "d6b82d344b4705451b41c448cbf05b3e1d7b7dc6cb5506f601436b4ad10c42ee",
+      "cardFactProfileCount": 84,
+      "oracleTagDataVersion": "2026-11-22T10:00:42.609+00:00",
+      "oracleTagClassificationCount": 84,
+      "taggedCardCount": 84,
+      "untaggedCardCount": 0,
+      "directOracleTaggingCount": 548,
+      "workflowCheckpointCount": 7,
+      "workflowLevels": [
+        [
+          "I-01"
+        ],
+        [
+          "I-02"
+        ],
+        [
+          "I-03"
+        ],
+        [
+          "I-04"
+        ],
+        [
+          "D-10",
+          "D-11",
+          "D-12"
+        ]
+      ]
+    },
+    {
+      "id": "deep-clue-sea-mkc",
+      "name": "Deep Clue Sea",
+      "split": "calibration",
+      "cardCount": 100,
+      "uniqueCardCount": 89,
+      "unresolvedCardCount": 0,
+      "landCount": 37,
+      "averageManaValue": 3.7,
+      "minimumProbability": 0,
+      "maximumProbability": 0.9997860309507537,
+      "validationPassed": true,
+      "snapshotContentHash": "e7fc51ccf7f17aada17a9611eeab9cd102a94aabbacd77ebb96d9981d5a27cb2",
+      "cardFactProfileCount": 89,
+      "oracleTagDataVersion": "2026-11-22T10:00:42.609+00:00",
+      "oracleTagClassificationCount": 89,
+      "taggedCardCount": 89,
+      "untaggedCardCount": 0,
+      "directOracleTaggingCount": 599,
+      "workflowCheckpointCount": 7,
+      "workflowLevels": [
+        [
+          "I-01"
+        ],
+        [
+          "I-02"
+        ],
+        [
+          "I-03"
+        ],
+        [
+          "I-04"
+        ],
+        [
+          "D-10",
+          "D-11",
+          "D-12"
+        ]
+      ]
+    },
+    {
+      "id": "mutant-menace-pip",
+      "name": "Mutant Menace",
+      "split": "holdout",
+      "cardCount": 100,
+      "uniqueCardCount": 88,
+      "unresolvedCardCount": 0,
+      "landCount": 39,
+      "averageManaValue": 3.56,
+      "minimumProbability": 0,
+      "maximumProbability": 0.9998842462520471,
+      "validationPassed": true,
+      "snapshotContentHash": "8f776255acb0f335b4eefc81aa3103d7a1de8b6546ccd2c2279e034015a2afeb",
+      "cardFactProfileCount": 88,
+      "oracleTagDataVersion": "2026-11-22T10:00:42.609+00:00",
+      "oracleTagClassificationCount": 88,
+      "taggedCardCount": 88,
+      "untaggedCardCount": 0,
+      "directOracleTaggingCount": 586,
+      "workflowCheckpointCount": 7,
+      "workflowLevels": [
+        [
+          "I-01"
+        ],
+        [
+          "I-02"
+        ],
+        [
+          "I-03"
+        ],
+        [
+          "I-04"
+        ],
+        [
+          "D-10",
+          "D-11",
+          "D-12"
+        ]
+      ]
+    },
+    {
+      "id": "hail-caesar-pip",
+      "name": "Hail, Caesar",
+      "split": "holdout",
+      "cardCount": 100,
+      "uniqueCardCount": 89,
+      "unresolvedCardCount": 0,
+      "landCount": 36,
+      "averageManaValue": 3.25,
+      "minimumProbability": 0,
+      "maximumProbability": 0.9997116069336248,
+      "validationPassed": true,
+      "snapshotContentHash": "4cde3445a503993afbbd664bba09bf1e9877fb6e99792806a59045cdd56b18e4",
+      "cardFactProfileCount": 89,
+      "oracleTagDataVersion": "2026-11-22T10:00:42.609+00:00",
+      "oracleTagClassificationCount": 89,
+      "taggedCardCount": 89,
+      "untaggedCardCount": 0,
+      "directOracleTaggingCount": 649,
+      "workflowCheckpointCount": 7,
+      "workflowLevels": [
+        [
+          "I-01"
+        ],
+        [
+          "I-02"
+        ],
+        [
+          "I-03"
+        ],
+        [
+          "I-04"
+        ],
+        [
+          "D-10",
+          "D-11",
+          "D-12"
+        ]
+      ]
+    }
+  ]
+}

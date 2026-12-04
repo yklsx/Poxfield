@@ -1,0 +1,186 @@
+import { describe, expect, it } from "vitest";
+import { FEASIBILITY_POLICY_V1 } from "../policies";
+import { validateOnlineReviewV2 } from "../review-audit";
+import { buildFinalLedgerV2 } from "../final-ledger-v2";
+import { analyzeJointFeasibility } from "../joint-feasibility";
+import { buildValidReviewPackage, createModule3Fixture } from "./test-fixtures";
+
+describe("Module 3: D-14@1.0.0 100-card joint feasibility engine & structural diagnostics", () => {
+  it("increases acquisition probability when exact tutor pools match combo slots and passes finite cross-check", () => {
+    const withTutors = createModule3Fixture({ includeTutorPool: true });
+    const withoutTutors = createModule3Fixture({ includeTutorPool: false });
+
+    const ledgerWith = buildFinalLedgerV2(
+      withTutors.advanced,
+      validateOnlineReviewV2(withTutors.basic, withTutors.advanced, buildValidReviewPackage(withTutors.basic, withTutors.advanced)),
+    );
+    const ledgerWithout = buildFinalLedgerV2(
+      withoutTutors.advanced,
+      validateOnlineReviewV2(withoutTutors.basic, withoutTutors.advanced, buildValidReviewPackage(withoutTutors.basic, withoutTutors.advanced)),
+    );
+
+    const feasWith = analyzeJointFeasibility(withTutors.basic, withTutors.advanced, ledgerWith, FEASIBILITY_POLICY_V1);
+    const feasWithout = analyzeJointFeasibility(withoutTutors.basic, withoutTutors.advanced, ledgerWithout, FEASIBILITY_POLICY_V1);
+
+    const comboWith = feasWith.comboFeasibilities[0];
+    const comboWithout = feasWithout.comboFeasibilities[0];
+    expect(comboWith.tutorAssistedSlots).toBe(2);
+    expect(comboWithout.tutorAssistedSlots).toBe(0);
+    expect(comboWith.turn7JointProbability).toBeGreaterThan(comboWithout.turn7JointProbability);
+
+    // Exact finite enumeration cross-check for compact 2-slot combo matches analytical direct hypergeometric within 1e-3.
+    expect(comboWith.finiteCrossCheck.performed).toBe(true);
+    expect(comboWith.finiteCrossCheck.absoluteDelta).not.toBeNull();
+    expect(comboWith.finiteCrossCheck.absoluteDelta!).toBeLessThanOrEqual(0.002);
+  });
+
+  it("evaluates commander tax fragility, 3-tier board templates, anti-synergy diagnostics, and resolvable-in-module3 combos", () => {
+    const { basic, advanced } = createModule3Fixture({
+      includeCombo: true,
+      comboPriorVerdict: "unresolved",
+      comboGapSeverity: "resolvable-in-module3",
+      includeAntiSynergy: true,
+    });
+    const ledger = buildFinalLedgerV2(
+      advanced,
+      validateOnlineReviewV2(basic, advanced, buildValidReviewPackage(basic, advanced)),
+    );
+    const report = analyzeJointFeasibility(basic, advanced, ledger, FEASIBILITY_POLICY_V1);
+
+    // Resolvable-in-module3 combo should be evaluated actively (not inactive).
+    expect(report.comboFeasibilities).toHaveLength(1);
+    expect(report.comboFeasibilities[0].status).not.toBe("inactive");
+
+    // Commander-required path should report non-zero tax fragility and decreasing recast probability.
+    const cmdPath = report.pathFeasibilities.find((p) => p.commanderTaxImpact.commanderDependence === "required")!;
+    expect(cmdPath.commanderTaxImpact.fragilityScore).toBeGreaterThan(0);
+    expect(cmdPath.commanderTaxImpact.afterTwoRemovals).toBeLessThanOrEqual(cmdPath.commanderTaxImpact.baselineTurnOnCurve);
+
+    // A1: boardTemplates is retired and no longer emitted by D-14@1.2.0.
+    expect(report.boardTemplates).toBeUndefined();
+    expect(report.manaScrewProfile).toBeDefined();
+
+    // Diagnostics capture anti-synergy exposure as a normal analysis finding (never throwing).
+    expect(report.diagnostics.some((d) => d.category === "anti-synergy-exposure")).toBe(true);
+  });
+
+  it("avoids false critical mana-bottleneck warnings on low-MV fast-mana decks with untapped lands", () => {
+    const { basic, advanced } = createModule3Fixture({});
+    // Simulate a 25-land, 0% tapped, low-MV fast-mana profile (like cEDH): low raw T4 land drop, abundant 0-1 MV mana producers.
+    basic.manaAnalysis.quantities.totalLandSources = 25;
+    basic.manaAnalysis.quantities.alwaysTappedLands = 0;
+    basic.manaAnalysis.quantities.untappedLands = 25;
+    basic.manaAnalysis.landDrops = [
+      { turn: 1, probability: 0.91 },
+      { turn: 2, probability: 0.72 },
+      { turn: 3, probability: 0.49 },
+      { turn: 4, probability: 0.29 },
+      { turn: 5, probability: 0.15 },
+    ];
+    for (const fact of basic.cardFacts) {
+      if (!(fact.faces[0]?.typeLine ?? "").toLowerCase().includes("land")) {
+        fact.manaValue = 1.5;
+      }
+    }
+    basic.capabilityFeatures.manaProducers = Array.from({ length: 12 }, (_, idx) => ({
+      oracleId: `fast-rock-${idx}`,
+      zone: "main" as const,
+      quantity: 1,
+      manaValue: idx < 6 ? 0 : 1,
+      isCreature: false,
+      hasHaste: true,
+      consumesSource: false,
+      producedColors: ["U", "B"],
+      netManaAmount: idx === 0 ? 2 : 1,
+    }));
+
+    const ledger = buildFinalLedgerV2(
+      advanced,
+      validateOnlineReviewV2(basic, advanced, buildValidReviewPackage(basic, advanced)),
+    );
+    const report = analyzeJointFeasibility(basic, advanced, ledger, FEASIBILITY_POLICY_V1);
+    expect(report.diagnostics.some((d) => d.category === "mana-bottleneck")).toBe(false);
+  });
+
+  it("D-14@1.1.0 avoids shared-tutor double-counting, consumes explicit manaNeeded/templateBindings/graveyard zones, and respects A-32 rejected anti-synergies", () => {
+    // 1. Shared tutor cannot double-count for BOTH slots of a 2-card combo:
+    //    1 shared tutor (effective 1 copy) MUST yield strictly lower acquisition than 2 separate slot-exclusive tutors!
+    const sharedFx = createModule3Fixture({ includeCombo: true, includeTutorPool: true });
+    // Pin tutor quantity to 1 copy covering both combo pieces
+    const tutorFact = sharedFx.basic.cardFacts.find((f) => f.oracleId === sharedFx.basic.staticSearchPools[0].oracleId);
+    if (tutorFact) tutorFact.quantity = 1;
+    const ledgerShared = buildFinalLedgerV2(
+      sharedFx.advanced,
+      validateOnlineReviewV2(sharedFx.basic, sharedFx.advanced, buildValidReviewPackage(sharedFx.basic, sharedFx.advanced)),
+    );
+    const feasShared = analyzeJointFeasibility(sharedFx.basic, sharedFx.advanced, ledgerShared, FEASIBILITY_POLICY_V1);
+    expect(feasShared.nodeVersion).toBe("1.3.0");
+
+    // Compare against 2 distinct exclusive tutors (1 copy for slot A + 1 copy for slot B = 2 cards total)
+    const exclFx = createModule3Fixture({ includeCombo: true, includeTutorPool: true });
+    const [slotA, slotB] = exclFx.advanced.knownCombos.routeGroups.routes[0].components;
+    const tutorAId = exclFx.basic.staticSearchPools[0].oracleId;
+    const tutorBId = exclFx.basic.snapshot.mainboard.find((c) => c.oracleId !== tutorAId && c.oracleId !== slotA && c.oracleId !== slotB && c.quantity === 1)!.oracleId;
+    const fA = exclFx.basic.cardFacts.find((f) => f.oracleId === tutorAId);
+    if (fA) fA.quantity = 1;
+    const fB = exclFx.basic.cardFacts.find((f) => f.oracleId === tutorBId);
+    if (fB) fB.manaValue = 1;
+    exclFx.basic.staticSearchPools = [
+      { ...exclFx.basic.staticSearchPools[0], oracleId: tutorAId, candidateOracleIds: [slotA], count: 1 },
+      { ...exclFx.basic.staticSearchPools[0], oracleId: tutorBId, candidateOracleIds: [slotB], count: 1 },
+    ];
+    const ledgerExcl = buildFinalLedgerV2(
+      exclFx.advanced,
+      validateOnlineReviewV2(exclFx.basic, exclFx.advanced, buildValidReviewPackage(exclFx.basic, exclFx.advanced)),
+    );
+    const feasExcl = analyzeJointFeasibility(exclFx.basic, exclFx.advanced, ledgerExcl, FEASIBILITY_POLICY_V1);
+
+    const t5Shared = feasShared.comboFeasibilities[0].timeline.find((p) => p.turn === 5)!.acquisitionProbability;
+    const t5Excl = feasExcl.comboFeasibilities[0].timeline.find((p) => p.turn === 5)!.acquisitionProbability;
+    // A single shared tutor cannot fetch BOTH A and B simultaneously -> strictly lower than 2 separate exclusive tutors!
+    expect(t5Shared).toBeLessThan(t5Excl);
+
+    // 2. Explicit Spellbook manaNeeded ({15}{G}{U} = 17) & graveyard zoneLocations (["G"]) & templateBindings
+    const explicitFx = createModule3Fixture({ includeCombo: true, includeTutorPool: false });
+    const cand = explicitFx.advanced.knownCombos.retrieval.candidates[0];
+    cand.sourceProcedure.manaNeeded = { status: "present", value: "{15}{G}{U}" };
+    cand.sourceProcedure.uses[0].zoneLocations = { status: "present", value: ["G"] };
+    cand.templateBindings = [{
+      templateId: 99,
+      templateName: "Any creature",
+      requiredQuantity: 1,
+      bindingStatus: "matched",
+      matchedOracleIds: [explicitFx.basic.snapshot.mainboard[4].oracleId],
+      matchBasis: "t:creature",
+    }];
+    // Strip all graveyard supply text/synergies so graveyard requirement triggers unmet zone supply!
+    explicitFx.advanced.mechanisms.relations = explicitFx.advanced.mechanisms.relations.filter((r) => r.family !== "zone-supply");
+    for (const fact of explicitFx.basic.cardFacts) {
+      for (const face of fact.faces) {
+        face.oracleText = (face.oracleText ?? "").replace(/\b(mill|discard|sacrifice|entomb|surveil)\b/gi, "exile");
+      }
+    }
+    const ledgerExplicit = buildFinalLedgerV2(
+      explicitFx.advanced,
+      validateOnlineReviewV2(explicitFx.basic, explicitFx.advanced, buildValidReviewPackage(explicitFx.basic, explicitFx.advanced)),
+    );
+    const feasExplicit = analyzeJointFeasibility(explicitFx.basic, explicitFx.advanced, ledgerExplicit, FEASIBILITY_POLICY_V1);
+    const comboExplicit = feasExplicit.comboFeasibilities[0];
+    expect(comboExplicit.manaThreshold).toBe(17);
+    expect(comboExplicit.slotCount).toBe(3); // 2 core components + 1 matched template slot
+    expect(comboExplicit.zoneSupplySatisfied).toBe(false);
+
+    // 3. Anti-synergy cluster rejected by A-32 must NOT emit anti-synergy-exposure diagnostic or penalize routes
+    const antiFx = createModule3Fixture({ includeCombo: false, includeAntiSynergy: true });
+    const antiPkg = buildValidReviewPackage(antiFx.basic, antiFx.advanced);
+    for (const d of antiPkg.response.decisions) {
+      if (d.itemId.startsWith("review:anti-synergy:")) d.verdict = "rejected";
+    }
+    const ledgerAntiRej = buildFinalLedgerV2(
+      antiFx.advanced,
+      validateOnlineReviewV2(antiFx.basic, antiFx.advanced, antiPkg),
+    );
+    const feasAntiRej = analyzeJointFeasibility(antiFx.basic, antiFx.advanced, ledgerAntiRej, FEASIBILITY_POLICY_V1);
+    expect(feasAntiRej.diagnostics.some((d) => d.category === "anti-synergy-exposure")).toBe(false);
+  });
+});

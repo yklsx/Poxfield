@@ -1,0 +1,20 @@
+# 协同与机制实现归属清单
+
+[返回项目说明](../../../../../README.md)
+
+此表列出实际存在的源码、命令及测试。归属不等于本轮宏观新流程已实现；版本和验收以 NODES / BASELINE 为准。
+
+新方向为在线无模型规则匹配；下表旧 S-22 LLM 及其测试只保留原轨道身份，不能视为新方向已完成。
+
+| 文件 | 用途 | 放置方式 |
+|---|---|---|
+| [mechanism-engine-v2.ts](../../../../../src/modules/deck-analysis/02-advanced-analysis/synergies/mechanism-engine-v2.ts) | S-21@6.2.0 零模型倒排索引协同/反协同/等价折叠/多跳链与候选环发现（含净产正费重置、负面代价排除、鹏洛客翻倍与全局去重） | 模块实现 |
+| [synergy-scoring-v2.ts](../../../../../src/modules/deck-analysis/02-advanced-analysis/synergies/synergy-scoring-v2.ts) | SynergyBaseScorePolicy@1 内部边级协同/反协同基础评分（方案 A 独立相对量纲 `(0, 1.0]`，收益 × 异能级重复性 × 方向感知难度） | 模块实现 |
+| [scripts/check-analysis-s22-gate.ts](../../../../../scripts/check-analysis-s22-gate.ts) | 命令/脚本 | 保留原路径及源码身份 |
+| [src/lib/analysis-v2/__fixtures__/mechanism-fixture.ts](../../../../../src/lib/analysis-v2/__fixtures__/mechanism-fixture.ts) | 实现 | 保留原路径及源码身份 |
+| [src/lib/analysis-v2/mechanism-analysis.test.ts](../../../../../src/lib/analysis-v2/mechanism-analysis.test.ts) | 测试 | 保留原路径及源码身份 |
+| [src/lib/analysis-v2/mechanism-analysis.ts](../../../../../src/lib/analysis-v2/mechanism-analysis.ts) | 实现 | 保留原路径及源码身份 |
+| [src/lib/analysis-v2/mechanism-candidates.test.ts](../../../../../src/lib/analysis-v2/mechanism-candidates.test.ts) | 测试 | 保留原路径及源码身份 |
+| [src/lib/analysis-v2/mechanism-candidates.ts](../../../../../src/lib/analysis-v2/mechanism-candidates.ts) | 实现 | 保留原路径及源码身份 |
+
+详细算法和子节点流程继续在本目录维护；移动来源对照及兼容说明见项目结构文档。

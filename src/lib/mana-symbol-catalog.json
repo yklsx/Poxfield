@@ -1,0 +1,344 @@
+{
+  "schemaVersion": "ManaSymbolCatalog@1",
+  "source": "https://api.scryfall.com/symbology",
+  "fetchedAt": "2026-10-27T09:27:34.762Z",
+  "symbols": {
+    "{∞}": {
+      "url": "https://svgs.scryfall.io/card-symbols/INFINITY.svg",
+      "name": "infinite generic mana"
+    },
+    "{0}": {
+      "url": "https://svgs.scryfall.io/card-symbols/0.svg",
+      "name": "zero mana"
+    },
+    "{1}": {
+      "url": "https://svgs.scryfall.io/card-symbols/1.svg",
+      "name": "one generic mana"
+    },
+    "{½}": {
+      "url": "https://svgs.scryfall.io/card-symbols/HALF.svg",
+      "name": "one-half generic mana"
+    },
+    "{10}": {
+      "url": "https://svgs.scryfall.io/card-symbols/10.svg",
+      "name": "ten generic mana"
+    },
+    "{100}": {
+      "url": "https://svgs.scryfall.io/card-symbols/100.svg",
+      "name": "one hundred generic mana"
+    },
+    "{1000000}": {
+      "url": "https://svgs.scryfall.io/card-symbols/1000000.svg",
+      "name": "one million generic mana"
+    },
+    "{11}": {
+      "url": "https://svgs.scryfall.io/card-symbols/11.svg",
+      "name": "eleven generic mana"
+    },
+    "{12}": {
+      "url": "https://svgs.scryfall.io/card-symbols/12.svg",
+      "name": "twelve generic mana"
+    },
+    "{13}": {
+      "url": "https://svgs.scryfall.io/card-symbols/13.svg",
+      "name": "thirteen generic mana"
+    },
+    "{14}": {
+      "url": "https://svgs.scryfall.io/card-symbols/14.svg",
+      "name": "fourteen generic mana"
+    },
+    "{15}": {
+      "url": "https://svgs.scryfall.io/card-symbols/15.svg",
+      "name": "fifteen generic mana"
+    },
+    "{16}": {
+      "url": "https://svgs.scryfall.io/card-symbols/16.svg",
+      "name": "sixteen generic mana"
+    },
+    "{17}": {
+      "url": "https://svgs.scryfall.io/card-symbols/17.svg",
+      "name": "seventeen generic mana"
+    },
+    "{18}": {
+      "url": "https://svgs.scryfall.io/card-symbols/18.svg",
+      "name": "eighteen generic mana"
+    },
+    "{19}": {
+      "url": "https://svgs.scryfall.io/card-symbols/19.svg",
+      "name": "nineteen generic mana"
+    },
+    "{2}": {
+      "url": "https://svgs.scryfall.io/card-symbols/2.svg",
+      "name": "two generic mana"
+    },
+    "{2/B}": {
+      "url": "https://svgs.scryfall.io/card-symbols/2B.svg",
+      "name": "two generic mana or one black mana"
+    },
+    "{2/G}": {
+      "url": "https://svgs.scryfall.io/card-symbols/2G.svg",
+      "name": "two generic mana or one green mana"
+    },
+    "{2/R}": {
+      "url": "https://svgs.scryfall.io/card-symbols/2R.svg",
+      "name": "two generic mana or one red mana"
+    },
+    "{2/U}": {
+      "url": "https://svgs.scryfall.io/card-symbols/2U.svg",
+      "name": "two generic mana or one blue mana"
+    },
+    "{2/W}": {
+      "url": "https://svgs.scryfall.io/card-symbols/2W.svg",
+      "name": "two generic mana or one white mana"
+    },
+    "{20}": {
+      "url": "https://svgs.scryfall.io/card-symbols/20.svg",
+      "name": "twenty generic mana"
+    },
+    "{3}": {
+      "url": "https://svgs.scryfall.io/card-symbols/3.svg",
+      "name": "three generic mana"
+    },
+    "{4}": {
+      "url": "https://svgs.scryfall.io/card-symbols/4.svg",
+      "name": "four generic mana"
+    },
+    "{5}": {
+      "url": "https://svgs.scryfall.io/card-symbols/5.svg",
+      "name": "five generic mana"
+    },
+    "{6}": {
+      "url": "https://svgs.scryfall.io/card-symbols/6.svg",
+      "name": "six generic mana"
+    },
+    "{7}": {
+      "url": "https://svgs.scryfall.io/card-symbols/7.svg",
+      "name": "seven generic mana"
+    },
+    "{8}": {
+      "url": "https://svgs.scryfall.io/card-symbols/8.svg",
+      "name": "eight generic mana"
+    },
+    "{9}": {
+      "url": "https://svgs.scryfall.io/card-symbols/9.svg",
+      "name": "nine generic mana"
+    },
+    "{A}": {
+      "url": "https://svgs.scryfall.io/card-symbols/A.svg",
+      "name": "an acorn counter"
+    },
+    "{B}": {
+      "url": "https://svgs.scryfall.io/card-symbols/B.svg",
+      "name": "one black mana"
+    },
+    "{B/G}": {
+      "url": "https://svgs.scryfall.io/card-symbols/BG.svg",
+      "name": "one black or green mana"
+    },
+    "{B/G/P}": {
+      "url": "https://svgs.scryfall.io/card-symbols/BGP.svg",
+      "name": "one black mana, one green mana, or 2 life"
+    },
+    "{B/P}": {
+      "url": "https://svgs.scryfall.io/card-symbols/BP.svg",
+      "name": "one black mana or two life"
+    },
+    "{B/R}": {
+      "url": "https://svgs.scryfall.io/card-symbols/BR.svg",
+      "name": "one black or red mana"
+    },
+    "{B/R/P}": {
+      "url": "https://svgs.scryfall.io/card-symbols/BRP.svg",
+      "name": "one black mana, one red mana, or 2 life"
+    },
+    "{C}": {
+      "url": "https://svgs.scryfall.io/card-symbols/C.svg",
+      "name": "one colorless mana"
+    },
+    "{C/B}": {
+      "url": "https://svgs.scryfall.io/card-symbols/CB.svg",
+      "name": "one colorless mana or one black mana"
+    },
+    "{C/G}": {
+      "url": "https://svgs.scryfall.io/card-symbols/CG.svg",
+      "name": "one colorless mana or one green mana"
+    },
+    "{C/P}": {
+      "url": "https://svgs.scryfall.io/card-symbols/CP.svg",
+      "name": "one colorless mana or two life"
+    },
+    "{C/R}": {
+      "url": "https://svgs.scryfall.io/card-symbols/CR.svg",
+      "name": "one colorless mana or one red mana"
+    },
+    "{C/U}": {
+      "url": "https://svgs.scryfall.io/card-symbols/CU.svg",
+      "name": "one colorless mana or one blue mana"
+    },
+    "{C/W}": {
+      "url": "https://svgs.scryfall.io/card-symbols/CW.svg",
+      "name": "one colorless mana or one white mana"
+    },
+    "{CHAOS}": {
+      "url": "https://svgs.scryfall.io/card-symbols/CHAOS.svg",
+      "name": "chaos"
+    },
+    "{D}": {
+      "url": "https://svgs.scryfall.io/card-symbols/D.svg",
+      "name": "one potential land drop"
+    },
+    "{E}": {
+      "url": "https://svgs.scryfall.io/card-symbols/E.svg",
+      "name": "an energy counter"
+    },
+    "{G}": {
+      "url": "https://svgs.scryfall.io/card-symbols/G.svg",
+      "name": "one green mana"
+    },
+    "{G/P}": {
+      "url": "https://svgs.scryfall.io/card-symbols/GP.svg",
+      "name": "one green mana or two life"
+    },
+    "{G/U}": {
+      "url": "https://svgs.scryfall.io/card-symbols/GU.svg",
+      "name": "one green or blue mana"
+    },
+    "{G/U/P}": {
+      "url": "https://svgs.scryfall.io/card-symbols/GUP.svg",
+      "name": "one green mana, one blue mana, or 2 life"
+    },
+    "{G/W}": {
+      "url": "https://svgs.scryfall.io/card-symbols/GW.svg",
+      "name": "one green or white mana"
+    },
+    "{G/W/P}": {
+      "url": "https://svgs.scryfall.io/card-symbols/GWP.svg",
+      "name": "one green mana, one white mana, or 2 life"
+    },
+    "{H}": {
+      "url": "https://svgs.scryfall.io/card-symbols/H.svg",
+      "name": "one colored mana or two life"
+    },
+    "{HR}": {
+      "url": "https://svgs.scryfall.io/card-symbols/HR.svg",
+      "name": "one-half red mana"
+    },
+    "{HW}": {
+      "url": "https://svgs.scryfall.io/card-symbols/HW.svg",
+      "name": "one-half white mana"
+    },
+    "{L}": {
+      "url": "https://svgs.scryfall.io/card-symbols/L.svg",
+      "name": "one mana from a legendary source"
+    },
+    "{P}": {
+      "url": "https://svgs.scryfall.io/card-symbols/P.svg",
+      "name": "modal budget pawprint"
+    },
+    "{PW}": {
+      "url": "https://svgs.scryfall.io/card-symbols/PW.svg",
+      "name": "planeswalker"
+    },
+    "{Q}": {
+      "url": "https://svgs.scryfall.io/card-symbols/Q.svg",
+      "name": "untap this permanent"
+    },
+    "{R}": {
+      "url": "https://svgs.scryfall.io/card-symbols/R.svg",
+      "name": "one red mana"
+    },
+    "{R/G}": {
+      "url": "https://svgs.scryfall.io/card-symbols/RG.svg",
+      "name": "one red or green mana"
+    },
+    "{R/G/P}": {
+      "url": "https://svgs.scryfall.io/card-symbols/RGP.svg",
+      "name": "one red mana, one green mana, or 2 life"
+    },
+    "{R/P}": {
+      "url": "https://svgs.scryfall.io/card-symbols/RP.svg",
+      "name": "one red mana or two life"
+    },
+    "{R/W}": {
+      "url": "https://svgs.scryfall.io/card-symbols/RW.svg",
+      "name": "one red or white mana"
+    },
+    "{R/W/P}": {
+      "url": "https://svgs.scryfall.io/card-symbols/RWP.svg",
+      "name": "one red mana, one white mana, or 2 life"
+    },
+    "{S}": {
+      "url": "https://svgs.scryfall.io/card-symbols/S.svg",
+      "name": "one snow mana"
+    },
+    "{T}": {
+      "url": "https://svgs.scryfall.io/card-symbols/T.svg",
+      "name": "tap this permanent"
+    },
+    "{TK}": {
+      "url": "https://svgs.scryfall.io/card-symbols/TK.svg",
+      "name": "a ticket counter"
+    },
+    "{U}": {
+      "url": "https://svgs.scryfall.io/card-symbols/U.svg",
+      "name": "one blue mana"
+    },
+    "{U/B}": {
+      "url": "https://svgs.scryfall.io/card-symbols/UB.svg",
+      "name": "one blue or black mana"
+    },
+    "{U/B/P}": {
+      "url": "https://svgs.scryfall.io/card-symbols/UBP.svg",
+      "name": "one blue mana, one black mana, or 2 life"
+    },
+    "{U/P}": {
+      "url": "https://svgs.scryfall.io/card-symbols/UP.svg",
+      "name": "one blue mana or two life"
+    },
+    "{U/R}": {
+      "url": "https://svgs.scryfall.io/card-symbols/UR.svg",
+      "name": "one blue or red mana"
+    },
+    "{U/R/P}": {
+      "url": "https://svgs.scryfall.io/card-symbols/URP.svg",
+      "name": "one blue mana, one red mana, or 2 life"
+    },
+    "{W}": {
+      "url": "https://svgs.scryfall.io/card-symbols/W.svg",
+      "name": "one white mana"
+    },
+    "{W/B}": {
+      "url": "https://svgs.scryfall.io/card-symbols/WB.svg",
+      "name": "one white or black mana"
+    },
+    "{W/B/P}": {
+      "url": "https://svgs.scryfall.io/card-symbols/WBP.svg",
+      "name": "one white mana, one black mana, or 2 life"
+    },
+    "{W/P}": {
+      "url": "https://svgs.scryfall.io/card-symbols/WP.svg",
+      "name": "one white mana or two life"
+    },
+    "{W/U}": {
+      "url": "https://svgs.scryfall.io/card-symbols/WU.svg",
+      "name": "one white or blue mana"
+    },
+    "{W/U/P}": {
+      "url": "https://svgs.scryfall.io/card-symbols/WUP.svg",
+      "name": "one white mana, one blue mana, or 2 life"
+    },
+    "{X}": {
+      "url": "https://svgs.scryfall.io/card-symbols/X.svg",
+      "name": "X generic mana"
+    },
+    "{Y}": {
+      "url": "https://svgs.scryfall.io/card-symbols/Y.svg",
+      "name": "Y generic mana"
+    },
+    "{Z}": {
+      "url": "https://svgs.scryfall.io/card-symbols/Z.svg",
+      "name": "Z generic mana"
+    }
+  },
+  "contentHash": "dda469040fb99aff08a63e4b98bf7fe29d2aefed532e5a3b2366ac14b724e4af"
+}
