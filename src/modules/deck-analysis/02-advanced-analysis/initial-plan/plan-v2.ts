@@ -2,7 +2,7 @@ import { z } from "zod";
 import { createWorkflowContentHash as hash } from "@/lib/workflow/content-hash";
 import { evidenceRefSchema, type CardFactProfile, type NodeManifest } from "@/lib/workflow/contracts";
 import type { ModelGenerateResponse, ModelProvider } from "@/lib/workflow/model-provider-contracts";
-import type { BasicAnalysisHandoffV7 } from "../../01-basic-analysis/basic-v2";
+import type { RoleAwareBasicHandoff as BasicAnalysisHandoffV7 } from "../../01-basic-analysis/basic-v2";
 import { getCurveDisplayCost } from "../../01-basic-analysis/mana-v2";
 import { abilityReferenceSchema, boundAbilityReferenceSchema, type AbilityReference } from "./fixed-plan";
 

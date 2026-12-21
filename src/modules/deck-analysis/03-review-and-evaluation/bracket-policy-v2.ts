@@ -1,5 +1,7 @@
+import {createWorkflowContentHash as hash} from "@/lib/workflow/content-hash";
+import {readinessValueEvaluationSchema} from "./readiness-value-contracts";
 import type { CommanderBracketPolicySnapshot, NodeManifest } from "@/lib/workflow/contracts";
-import type { BasicAnalysisHandoffV7 } from "../01-basic-analysis/basic-v2";
+import type { RoleAwareBasicHandoff as BasicAnalysisHandoffV7 } from "../01-basic-analysis/basic-v2";
 import { classifyFastManaLand, getCurveDisplayCost, isTrueFastManaProducer } from "../01-basic-analysis/mana-v2";
 import { isFreeAlternativeCostCard } from "./feature-aggregate-v2";
 import {
@@ -11,6 +13,8 @@ import {
   type JointFeasibilityReport,
   type PlayerIntentDeclaration,
 } from "./contracts";
+
+export const BRACKET_READINESS_EVIDENCE_POLICY={version:"BracketReadinessEvidencePolicy@1",executionClock:"not-established-by-conditional-setup",tempoReference:"accepted-winning-route-source-frame-only",catalogFloor:"preserve-approved-tags",unknownTiming:"retain-minimum-without-early-or-late-assertion"} as const;
 
 export const R42_BRACKET_V2_VERSION = "2.3.0";
 
@@ -57,6 +61,7 @@ export function assessBracketV2(
   bracketSnapshot: CommanderBracketPolicySnapshot,
   playerIntent: PlayerIntentDeclaration | null,
   featureVector?: DeckFeatureVectorV2 | null,
+  conditionalReadiness=false,
 ): BracketAssessmentV2 {
   if (policy.policySnapshotId !== bracketSnapshot.snapshotId) {
     throw new Error(
@@ -64,6 +69,10 @@ export function assessBracketV2(
     );
   }
 
+  if(conditionalReadiness&&!featureVector?.readinessConsumption)throw new Error("Bracket readiness requires its explicit source receipt");
+  const readiness=conditionalReadiness?readinessValueEvaluationSchema.parse(featureVector?.readinessConsumption):null;
+  if(readiness&&(readiness.source.snapshotHash!==basic.snapshot.contentHash||readiness.source.ledgerHash!==hash(ledger)))throw new Error("Bracket readiness ledger/source binding mismatch");
+  if(readiness?.routes.some(route=>route.verdict==="accepted"&&!ledger.comboStatuses.some(status=>status.routeId===route.routeId&&status.finalVerdict==="accepted")))throw new Error("Bracket readiness and accepted ledger disagree");
   const hits: BracketAssessmentV2["hits"] = [];
   const factByOracle = new Map(basic.cardFacts.map((f) => [f.oracleId, f]));
 
@@ -105,11 +114,16 @@ export function assessBracketV2(
   //      Pure `helperOnly` loops and `mandatoryDraw` loops NEVER lift Bracket.
   //    - When `bracketTag` is absent (legacy fixtures), fall back cleanly to the legacy 2-card feasibility rule.
   const feasByRouteId = new Map(feasibility.comboFeasibilities.map((f) => [f.targetId, f]));
+  const conditionalSetupReferences=(readiness?.routes??[]).flatMap(route=>{
+    const feasibilityRow=feasByRouteId.get(route.routeId),accepted=ledger.comboStatuses.filter(status=>status.routeId===route.routeId&&status.finalVerdict==="accepted");
+    return route.verdict==="accepted"&&route.basis==="modeled-readiness-reference"&&route.referenceTurn!==null&&accepted.some(status=>!status.helperOnly&&!status.mandatoryDraw)&&feasibilityRow?.outletCategory==="direct-win"&&!["unresolved-condition","rules-rejected"].includes(feasibilityRow.comboDisposition??"")&&feasibilityRow.prerequisiteBucket!=="external-opponent-dependent"?[{routeId:route.routeId,turn:route.referenceTurn}]:[];
+  });
+  const setupTurnByRouteId=new Map(conditionalSetupReferences.map(row=>[row.routeId,row.turn]));
   const activeTwoCardRoutes = new Map<string, {
     components: string[];
     earliestTurn: number | null;
     minimumBracket: number;
-    rule: "two-card-combo-early" | "two-card-combo-late";
+    rule: "two-card-combo-early" | "two-card-combo-late" | "two-card-combo-window-unquantified" | "two-card-combo-setup-early";
     description: string;
   }>();
   const spellbookMultiCardHits = new Map<string, {
@@ -123,7 +137,7 @@ export function assessBracketV2(
     if (!status.routeId) continue;
     const feas = feasByRouteId.get(status.routeId);
     if (!feas) continue;
-    if (status.finalVerdict === "rejected") continue;
+    if (conditionalReadiness?status.finalVerdict!=="accepted":status.finalVerdict === "rejected") continue;
     if (status.helperOnly || status.mandatoryDraw) continue;
     if (
       feas.comboDisposition === "unresolved-condition" ||
@@ -144,7 +158,7 @@ export function assessBracketV2(
         continue;
       }
 
-      const deployTurn = feas.fullDeploymentTurn ?? feas.earliestViableTurn ?? feas.manaCapableTurn ?? null;
+      const deployTurn = conditionalReadiness?setupTurnByRouteId.get(status.routeId)??null:feas.fullDeploymentTurn ?? feas.earliestViableTurn ?? feas.manaCapableTurn ?? null;
 
       if (tag === "R") {
         const minBracket = policy.minimumBrackets.earlyTwoCardCombo;
@@ -155,8 +169,8 @@ export function assessBracketV2(
               components: status.components,
               earliestTurn: deployTurn,
               minimumBracket: minBracket,
-              rule: "two-card-combo-early",
-              description: `Official Commander Spellbook Ruthless (R) 2-card combo route ${status.routeId} sets Bracket ${minBracket} floor (estimated deployment turn ${deployTurn ?? "unknown"}).`,
+              rule: conditionalReadiness?"two-card-combo-window-unquantified":"two-card-combo-early",
+              description: conditionalReadiness?`Official Commander Spellbook Ruthless (R) 2-card classification retains Bracket ${minBracket} floor; completion timing is unquantified.`: `Official Commander Spellbook Ruthless (R) 2-card combo route ${status.routeId} sets Bracket ${minBracket} floor (estimated deployment turn ${deployTurn ?? "unknown"}).`,
             });
           }
         } else {
@@ -177,7 +191,7 @@ export function assessBracketV2(
           const minBracket = isFastTwoCardSpicy
             ? policy.minimumBrackets.earlyTwoCardCombo
             : policy.minimumBrackets.lateTwoCardCombo;
-          const rule = isFastTwoCardSpicy ? "two-card-combo-early" : "two-card-combo-late";
+          const rule = conditionalReadiness?(isFastTwoCardSpicy?"two-card-combo-setup-early":"two-card-combo-window-unquantified"):isFastTwoCardSpicy ? "two-card-combo-early" : "two-card-combo-late";
           const prev = activeTwoCardRoutes.get(status.routeId);
           if (!prev || minBracket > prev.minimumBracket) {
             activeTwoCardRoutes.set(status.routeId, {
@@ -185,7 +199,7 @@ export function assessBracketV2(
               earliestTurn: deployTurn,
               minimumBracket: minBracket,
               rule,
-              description: isFastTwoCardSpicy
+              description: conditionalReadiness&&isFastTwoCardSpicy?`Official Commander Spellbook Spicy (S) 2-card route has a conditional source-frame setup reference at T${deployTurn}; the deployment criterion sets Bracket ${minBracket}. This is not a measured completion or win probability.`:conditionalReadiness?`Official Commander Spellbook Spicy (S) 2-card classification retains Bracket ${minBracket} minimum; completion timing is unquantified and an early timing adjustment is not established.`:isFastTwoCardSpicy
                 ? `Official Commander Spellbook Spicy (S) 2-card combo route ${status.routeId} is deployable by turn ${deployTurn} (<= T${policy.earlyComboTurnCutoff}, full deployment cost ${feas.fullDeploymentMana ?? feas.manaThreshold} MV) -> Bracket ${minBracket}.`
                 : `Official Commander Spellbook Spicy (S) 2-card combo route ${status.routeId} deploys after turn ${policy.earlyComboTurnCutoff} (estimated turn ${deployTurn ?? "late"}, full deployment cost ${feas.fullDeploymentMana ?? feas.manaThreshold} MV) -> Bracket ${minBracket}.`,
             });
@@ -211,7 +225,7 @@ export function assessBracketV2(
               components: status.components,
               earliestTurn: deployTurn,
               minimumBracket: minBracket,
-              rule: "two-card-combo-late",
+              rule: conditionalReadiness?"two-card-combo-window-unquantified":"two-card-combo-late",
               description: `Official Commander Spellbook Powerful (P) 2-card combo route ${status.routeId} sets Bracket ${minBracket} floor.`,
             });
           }
@@ -240,15 +254,15 @@ export function assessBracketV2(
     ) {
       continue;
     }
-    const effectiveEarliestTurn = feas.earliestViableTurn ?? feas.manaCapableTurn ?? null;
+    const effectiveEarliestTurn = conditionalReadiness?setupTurnByRouteId.get(status.routeId)??null:feas.earliestViableTurn ?? feas.manaCapableTurn ?? null;
     const isEarly = effectiveEarliestTurn !== null && effectiveEarliestTurn <= policy.earlyComboTurnCutoff;
     const minBracket = isEarly ? policy.minimumBrackets.earlyTwoCardCombo : policy.minimumBrackets.lateTwoCardCombo;
     activeTwoCardRoutes.set(status.routeId, {
       components: status.components,
       earliestTurn: effectiveEarliestTurn,
       minimumBracket: minBracket,
-      rule: isEarly ? "two-card-combo-early" : "two-card-combo-late",
-      description: isEarly
+      rule: conditionalReadiness?(isEarly?"two-card-combo-setup-early":"two-card-combo-window-unquantified"):isEarly ? "two-card-combo-early" : "two-card-combo-late",
+      description: conditionalReadiness&&isEarly?`Accepted 2-card route has a conditional source-frame setup reference at T${effectiveEarliestTurn}; the deployment criterion sets Bracket ${minBracket}. Completion timing and win probability remain unquantified.`:conditionalReadiness?`Accepted 2-card combo retains Bracket ${minBracket} minimum; completion timing is unquantified, with no early or late completion claim.`:isEarly
         ? `Active 2-card combo route ${status.routeId} is deployable by turn ${effectiveEarliestTurn} (<= T${policy.earlyComboTurnCutoff}).`
         : `Active 2-card combo route ${status.routeId} is deployable in the late game (earliest turn ${effectiveEarliestTurn ?? "unknown"}).`,
     });
@@ -424,12 +438,12 @@ export function assessBracketV2(
     if (getCurveDisplayCost(fact).manaValue <= 2 || isFree) cheapInteractionCount += fact.quantity;
   }
   const hasEarlyTwoCardCombo = hits.some((h) => h.rule === "two-card-combo-early");
-  const hasFeasibleEarlyTwoCardCombo = [...activeTwoCardRoutes.entries()].some(([routeId, info]) => {
+  const hasFeasibleEarlyTwoCardCombo = conditionalReadiness?conditionalSetupReferences.some(row=>row.turn<=policy.earlyComboTurnCutoff):[...activeTwoCardRoutes.entries()].some(([routeId, info]) => {
     if (info.rule !== "two-card-combo-early") return false;
     const feas = feasByRouteId.get(routeId);
     return Boolean(feas && (feas.status === "feasible" || feas.status === "conditional-feasible"));
   });
-  const hasFastWinClock = feasibility.planSpeedTier === "fast" || hasEarlyTwoCardCombo;
+  const hasFastWinClock = conditionalReadiness?conditionalSetupReferences.some(row=>row.turn<=policy.earlyComboTurnCutoff):(feasibility.planSpeedTier === "fast" || hasEarlyTwoCardCombo);
   const t = policy.cedhProfileThresholds;
   // Allow high-MV cEDH turbo commanders (e.g. 7-MV Etali, 6-MV Tivit/Godo) when the 99's curve is low and fast mana is dense.
   const cedhCurveQualifies =
@@ -446,7 +460,7 @@ export function assessBracketV2(
     hits.push({
       rule: "cedh-metagame-profile",
       minimumBracket: policy.minimumBrackets.cedhMetagameProfile,
-      description: `cEDH competitive metagame profile confirmed (${gameChangerCount} Game Changers, avg MV ${averageNonlandManaValue.toFixed(2)}, ${fastManaProducerCount} Fast Mana sources, ${cheapInteractionCount} cheap/free interaction spells, and fast verified win clock -> Bracket ${policy.minimumBrackets.cedhMetagameProfile}).`,
+      description: conditionalReadiness?`Structural competitive profile indicated (${gameChangerCount} Game Changers, avg MV ${averageNonlandManaValue.toFixed(2)}, ${fastManaProducerCount} Fast Mana sources, ${cheapInteractionCount} cheap/free interaction spells, and accepted winning-route conditional setup references). Bracket ${policy.minimumBrackets.cedhMetagameProfile}; route completion and game-win odds are not measured.`:`cEDH competitive metagame profile confirmed (${gameChangerCount} Game Changers, avg MV ${averageNonlandManaValue.toFixed(2)}, ${fastManaProducerCount} Fast Mana sources, ${cheapInteractionCount} cheap/free interaction spells, and fast verified win clock -> Bracket ${policy.minimumBrackets.cedhMetagameProfile}).`,
       oracleIds: gameChangerOracleIds,
       evidence: [],
     });
@@ -467,9 +481,9 @@ export function assessBracketV2(
   const interactionEfficiency = f?.interactionEfficiency ?? (cheapInteractionCount >= 8 ? 0.72 : cheapInteractionCount >= 5 ? 0.6 : 0.35);
   const effectiveComboPressure = f?.effectiveComboPressure ?? (activeTwoCardRoutes.size > 0 ? 0.5 : 0);
   const decisiveNonComboCloserScore = f?.decisiveNonComboCloserScore ?? 0;
-  const bestPlanTypicalTurn = f?.bestPlanTypicalTurn ?? null;
-  const bestPlanTurn7JointProbability = f?.bestPlanTurn7JointProbability ?? 0;
-  const earliestWinTurn =
+  const bestPlanTypicalTurn = conditionalReadiness?null:f?.bestPlanTypicalTurn ?? null;
+  const bestPlanTurn7JointProbability = conditionalReadiness?0:f?.bestPlanTurn7JointProbability ?? 0;
+  const earliestWinTurn = conditionalReadiness?(conditionalSetupReferences.length?Math.min(...conditionalSetupReferences.map(row=>row.turn)):null):
     feasibility.deckWinLineReachability?.earliestAnyWinLineTurn ??
     f?.bestComboEarliestTurn ??
     null;
@@ -513,7 +527,7 @@ export function assessBracketV2(
   } else if (
     activeTwoCardRoutes.size > 0 ||
     effectiveComboPressure >= 0.3 ||
-    feasibility.planSpeedTier === "fast" ||
+    (!conditionalReadiness&&feasibility.planSpeedTier === "fast") ||
     b3FocusedPillarCount >= 2
   ) {
     gameplayBracket = 3;
@@ -551,6 +565,8 @@ export function assessBracketV2(
       case "game-changers-4-plus": return "4+ Official Game Changers";
       case "two-card-combo-early": return "Early-Game 2-Card Combo";
       case "two-card-combo-late": return "Late-Game 2-Card Combo";
+      case "two-card-combo-setup-early": return "2-Card Combo (Conditional Early Setup)";
+      case "two-card-combo-window-unquantified": return "Accepted 2-Card Combo (Timing Unquantified)";
       case "spellbook-combo-bracket-4": return "Bracket 4 Combo (Spellbook Ruthless)";
       case "spellbook-combo-bracket-3": return "Bracket 3 Combo (Spellbook Powerful/Spicy)";
       case "extra-turn": return "Extra Turn Effect";
@@ -580,7 +596,8 @@ export function assessBracketV2(
 
   return bracketAssessmentV2Schema.parse({
     schemaVersion: "BracketAssessmentV2@1",
-    nodeVersion: R42_BRACKET_V2_VERSION,
+    nodeVersion: conditionalReadiness?"2.4.0":R42_BRACKET_V2_VERSION,
+    ...(readiness?{bracketTimingEvidence:{policyVersion:BRACKET_READINESS_EVIDENCE_POLICY.version,readinessEvaluationHash:readiness.evaluationHash,ledgerHash:hash(ledger),scope:"conditional-setup-does-not-prove-execution",conditionalSetupReferences,unquantifiedRouteIds:readiness.routes.filter(route=>route.verdict==="accepted"&&!setupTurnByRouteId.has(route.routeId)).map(route=>route.routeId).sort()}}:{}),
     policyVersion: policy.version,
     policySnapshotId: bracketSnapshot.snapshotId,
     independentFromPowerScore: true,

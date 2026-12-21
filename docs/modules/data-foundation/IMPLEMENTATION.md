@@ -2,9 +2,7 @@
 
 [返回项目说明](../../../README.md)
 
-此表列出实际存在的源码、命令及测试。归属不等于本轮宏观新流程已实现；版本和验收以 NODES / BASELINE 为准。
-
-## 单卡分（2026-11-23）
+此表列出仓库内包含的源码、命令及测试。
 
 | 文件 | 用途 | 放置方式 |
 |---|---|---|
@@ -74,3 +72,8 @@
 | [src/modules/data-foundation/semantics/semantic-catalog.ts](../../../src/modules/data-foundation/semantics/semantic-catalog.ts) | 实现 | `SemanticCatalog@1` 共享开发语义库索引、倒排标签检索、内容寻址复用/停用政策与冻结选择清单 |
 | [src/modules/data-foundation/semantics/catalog-consumer.ts](../../../src/modules/data-foundation/semantics/catalog-consumer.ts) | 实现 | 只读多包共享语义库消费适配器（按选版清单逐包复验哈希并投影） |
 | [src/modules/data-foundation/__tests__/catalog-consumer.test.ts](../../../src/modules/data-foundation/__tests__/catalog-consumer.test.ts) | 测试 | 多包共享库只读消费、哈希防篡改与缺卡失败回归 |
+
+
+### 历史规则归档路径只读兼容
+
+prepared-snapshot-v3.ts 的 archivedArtifactPathSchema 保留 docs/policies/comprehensive-rules-YYYY-MM-DD.json 作为历史不可变包的精确归档键；当前 config/policies 和 data/rules 路径照常使用。不进行路径重写或迁移，不恢复已删除实体文件，也不绕过 manifest/database/receipt/profile/facts/dependencies 哈希。prepared-path-compatibility.test.ts 覆盖两代固定规则路径与遍历、额外目录、任意 docs 文件、扩展名注入和绝对路径拒绝。此修复用于只读消费旧包，不发起数据生成、卡库更新或重标生产认证。

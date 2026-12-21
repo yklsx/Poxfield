@@ -36,7 +36,7 @@ import {
   assertPlayerSafeProjection,
 } from "../../03-review-and-evaluation/handoff";
 import { assertMarkdownPrivacySafe } from "../../04-report/workflow-v2";
-import type { BasicAnalysisHandoffV7 } from "../../01-basic-analysis/basic-v2";
+import type { RoleAwareBasicHandoff as BasicAnalysisHandoffV7 } from "../../01-basic-analysis/basic-v2";
 import type { AdvancedAnalysisHandoffV4 } from "../workflow-v2";
 import type { CardFactProfile, ResolvedDeckSnapshot } from "@/lib/workflow/contracts";
 import type { FinalLedgerV2, JointFeasibilityReport } from "../../03-review-and-evaluation/contracts";

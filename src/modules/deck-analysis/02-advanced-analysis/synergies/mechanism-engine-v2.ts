@@ -4,7 +4,7 @@ import { collectIntrinsicFacts } from "@/lib/analysis-v2/intrinsic-semantics/con
 import type { CardFactProfile } from "@/lib/workflow/contracts";
 import { matchesSelectorOnCard, type SelectorAst } from "@/modules/data-foundation/semantics/selector-evaluator";
 import { projectCardCapabilitiesV2 } from "@/modules/data-foundation/semantics/capability-projection-v2";
-import type { BasicAnalysisHandoffV7 } from "../../01-basic-analysis/basic-v2";
+import type { RoleAwareBasicHandoff as BasicAnalysisHandoffV7 } from "../../01-basic-analysis/basic-v2";
 import {
   SYNERGY_BASE_SCORE_POLICY_V1,
   isMultiManaProducerFact,

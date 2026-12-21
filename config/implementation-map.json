@@ -74,11 +74,44 @@
     }
   ],
   "files": [
+    {"path":"src/modules/deck-analysis/01-basic-analysis/provisional-role-evaluation.ts","moduleId":"basic","role":"implementation","placement":"module-owned"},
+    {"path":"src/modules/deck-analysis/01-basic-analysis/provisional-role-evaluation.test.ts","moduleId":"basic","role":"test","placement":"module-owned"},
+    {"path":"src/modules/deck-analysis/03-review-and-evaluation/numeric-role-consumption.ts","moduleId":"review","role":"implementation","placement":"module-owned"},
+    {"path":"src/modules/deck-analysis/01-basic-analysis/finite-closeout-reference.ts","moduleId":"basic","role":"implementation","placement":"module-owned"},
+    {"path":"src/modules/deck-analysis/01-basic-analysis/finite-closeout-reference.test.ts","moduleId":"basic","role":"test","placement":"module-owned"},
+    {"path":"src/modules/deck-analysis/03-review-and-evaluation/__tests__/top-selection-consumption.test.ts","moduleId":"review","role":"test","placement":"module-owned"},
+    {"path":"src/modules/deck-analysis/03-review-and-evaluation/top-selection-projection.ts","moduleId":"review","role":"implementation","placement":"module-owned"},
+    {"path":"src/modules/deck-analysis/03-review-and-evaluation/top-selection-access.ts","moduleId":"review","role":"implementation","placement":"module-owned"},
+    {"path":"src/modules/deck-analysis/03-review-and-evaluation/__tests__/top-selection.test.ts","moduleId":"review","role":"test","placement":"module-owned"},
+    {
+      "path": "src/modules/deck-analysis/01-basic-analysis/serializable-workflow-v2.ts",
+      "moduleId": "basic",
+      "role": "implementation",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/deck-analysis/01-basic-analysis/serializable-stage.test.ts",
+      "moduleId": "basic",
+      "role": "test",
+      "placement": "module-owned"
+    },
     {
       "path": "scripts/activate-card-data.ts",
       "moduleId": "data",
       "role": "command",
       "placement": "provenance-sensitive-original"
+    },
+    {
+      "path": "scripts/audit-archetype-policy.ts",
+      "moduleId": "review",
+      "role": "command",
+      "placement": "module-owned"
+    },
+    {
+      "path": "scripts/audit-role-evidence.ts",
+      "moduleId": "review",
+      "role": "command",
+      "placement": "module-owned"
     },
     {
       "path": "scripts/bench-hard10-m1-m4.ts",
@@ -625,6 +658,18 @@
       "moduleId": "review",
       "role": "implementation",
       "placement": "provenance-sensitive-original"
+    },
+    {
+      "path": "src/lib/analysis-feasibility/finite-event-families.test.ts",
+      "moduleId": "workflow",
+      "role": "test",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/lib/analysis-feasibility/finite-event-families.ts",
+      "moduleId": "workflow",
+      "role": "implementation",
+      "placement": "module-owned"
     },
     {
       "path": "src/lib/analysis-v2/__fixtures__/candidate-plan-fixture.ts",
@@ -1389,6 +1434,12 @@
       "placement": "module-directory"
     },
     {
+      "path": "src/modules/data-foundation/__tests__/prepared-path-compatibility.test.ts",
+      "moduleId": "data",
+      "role": "test",
+      "placement": "module-owned"
+    },
+    {
       "path": "src/modules/data-foundation/__tests__/v2-upgrades.test.ts",
       "moduleId": "data",
       "role": "test",
@@ -1545,9 +1596,99 @@
       "placement": "module-owned"
     },
     {
+      "path": "src/modules/deck-analysis/01-basic-analysis/draw-hand-accounting.test.ts",
+      "moduleId": "basic",
+      "role": "test",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/deck-analysis/01-basic-analysis/draw-hand-accounting.ts",
+      "moduleId": "basic",
+      "role": "implementation",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/deck-analysis/01-basic-analysis/draw-hand-fixture.json",
+      "moduleId": "basic",
+      "role": "fixture",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/deck-analysis/01-basic-analysis/draw-scaling-reference.test.ts",
+      "moduleId": "basic",
+      "role": "test",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/deck-analysis/01-basic-analysis/draw-scaling-reference.ts",
+      "moduleId": "basic",
+      "role": "implementation",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/deck-analysis/01-basic-analysis/draw-trigger-factors.test.ts",
+      "moduleId": "basic",
+      "role": "test",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/deck-analysis/01-basic-analysis/draw-trigger-factors.ts",
+      "moduleId": "basic",
+      "role": "implementation",
+      "placement": "module-owned"
+    },
+    {
       "path": "src/modules/deck-analysis/01-basic-analysis/foundation-nodes.ts",
       "moduleId": "basic",
       "role": "implementation",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/deck-analysis/01-basic-analysis/interaction-mode-fixture.json",
+      "moduleId": "basic",
+      "role": "fixture",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/deck-analysis/01-basic-analysis/interaction-modes.test.ts",
+      "moduleId": "basic",
+      "role": "test",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/deck-analysis/01-basic-analysis/interaction-modes.ts",
+      "moduleId": "basic",
+      "role": "implementation",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/deck-analysis/01-basic-analysis/lifecycle-factor-fixture.json",
+      "moduleId": "basic",
+      "role": "fixture",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/deck-analysis/01-basic-analysis/lifecycle-role-modes.test.ts",
+      "moduleId": "basic",
+      "role": "test",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/deck-analysis/01-basic-analysis/lifecycle-role-modes.ts",
+      "moduleId": "basic",
+      "role": "implementation",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/deck-analysis/01-basic-analysis/linked-recursion-fixture.json",
+      "moduleId": "basic",
+      "role": "fixture",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/deck-analysis/01-basic-analysis/mana-choice-fixture.json",
+      "moduleId": "basic",
+      "role": "fixture",
       "placement": "module-owned"
     },
     {
@@ -1555,6 +1696,84 @@
       "moduleId": "basic",
       "role": "implementation",
       "placement": "module-implementation"
+    },
+    {
+      "path": "src/modules/deck-analysis/01-basic-analysis/protection-fixture.json",
+      "moduleId": "basic",
+      "role": "fixture",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/deck-analysis/01-basic-analysis/protection-modes.test.ts",
+      "moduleId": "basic",
+      "role": "test",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/deck-analysis/01-basic-analysis/protection-modes.ts",
+      "moduleId": "basic",
+      "role": "implementation",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/deck-analysis/01-basic-analysis/resource-access-fixture.json",
+      "moduleId": "basic",
+      "role": "test-fixture",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/deck-analysis/01-basic-analysis/resource-access-modes.test.ts",
+      "moduleId": "basic",
+      "role": "test",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/deck-analysis/01-basic-analysis/resource-access-modes.ts",
+      "moduleId": "basic",
+      "role": "implementation",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/deck-analysis/01-basic-analysis/role-access-fixture.json",
+      "moduleId": "basic",
+      "role": "fixture",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/deck-analysis/01-basic-analysis/role-cost-fixture.json",
+      "moduleId": "basic",
+      "role": "fixture",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/deck-analysis/01-basic-analysis/role-effectiveness-policy.ts",
+      "moduleId": "basic",
+      "role": "implementation",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/deck-analysis/01-basic-analysis/role-evidence.ts",
+      "moduleId": "basic",
+      "role": "implementation",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/deck-analysis/01-basic-analysis/role-mislabel-fixture.json",
+      "moduleId": "basic",
+      "role": "fixture",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/deck-analysis/01-basic-analysis/role-mislabels.test.ts",
+      "moduleId": "basic",
+      "role": "test",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/deck-analysis/01-basic-analysis/role-reference-fixture.json",
+      "moduleId": "basic",
+      "role": "fixture",
+      "placement": "module-owned"
     },
     {
       "path": "src/modules/deck-analysis/01-basic-analysis/role-taxonomy-v3.test.ts",
@@ -1567,6 +1786,24 @@
       "moduleId": "basic",
       "role": "implementation",
       "placement": "module-implementation"
+    },
+    {
+      "path": "src/modules/deck-analysis/01-basic-analysis/stack-factor-fixture.json",
+      "moduleId": "basic",
+      "role": "fixture",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/deck-analysis/01-basic-analysis/stack-interaction-modes.test.ts",
+      "moduleId": "basic",
+      "role": "test",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/deck-analysis/01-basic-analysis/stack-interaction-modes.ts",
+      "moduleId": "basic",
+      "role": "implementation",
+      "placement": "module-owned"
     },
     {
       "path": "src/modules/deck-analysis/01-basic-analysis/static-characteristics-policy.ts",
@@ -1582,6 +1819,24 @@
     },
     {
       "path": "src/modules/deck-analysis/01-basic-analysis/static-characteristics.ts",
+      "moduleId": "basic",
+      "role": "implementation",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/deck-analysis/01-basic-analysis/temporary-exile-fixture.json",
+      "moduleId": "basic",
+      "role": "fixture",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/deck-analysis/01-basic-analysis/tutor-use-facts.test.ts",
+      "moduleId": "basic",
+      "role": "test",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/deck-analysis/01-basic-analysis/tutor-use-facts.ts",
       "moduleId": "basic",
       "role": "implementation",
       "placement": "module-owned"
@@ -1671,10 +1926,100 @@
       "placement": "module-owned"
     },
     {
+      "path": "src/modules/deck-analysis/03-review-and-evaluation/__tests__/access-window.test.ts",
+      "moduleId": "review",
+      "role": "test",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/deck-analysis/03-review-and-evaluation/__tests__/bracket-readiness-evidence.test.ts",
+      "moduleId": "review",
+      "role": "test",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/deck-analysis/03-review-and-evaluation/__tests__/calculation-coverage.test.ts",
+      "moduleId": "review",
+      "role": "test",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/deck-analysis/03-review-and-evaluation/__tests__/combo-readiness-fixture.json",
+      "moduleId": "review",
+      "role": "validation-data",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/deck-analysis/03-review-and-evaluation/__tests__/combo-readiness.test.ts",
+      "moduleId": "review",
+      "role": "test",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/deck-analysis/03-review-and-evaluation/__tests__/contextual-role-effectiveness.test.ts",
+      "moduleId": "review",
+      "role": "test",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/deck-analysis/03-review-and-evaluation/__tests__/contextual-workflow.test.ts",
+      "moduleId": "review",
+      "role": "test",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/deck-analysis/03-review-and-evaluation/__tests__/d14-node-fixture.json",
+      "moduleId": "review",
+      "role": "fixture",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/deck-analysis/03-review-and-evaluation/__tests__/d14-readiness-evaluation.test.ts",
+      "moduleId": "review",
+      "role": "test",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/deck-analysis/03-review-and-evaluation/__tests__/d14-readiness-node.test.ts",
+      "moduleId": "review",
+      "role": "test",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/deck-analysis/03-review-and-evaluation/__tests__/d14-window-evaluation.test.ts",
+      "moduleId": "review",
+      "role": "test",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/deck-analysis/03-review-and-evaluation/__tests__/d14-window-node.test.ts",
+      "moduleId": "review",
+      "role": "test",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/deck-analysis/03-review-and-evaluation/__tests__/free-payment-fixture.json",
+      "moduleId": "review",
+      "role": "fixture",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/deck-analysis/03-review-and-evaluation/__tests__/free-payment.test.ts",
+      "moduleId": "review",
+      "role": "test",
+      "placement": "module-owned"
+    },
+    {
       "path": "src/modules/deck-analysis/03-review-and-evaluation/__tests__/joint-feasibility.test.ts",
       "moduleId": "review",
       "role": "test",
       "placement": "module-test"
+    },
+    {
+      "path": "src/modules/deck-analysis/03-review-and-evaluation/__tests__/library-prerequisite-fixture.json",
+      "moduleId": "review",
+      "role": "fixture",
+      "placement": "module-owned"
     },
     {
       "path": "src/modules/deck-analysis/03-review-and-evaluation/__tests__/m3-optimization.test.ts",
@@ -1683,10 +2028,64 @@
       "placement": "module-test"
     },
     {
+      "path": "src/modules/deck-analysis/03-review-and-evaluation/__tests__/mana-source-fixture.json",
+      "moduleId": "review",
+      "role": "fixture",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/deck-analysis/03-review-and-evaluation/__tests__/mana-window.test.ts",
+      "moduleId": "review",
+      "role": "test",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/deck-analysis/03-review-and-evaluation/__tests__/modal-source-fixture.json",
+      "moduleId": "review",
+      "role": "test-fixture",
+      "placement": "module-owned"
+    },
+    {
       "path": "src/modules/deck-analysis/03-review-and-evaluation/__tests__/pilot-fixes-regression.test.ts",
       "moduleId": "review",
       "role": "test",
       "placement": "module-test"
+    },
+    {
+      "path": "src/modules/deck-analysis/03-review-and-evaluation/__tests__/plan-window-state.test.ts",
+      "moduleId": "review",
+      "role": "test",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/deck-analysis/03-review-and-evaluation/__tests__/readiness-node-fixture.json",
+      "moduleId": "review",
+      "role": "validation-data",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/deck-analysis/03-review-and-evaluation/__tests__/readiness-numeric-fixture.json",
+      "moduleId": "review",
+      "role": "fixture",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/deck-analysis/03-review-and-evaluation/__tests__/readiness-value-consumption.test.ts",
+      "moduleId": "review",
+      "role": "test",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/deck-analysis/03-review-and-evaluation/__tests__/readiness-window-fixture.json",
+      "moduleId": "review",
+      "role": "validation-data",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/deck-analysis/03-review-and-evaluation/__tests__/resource-frontier.test.ts",
+      "moduleId": "review",
+      "role": "test",
+      "placement": "module-owned"
     },
     {
       "path": "src/modules/deck-analysis/03-review-and-evaluation/__tests__/review-audit-and-ledger.test.ts",
@@ -1695,10 +2094,82 @@
       "placement": "module-test"
     },
     {
+      "path": "src/modules/deck-analysis/03-review-and-evaluation/__tests__/review-context-fixtures.ts",
+      "moduleId": "review",
+      "role": "test",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/deck-analysis/03-review-and-evaluation/__tests__/review-context.test.ts",
+      "moduleId": "review",
+      "role": "test",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/deck-analysis/03-review-and-evaluation/__tests__/reviewed-window-node.test.ts",
+      "moduleId": "review",
+      "role": "test",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/deck-analysis/03-review-and-evaluation/__tests__/role-context-evidence.test.ts",
+      "moduleId": "review",
+      "role": "test",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/deck-analysis/03-review-and-evaluation/__tests__/role-context-scope.test.ts",
+      "moduleId": "review",
+      "role": "test",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/deck-analysis/03-review-and-evaluation/__tests__/role-fixture-rebuild.ts",
+      "moduleId": "review",
+      "role": "test-support",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/deck-analysis/03-review-and-evaluation/__tests__/role-mode-allocation.test.ts",
+      "moduleId": "review",
+      "role": "test",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/deck-analysis/03-review-and-evaluation/__tests__/route-support-fixture.json",
+      "moduleId": "review",
+      "role": "fixture",
+      "placement": "module-owned"
+    },
+    {
       "path": "src/modules/deck-analysis/03-review-and-evaluation/__tests__/scoring-and-privacy.test.ts",
       "moduleId": "review",
       "role": "test",
       "placement": "module-test"
+    },
+    {
+      "path": "src/modules/deck-analysis/03-review-and-evaluation/__tests__/seeded-policy-evaluation.test.ts",
+      "moduleId": "review",
+      "role": "test",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/deck-analysis/03-review-and-evaluation/__tests__/source-bound-access.test.ts",
+      "moduleId": "review",
+      "role": "test",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/deck-analysis/03-review-and-evaluation/__tests__/source-bound-turn-access.test.ts",
+      "moduleId": "review",
+      "role": "test",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/deck-analysis/03-review-and-evaluation/__tests__/source-policy-sampling.test.ts",
+      "moduleId": "review",
+      "role": "test",
+      "placement": "module-owned"
     },
     {
       "path": "src/modules/deck-analysis/03-review-and-evaluation/__tests__/structural-interval-v2.test.ts",
@@ -1713,10 +2184,34 @@
       "placement": "module-test"
     },
     {
+      "path": "src/modules/deck-analysis/03-review-and-evaluation/__tests__/tutor-access-fixture.json",
+      "moduleId": "review",
+      "role": "fixture",
+      "placement": "module-owned"
+    },
+    {
       "path": "src/modules/deck-analysis/03-review-and-evaluation/__tests__/workflow-v2.test.ts",
       "moduleId": "review",
       "role": "test",
       "placement": "module-test"
+    },
+    {
+      "path": "src/modules/deck-analysis/03-review-and-evaluation/access-window.ts",
+      "moduleId": "review",
+      "role": "implementation",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/deck-analysis/03-review-and-evaluation/dynamic-tutor.ts",
+      "moduleId": "review",
+      "role": "implementation",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/deck-analysis/03-review-and-evaluation/archetype-finalization.ts",
+      "moduleId": "review",
+      "role": "implementation",
+      "placement": "module-owned"
     },
     {
       "path": "src/modules/deck-analysis/03-review-and-evaluation/bracket-policy-v2.ts",
@@ -1725,10 +2220,64 @@
       "placement": "module-implementation"
     },
     {
+      "path": "src/modules/deck-analysis/03-review-and-evaluation/calculation-coverage.ts",
+      "moduleId": "review",
+      "role": "implementation",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/deck-analysis/03-review-and-evaluation/combo-readiness-contracts.ts",
+      "moduleId": "review",
+      "role": "implementation",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/deck-analysis/03-review-and-evaluation/combo-readiness.ts",
+      "moduleId": "review",
+      "role": "implementation",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/deck-analysis/03-review-and-evaluation/contextual-role-effectiveness.ts",
+      "moduleId": "review",
+      "role": "implementation",
+      "placement": "module-owned"
+    },
+    {
       "path": "src/modules/deck-analysis/03-review-and-evaluation/contracts.ts",
       "moduleId": "review",
       "role": "implementation",
       "placement": "module-implementation"
+    },
+    {
+      "path": "src/modules/deck-analysis/03-review-and-evaluation/d14-readiness-contracts.ts",
+      "moduleId": "review",
+      "role": "implementation",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/deck-analysis/03-review-and-evaluation/d14-readiness-evaluation.ts",
+      "moduleId": "review",
+      "role": "implementation",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/deck-analysis/03-review-and-evaluation/d14-sampled-contracts.ts",
+      "moduleId": "review",
+      "role": "implementation",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/deck-analysis/03-review-and-evaluation/d14-window-evaluation.ts",
+      "moduleId": "review",
+      "role": "implementation",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/deck-analysis/03-review-and-evaluation/d14-window-node.ts",
+      "moduleId": "review",
+      "role": "implementation",
+      "placement": "module-owned"
     },
     {
       "path": "src/modules/deck-analysis/03-review-and-evaluation/evidence-confidence-v2.ts",
@@ -1767,6 +2316,24 @@
       "placement": "module-implementation"
     },
     {
+      "path": "src/modules/deck-analysis/03-review-and-evaluation/joint-window-contracts.ts",
+      "moduleId": "review",
+      "role": "contract",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/deck-analysis/03-review-and-evaluation/mana-window.ts",
+      "moduleId": "review",
+      "role": "implementation",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/deck-analysis/03-review-and-evaluation/plan-window-state.ts",
+      "moduleId": "review",
+      "role": "implementation",
+      "placement": "module-owned"
+    },
+    {
       "path": "src/modules/deck-analysis/03-review-and-evaluation/policies.ts",
       "moduleId": "review",
       "role": "implementation",
@@ -1779,10 +2346,118 @@
       "placement": "module-implementation"
     },
     {
+      "path": "src/modules/deck-analysis/03-review-and-evaluation/readiness-value-consumption.ts",
+      "moduleId": "review",
+      "role": "implementation",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/deck-analysis/03-review-and-evaluation/readiness-value-contracts.ts",
+      "moduleId": "review",
+      "role": "implementation",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/deck-analysis/03-review-and-evaluation/resource-frontier.ts",
+      "moduleId": "review",
+      "role": "implementation",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/deck-analysis/03-review-and-evaluation/resource-permission-contracts.ts",
+      "moduleId": "review",
+      "role": "implementation",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/deck-analysis/03-review-and-evaluation/resource-permission-window.ts",
+      "moduleId": "review",
+      "role": "implementation",
+      "placement": "module-owned"
+    },
+    {
       "path": "src/modules/deck-analysis/03-review-and-evaluation/review-audit.ts",
       "moduleId": "review",
       "role": "implementation",
       "placement": "module-implementation"
+    },
+    {
+      "path": "src/modules/deck-analysis/03-review-and-evaluation/review-context.ts",
+      "moduleId": "review",
+      "role": "implementation",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/deck-analysis/03-review-and-evaluation/reviewed-window-node.ts",
+      "moduleId": "review",
+      "role": "implementation",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/deck-analysis/03-review-and-evaluation/role-ability-scope-contracts.ts",
+      "moduleId": "review",
+      "role": "implementation",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/deck-analysis/03-review-and-evaluation/role-context-contracts.ts",
+      "moduleId": "review",
+      "role": "implementation",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/deck-analysis/03-review-and-evaluation/role-context-evidence.ts",
+      "moduleId": "review",
+      "role": "implementation",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/deck-analysis/03-review-and-evaluation/role-context-scope.ts",
+      "moduleId": "review",
+      "role": "implementation",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/deck-analysis/03-review-and-evaluation/role-context-scoped-evidence.ts",
+      "moduleId": "review",
+      "role": "implementation",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/deck-analysis/03-review-and-evaluation/role-effectiveness.ts",
+      "moduleId": "review",
+      "role": "implementation",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/deck-analysis/03-review-and-evaluation/role-mode-allocation.ts",
+      "moduleId": "review",
+      "role": "implementation",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/deck-analysis/03-review-and-evaluation/role-mode-contracts.ts",
+      "moduleId": "review",
+      "role": "implementation",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/deck-analysis/03-review-and-evaluation/seeded-policy-evaluation.ts",
+      "moduleId": "review",
+      "role": "implementation",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/deck-analysis/03-review-and-evaluation/slot-acquisition.ts",
+      "moduleId": "review",
+      "role": "implementation",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/deck-analysis/03-review-and-evaluation/source-bound-access.ts",
+      "moduleId": "review",
+      "role": "implementation",
+      "placement": "module-owned"
     },
     {
       "path": "src/modules/deck-analysis/03-review-and-evaluation/structural-interval-v2.ts",
@@ -2271,10 +2946,10 @@
       "placement": "module-directory"
     },
     {
-      "path": "tests/deck-corpus/README.md",
+      "path": "src/modules/workflow-and-evidence/cache-content-identity.test.ts",
       "moduleId": "workflow",
-      "role": "documentation",
-      "placement": "shared-original"
+      "role": "test",
+      "placement": "module-owned"
     },
     {
       "path": "tests/deck-corpus/decks/official-precons/deep-clue-sea-mkc.txt",
@@ -2349,10 +3024,190 @@
       "placement": "provenance-sensitive-original"
     },
     {
+      "path": "tests/deck-corpus/README.md",
+      "moduleId": "workflow",
+      "role": "documentation",
+      "placement": "shared-original"
+    },
+    {
       "path": "tests/fixtures/licenses/synthetic-combo-fixture.md",
       "moduleId": "combos",
       "role": "documentation",
       "placement": "shared-original"
+    },
+    {
+      "path": "src/modules/deck-analysis/01-basic-analysis/search-pool-interpretation.ts",
+      "moduleId": "basic",
+      "role": "implementation",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/deck-analysis/03-review-and-evaluation/policy-sampling-budget.ts",
+      "moduleId": "review",
+      "role": "implementation",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/deck-analysis/03-review-and-evaluation/additional-cost-tutor.ts",
+      "moduleId": "review",
+      "role": "implementation",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/deck-analysis/03-review-and-evaluation/selection-access.ts",
+      "moduleId": "review",
+      "role": "implementation",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/deck-analysis/03-review-and-evaluation/modal-selection-access.ts",
+      "moduleId": "review",
+      "role": "implementation",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/deck-analysis/01-basic-analysis/draw-choice-reference.ts",
+      "moduleId": "basic",
+      "role": "implementation",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/deck-analysis/01-basic-analysis/draw-choice-reference.test.ts",
+      "moduleId": "basic",
+      "role": "test",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/deck-analysis/03-review-and-evaluation/__tests__/selection-access.test.ts",
+      "moduleId": "review",
+      "role": "test",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/deck-analysis/03-review-and-evaluation/scheduled-draw-access.ts",
+      "moduleId": "review",
+      "role": "implementation",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/deck-analysis/03-review-and-evaluation/__tests__/scheduled-draw-access.test.ts",
+      "moduleId": "review",
+      "role": "test",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/deck-analysis/03-review-and-evaluation/attachment-draw-access.ts",
+      "moduleId": "review",
+      "role": "implementation",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/deck-analysis/03-review-and-evaluation/__tests__/attachment-draw-access.test.ts",
+      "moduleId": "review",
+      "role": "test",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/deck-analysis/03-review-and-evaluation/role-benefit-ownership.ts",
+      "moduleId": "review",
+      "role": "implementation",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/deck-analysis/03-review-and-evaluation/__tests__/role-benefit-ownership.test.ts",
+      "moduleId": "review",
+      "role": "test",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/deck-analysis/03-review-and-evaluation/equipment-protection.ts",
+      "moduleId": "review",
+      "role": "implementation",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/deck-analysis/03-review-and-evaluation/__tests__/equipment-protection.test.ts",
+      "moduleId": "review",
+      "role": "test",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/deck-analysis/03-review-and-evaluation/__tests__/equipment-source.test.ts",
+      "moduleId": "review",
+      "role": "test",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/deck-analysis/03-review-and-evaluation/targeted-counter-protection.ts",
+      "moduleId": "review",
+      "role": "implementation",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/deck-analysis/01-basic-analysis/equipment-protection-reference.test.ts",
+      "moduleId": "basic",
+      "role": "test",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/deck-analysis/03-review-and-evaluation/__tests__/equipment-consumer.test.ts",
+      "moduleId": "review",
+      "role": "test",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/deck-analysis/03-review-and-evaluation/shared-policy-kernel.ts",
+      "moduleId": "review",
+      "role": "implementation",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/deck-analysis/03-review-and-evaluation/__tests__/shared-policy-kernel.test.ts",
+      "moduleId": "review",
+      "role": "test",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/deck-analysis/03-review-and-evaluation/d14-reusable-node.ts",
+      "moduleId": "review",
+      "role": "implementation",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/deck-analysis/03-review-and-evaluation/__tests__/d14-reusable-node.test.ts",
+      "moduleId": "review",
+      "role": "test",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/deck-analysis/03-review-and-evaluation/d14-reusable-support-node.ts",
+      "moduleId": "review",
+      "role": "implementation",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/deck-analysis/03-review-and-evaluation/reusable-workflow-v1.ts",
+      "moduleId": "review",
+      "role": "implementation",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/deck-analysis/04-report/reusable-workflow-v1.ts",
+      "moduleId": "report",
+      "role": "implementation",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/deck-analysis/03-review-and-evaluation/__tests__/d14-reusable-support.test.ts",
+      "moduleId": "review",
+      "role": "test",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/deck-analysis/03-review-and-evaluation/__tests__/reusable-workflow.test.ts",
+      "moduleId": "review",
+      "role": "test",
+      "placement": "module-owned"
     }
   ]
 }

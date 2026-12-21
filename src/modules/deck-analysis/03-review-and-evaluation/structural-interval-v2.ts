@@ -1,4 +1,4 @@
-import type { BasicAnalysisHandoffV7 } from "../01-basic-analysis/basic-v2";
+import type { RoleAwareBasicHandoff as BasicAnalysisHandoffV7 } from "../01-basic-analysis/basic-v2";
 import type { AdvancedAnalysisHandoffV4 } from "../02-advanced-analysis/workflow-v2";
 import type {
   DeckFeatureVectorV2,
@@ -165,6 +165,8 @@ export function computeStructuralIntervalV2(params: {
   const acceptedPaths = ledger.finalPlan.paths.filter((p) => p.verdict === "accepted");
   const usablePaths = acceptedPaths.flatMap((p) => {
     const pf = feasibility.pathFeasibilities.find((r) => r.targetId === p.claimId);
+    const measured=featureVector.readinessConsumption?.plans.find(row=>row.claimId===p.claimId);
+    if(measured)return[{dep:p.commanderDependence,zones:p.requiredZones,early:null,typ:measured.referenceTurn,t7:measured.availabilityScore}];
     if (!pf || pf.status === "inactive" || !pf.zoneSupplySatisfied) return [];
     return [{
       dep: p.commanderDependence,
@@ -226,13 +228,13 @@ export function computeStructuralIntervalV2(params: {
     0.65 * (1 - Math.exp(-explosiveFastManaCount / 4.0)) +
     0.35 * (1 - Math.exp(-weightedFast / 4.5));
 
-  const wEarly = feasibility.deckWinLineReachability?.earliestAnyWinLineTurn ?? f.bestComboEarliestTurn;
-  const wTyp = feasibility.deckWinLineReachability?.typicalAnyWinLineTurn ?? f.bestComboTypicalTurn;
-  const eEarly = feasibility.deckWinLineReachability?.earliestAnyEngineTurn ?? null;
-  const eTyp = feasibility.deckWinLineReachability?.typicalAnyEngineTurn ?? null;
+  const wEarly = featureVector.readinessConsumption?null:feasibility.deckWinLineReachability?.earliestAnyWinLineTurn ?? f.bestComboEarliestTurn;
+  const wTyp = featureVector.readinessConsumption?featureVector.readinessConsumption.comboReferenceTurn:feasibility.deckWinLineReachability?.typicalAnyWinLineTurn ?? f.bestComboTypicalTurn;
+  const eEarly = featureVector.readinessConsumption?null:feasibility.deckWinLineReachability?.earliestAnyEngineTurn ?? null;
+  const eTyp = featureVector.readinessConsumption?null:feasibility.deckWinLineReachability?.typicalAnyEngineTurn ?? null;
   const pEarlies = usablePaths.map((p) => p.early).filter((x): x is number => x !== null);
   const pEarly = pEarlies.length > 0 ? Math.min(...pEarlies) : null;
-  const pTyp = f.bestPlanTypicalTurn;
+  const pTyp = featureVector.readinessConsumption?featureVector.readinessConsumption.planReferenceTurn:f.bestPlanTypicalTurn;
 
   const comboClockJump = wEarly !== null
     ? clamp01(((wTyp ?? 11) - wEarly) / 3.5) * (0.45 + 0.55 * clamp01((10 - wEarly) / 6))
@@ -253,7 +255,7 @@ export function computeStructuralIntervalV2(params: {
   const engineCore =
     0.48 * (dimensions.resourcePressure / 10) +
     0.37 * f.synergyCoreStrength +
-    0.15 * clamp01(f.repeatableDrawEntities / 8);
+    0.15 * clamp01((f.effectiveDrawEngineUnits ?? f.repeatableDrawEntities) / 8);
   const excessEngine = clamp01((engineCore - 0.38) / 0.50);
   const engineSnowball = clamp01(
     0.72 * excessEngine * (0.45 + 0.55 * Math.max(closerMax, dimensions.winConditionQuality / 10)),

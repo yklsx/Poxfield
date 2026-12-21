@@ -1,7 +1,21 @@
+import {consumeWorkflowNumericRoles,type WorkflowNumericRoles} from './numeric-role-consumption';
+import{HAND_FILTERING_BENEFIT_POLICY,projectOwnedHandFilteringSummary}from './role-benefit-ownership';
+import { conditionalSupportReadinessSchema } from "./d14-sampled-contracts";
+import {projectReadinessValue,readinessComboPressure} from "./readiness-value-consumption";
+import {readinessValueEvaluationSchema,type ReadinessValueEvaluation} from "./readiness-value-contracts";
+export {evaluateReadinessValue} from "./readiness-value-consumption";
+import { ROLE_FILTERING_CONSUMPTION_POLICY, evaluateResourceAccessReference, evaluateResourceAccessReferenceV2 } from "./role-effectiveness";
+import { ROLE_RESOURCE_ACCESS_REFERENCE_POLICY } from "../01-basic-analysis/role-effectiveness-policy";
+import { sampledReadinessSchema } from "./d14-sampled-contracts";
+import { summarizeRoleEffectiveness, saturateRoleUnits, ROLE_AGGREGATION_POLICY, ROLE_MANA_CONSUMPTION_POLICY } from "./role-effectiveness";
+import { projectRoleModeConstraints, selectRoleModeBundle, applyRoleModeCoverage, ROLE_NUMERIC_CONSUMPTION_POLICY, ROLE_NUMERIC_CONSUMPTION_V2_POLICY, ROLE_NUMERIC_CONSUMPTION_V3_POLICY, ROLE_NUMERIC_CONSUMPTION_V4_POLICY } from "./role-mode-allocation";
+import { summarizeContextualRoleEffectiveness, roleContextUseKey, ROLE_CONTEXT_SCORE_POLICY, ROLE_CONTEXT_SCORE_V2_POLICY, ROLE_CONTEXT_SCORE_V3_POLICY, ROLE_CONTEXT_SCORE_V4_POLICY, ROLE_CONTEXT_SCORE_V5_POLICY } from "./contextual-role-effectiveness";
+import { buildReviewedRoleContextEvidence } from "./role-context-evidence";
+import { buildReviewedRoleContextEvidenceV2 } from "./role-context-scoped-evidence";
 import { hypergeometricAtLeast } from "@/lib/tier0/mana";
 import { createWorkflowContentHash as hash } from "@/lib/workflow/content-hash";
 import type { NodeManifest } from "@/lib/workflow/contracts";
-import type { BasicAnalysisHandoffV7 } from "../01-basic-analysis/basic-v2";
+import type { RoleAwareBasicHandoff as BasicAnalysisHandoffV7 } from "../01-basic-analysis/basic-v2";
 import { classifyFastManaLand, getCurveDisplayCost } from "../01-basic-analysis/mana-v2";
 import { computeSelectionQualityMultiplier } from "../01-basic-analysis/role-taxonomy-v3";
 import type { AdvancedAnalysisHandoffV4 } from "../02-advanced-analysis/workflow-v2";
@@ -13,6 +27,7 @@ import {
   type DeckFeatureVectorV2,
   type FinalLedgerV2,
   type JointFeasibilityReport,
+  type OnlineReviewResultV2,
 } from "./contracts";
 
 export const R40_FEATURE_V2_VERSION = "2.3.0";
@@ -55,7 +70,16 @@ export function computeContributionAttribution(
   feasibility: JointFeasibilityReport,
   policy: AttributionPolicy,
   protectionCounterDensity = 0,
+  roleOwners?: readonly { relationId: string; useKey: string }[],
+  requireAcceptedSelfConflict = false,
+  readinessValue?:ReadinessValueEvaluation,
 ): ContributionAttribution {
+  if(readinessValue&&(readinessValueEvaluationSchema.parse(readinessValue).source.ledgerHash!==hash(ledger)||hash(readinessValue.routes.map(row=>row.routeId).sort())!==hash(advanced.knownCombos.routeGroups.routes.map(row=>row.routeId).sort())))throw new Error("Readiness attribution source binding mismatch");
+  const roleOwned = new Set(roleOwners?.map(owner => owner.relationId));
+  if (roleOwned.size !== (roleOwners?.length ?? 0) || roleOwners?.some(owner =>
+    !advanced.mechanisms.relations.some(relation => relation.relationId === owner.relationId && relation.polarity === "synergy"))) {
+    throw new Error("Role benefit owners are duplicated or refer to unknown synergy relations");
+  }
   const feasByRouteId = new Map(feasibility.comboFeasibilities.map((f) => [f.targetId, f]));
 
   // 1. Combo Channel (independent from synergy): score ALL rules-verified combo routes continuously with ZERO probability cliff,
@@ -79,10 +103,12 @@ export function computeContributionAttribution(
 
   const routeCandidates = advanced.knownCombos.routeGroups.routes
     .map((route) => {
+      const readinessRow=readinessValue?.routes.find(row=>row.routeId===route.routeId);
       const feas = feasByRouteId.get(route.routeId);
       const matchingStatuses = ledger.comboStatuses.filter((c) => c.routeId === route.routeId);
-      const isUnresolvedExternal = feas?.comboDisposition === "unresolved-condition";
+      const isUnresolvedExternal = feas?.comboDisposition === "unresolved-condition"&&readinessRow?.verdict!=="accepted";
       const isRulesRejected = feas?.comboDisposition === "rules-rejected";
+      if(isRulesRejected&&readinessRow?.verdict==="accepted")throw new Error("Readiness and rule rejection conflict");
       const isDeterministicCombo = matchingStatuses.some((s) => s.evaluationMode === "deterministic-spellbook-v1");
       const isHelperOnly = matchingStatuses.length > 0 && matchingStatuses.every((s) => Boolean(s.helperOnly));
 
@@ -146,13 +172,13 @@ export function computeContributionAttribution(
         protectionCounterDensity > 0 && bestBaseValue >= 1.5 && feasibilityFactor > 0
           ? round4(0.94 + 0.14 * clamp01(protectionCounterDensity))
           : 1.0;
-      const rawValue = bestBaseValue * feasibilityFactor * escortMultiplier;
+      const rawValue = readinessRow ? (readinessRow.verdict==="accepted"?bestBaseValue*readinessRow.valueFactor:0) : bestBaseValue * feasibilityFactor * escortMultiplier;
       return {
         routeId: route.routeId,
         components: [...new Set(route.components)].sort((a, b) => a.localeCompare(b)),
-        feasibilityStatus: effectiveStatus,
+        feasibilityStatus: readinessRow ? (readinessRow.verdict==="accepted"?"conditional-feasible" as const:"inactive" as const) : effectiveStatus,
         rawValue,
-        escortMultiplier,
+        escortMultiplier:readinessRow?1:escortMultiplier,
       };
     })
     .sort((a, b) => b.rawValue - a.rawValue || a.routeId.localeCompare(b.routeId));
@@ -238,6 +264,7 @@ export function computeContributionAttribution(
       .filter(({ set }) => set.has(rel.from.oracleId) && set.has(rel.to.oracleId))
       .map(({ routeId }) => routeId);
     if (absorbingRoutes.length > 0) {
+      if (roleOwned.has(rel.relationId)) throw new Error("A role benefit cannot also be absorbed by a combo");
       absorbedByRelationId.set(rel.relationId, absorbingRoutes);
       absorbedSynergyRelations.push({
         relationId: rel.relationId,
@@ -266,8 +293,9 @@ export function computeContributionAttribution(
     if (group.polarity !== "synergy") continue;
     const activeRels = group.relationIds
       .map((id) => relationById.get(id))
-      .filter((rel): rel is NonNullable<typeof rel> => rel !== undefined && !absorbedByRelationId.has(rel.relationId));
-    const absorbedCount = group.relationCount - activeRels.length;
+      .filter((rel): rel is NonNullable<typeof rel> => rel !== undefined && !absorbedByRelationId.has(rel.relationId) && !roleOwned.has(rel.relationId));
+    const roleOwnedCount = group.relationIds.filter(id => roleOwned.has(id)).length;
+    const absorbedCount = group.relationCount - activeRels.length - roleOwnedCount;
     const activeMembers = new Set(activeRels.map((r) => r.from.oracleId));
     const saturatedMemberWeight = activeMembers.size > 0 ? Math.log2(1 + activeMembers.size) : 0;
 
@@ -291,6 +319,7 @@ export function computeContributionAttribution(
       totalRelations: group.relationCount,
       activeRelations: activeRels.length,
       absorbedRelations: absorbedCount,
+      ...(roleOwners ? { roleOwnedRelations: roleOwnedCount } : {}),
       saturatedMemberWeight: round4(saturatedMemberWeight),
       reliabilityWeightedCredit: round4(groupCredit),
     });
@@ -331,6 +360,8 @@ export function computeContributionAttribution(
   }
   for (const [clusterKey, cluster] of antiByCluster.entries()) {
     const clusterHash = hash({ clusterKey, family: cluster.family, sourceOracleId: cluster.sourceOracleId });
+    if (requireAcceptedSelfConflict && cluster.family === "stax-self-conflict"
+      && antiVerdictBySourceId.get(clusterHash) !== "accepted") continue;
     const verdict = antiVerdictBySourceId.get(clusterHash) ?? "accepted";
     if (verdict === "rejected") continue;
     const verdictScale = verdict === "unresolved" ? 0.5 : 1.0;
@@ -361,7 +392,7 @@ export function computeContributionAttribution(
 
   // Count strictly non-absorbed chains (excluding any chain containing an absorbed combo edge).
   const survivingChains = advanced.mechanisms.chains.filter(
-    (chain) => !chain.relationIds.some((id) => absorbedByRelationId.has(id)),
+    (chain) => !chain.relationIds.some((id) => absorbedByRelationId.has(id) || roleOwned.has(id)),
   );
   let chainBonus: number;
   if (hasScoredSynergies && survivingChains.length > 0) {
@@ -383,8 +414,9 @@ export function computeContributionAttribution(
   const effectiveComboContribution = activeComboRoutes.reduce((sum, r) => sum + r.effectiveContribution, 0);
 
   return contributionAttributionSchema.parse({
-    schemaVersion: "ContributionAttribution@1",
+    schemaVersion: roleOwners ? "ContributionAttribution@2" : "ContributionAttribution@1",
     policyVersion: policy.version,
+    ...(roleOwners ? { roleOwnedSynergyRelations: [...roleOwners] } : {}),
     activeComboRoutes,
     absorbedSynergyRelations,
     synergyGroupCredits,
@@ -586,9 +618,110 @@ export function aggregateDeckFeaturesV2(
   ledger: FinalLedgerV2,
   feasibility: JointFeasibilityReport,
   attributionPolicy: AttributionPolicy,
+  context?: { numericRoleEvaluation?:WorkflowNumericRoles; readinessConsumption?:boolean;drawScalingReferences?:boolean;drawTriggerFactors?:boolean;tutorUseFacts?:boolean;boundedTutorGrammar?:boolean;dynamicTutors?:boolean;deferredPolicyEvaluation?:boolean;sampledChanceDemand?:boolean;additionalTutorWindows?:boolean;drawPaymentScopes?:boolean;drawTriggerOpportunities?:boolean;drawChoiceReferences?:boolean;scheduledDrawWindows?:boolean;attachmentDrawWindows?:boolean;benefitOwnership?:boolean;equipmentProtectionWindows?:boolean;modalSelectionWindows?:boolean;selectionAccessWindows?:boolean; supportReadiness?: import("zod").infer<typeof conditionalSupportReadinessSchema>; reviewResult?: OnlineReviewResultV2; abilityScope?: boolean; modeAllocation?: boolean; filteringConsumption?: boolean; resourceConsumption?: boolean; topLibraryConsumption?: boolean; sampledReadiness?: import("zod").infer<typeof sampledReadinessSchema> },
 ): DeckFeatureVectorV2 {
+  if(Boolean(context?.equipmentProtectionWindows)!==(context?.sampledReadiness?.schemaVersion==='JointFeasibilityReport@20'))throw Error('Equipment R-40 requires exact source and role producer versions');
+  if(context?.supportReadiness&&Boolean(context.equipmentProtectionWindows)!==(context.supportReadiness.schemaVersion==='ConditionalSupportReadiness@18'))throw Error('Equipment support contract mismatch');
+  if(context?.benefitOwnership&&!context.attachmentDrawWindows)throw Error('Benefit ownership requires the complete current source consumer');
+  if(Boolean(context?.attachmentDrawWindows)!==((["JointFeasibilityReport@19","JointFeasibilityReport@20"].includes(context?.sampledReadiness?.schemaVersion??""))))throw Error('Scheduled readiness requires its explicit R-40 consumer');
+  if(context?.supportReadiness&&((["JointFeasibilityReport@19","JointFeasibilityReport@20"].includes(context?.sampledReadiness?.schemaVersion??"")))!==((["ConditionalSupportReadiness@17","ConditionalSupportReadiness@18"].includes(context.supportReadiness.schemaVersion??""))))throw Error('Scheduled support and primary contracts disagree');
+  if(Boolean(context?.scheduledDrawWindows)!==((context?.sampledReadiness?.schemaVersion==='JointFeasibilityReport@18'||(["JointFeasibilityReport@19","JointFeasibilityReport@20"].includes(context?.sampledReadiness?.schemaVersion??"")))))throw Error('Scheduled readiness requires its explicit R-40 consumer');
+  if(context?.supportReadiness&&((context.sampledReadiness?.schemaVersion==='JointFeasibilityReport@18'||(["JointFeasibilityReport@19","JointFeasibilityReport@20"].includes(context?.sampledReadiness?.schemaVersion??""))))!==((context.supportReadiness.schemaVersion==='ConditionalSupportReadiness@16'||(["ConditionalSupportReadiness@17","ConditionalSupportReadiness@18"].includes(context.supportReadiness.schemaVersion??"")))))throw Error('Scheduled support and primary contracts disagree');
+  if(Boolean(context?.modalSelectionWindows)!==((context?.sampledReadiness?.schemaVersion==='JointFeasibilityReport@17'||(context?.sampledReadiness?.schemaVersion==='JointFeasibilityReport@18'||(["JointFeasibilityReport@19","JointFeasibilityReport@20"].includes(context?.sampledReadiness?.schemaVersion??""))))))throw Error('Modal readiness requires its explicit R-40 consumer');
+  if(Boolean(context?.selectionAccessWindows)!==(["JointFeasibilityReport@16","JointFeasibilityReport@17","JointFeasibilityReport@18","JointFeasibilityReport@19","JointFeasibilityReport@20"].includes(context?.sampledReadiness?.schemaVersion??'')))throw Error('Selection readiness requires its explicit R-40 consumer');
+  if(Boolean(context?.additionalTutorWindows)!==Boolean(["JointFeasibilityReport@15","JointFeasibilityReport@16","JointFeasibilityReport@17","JointFeasibilityReport@18","JointFeasibilityReport@19","JointFeasibilityReport@20"].includes(context?.sampledReadiness?.schemaVersion??""))||Boolean(context?.sampledChanceDemand)!==["JointFeasibilityReport@14","JointFeasibilityReport@15","JointFeasibilityReport@16","JointFeasibilityReport@17","JointFeasibilityReport@18","JointFeasibilityReport@19","JointFeasibilityReport@20"].includes(context?.sampledReadiness?.schemaVersion??"")||Boolean(context?.deferredPolicyEvaluation)!==["JointFeasibilityReport@13","JointFeasibilityReport@14", "JointFeasibilityReport@15","JointFeasibilityReport@16","JointFeasibilityReport@17","JointFeasibilityReport@18","JointFeasibilityReport@19","JointFeasibilityReport@20"].includes(context?.sampledReadiness?.schemaVersion??"")||Boolean(context?.dynamicTutors)!==["JointFeasibilityReport@12","JointFeasibilityReport@13", "JointFeasibilityReport@14", "JointFeasibilityReport@15","JointFeasibilityReport@16","JointFeasibilityReport@17","JointFeasibilityReport@18","JointFeasibilityReport@19","JointFeasibilityReport@20"].includes(context?.sampledReadiness?.schemaVersion??"")||Boolean(context?.boundedTutorGrammar)!==["JointFeasibilityReport@11","JointFeasibilityReport@12", "JointFeasibilityReport@13", "JointFeasibilityReport@14", "JointFeasibilityReport@15","JointFeasibilityReport@16","JointFeasibilityReport@17","JointFeasibilityReport@18","JointFeasibilityReport@19","JointFeasibilityReport@20"].includes(context?.sampledReadiness?.schemaVersion??""))throw new Error("Bounded tutor sampling requires its explicit R-40 consumer");
+  if (context?.sampledReadiness) {
+    const sample = sampledReadinessSchema.parse(context.sampledReadiness);
+    if (!context.modeAllocation || sample.snapshotHash !== basic.snapshot.contentHash || sample.ledgerHash !== hash(ledger)) throw new Error("Sampled R-40 source parent binding mismatch");
+  }
+  if (context?.supportReadiness) {
+    const support = conditionalSupportReadinessSchema.parse(context.supportReadiness);
+    if (!context.topLibraryConsumption || !context.sampledReadiness || support.snapshotHash !== basic.snapshot.contentHash || support.ledgerHash !== hash(ledger))
+      throw new Error("Shared support R-40 parent or explicit workflow mismatch");
+  }
+  if(context?.sampledReadiness?.schemaVersion === "JointFeasibilityReport@6" && context.supportReadiness?.schemaVersion !== "ConditionalSupportReadiness@2" || context?.supportReadiness?.schemaVersion === "ConditionalSupportReadiness@2" && context.sampledReadiness?.schemaVersion !== "JointFeasibilityReport@6") throw new Error("Tutor estimate and shared support must use one explicit method version");
+  if(context?.sampledReadiness?.schemaVersion === "JointFeasibilityReport@7" && context.supportReadiness?.schemaVersion !== "ConditionalSupportReadiness@3" || context?.supportReadiness?.schemaVersion === "ConditionalSupportReadiness@3" && context.sampledReadiness?.schemaVersion !== "JointFeasibilityReport@7") throw new Error("Extended tutor result and support version disagree");
+  if(context?.sampledReadiness?.schemaVersion === "JointFeasibilityReport@8" && context.supportReadiness?.schemaVersion !== "ConditionalSupportReadiness@4" || context?.supportReadiness?.schemaVersion === "ConditionalSupportReadiness@4" && context.sampledReadiness?.schemaVersion !== "JointFeasibilityReport@8")throw new Error("Permanent tutor estimate and support versions disagree");
+  if(context?.sampledReadiness?.schemaVersion === "JointFeasibilityReport@9" && context.supportReadiness?.schemaVersion !== "ConditionalSupportReadiness@5" && context.supportReadiness?.schemaVersion !== "ConditionalSupportReadiness@6" && context.supportReadiness?.schemaVersion !== "ConditionalSupportReadiness@7" || context?.supportReadiness?.schemaVersion === "ConditionalSupportReadiness@5" && context.sampledReadiness?.schemaVersion !== "JointFeasibilityReport@9")throw new Error("Source starting-frame estimate and support versions disagree");
+  if((context?.supportReadiness?.schemaVersion === "ConditionalSupportReadiness@6"||context?.supportReadiness?.schemaVersion === "ConditionalSupportReadiness@7")&&context.sampledReadiness?.schemaVersion!=="JointFeasibilityReport@9")throw new Error("Physical recovery support requires its source-frame parent");
+  if((context?.supportReadiness?.schemaVersion === "ConditionalSupportReadiness@8"||context?.supportReadiness?.schemaVersion === "ConditionalSupportReadiness@9"||context?.supportReadiness?.schemaVersion === "ConditionalSupportReadiness@10"||context?.supportReadiness?.schemaVersion === "ConditionalSupportReadiness@11"||context?.supportReadiness?.schemaVersion === "ConditionalSupportReadiness@12"||(context?.supportReadiness?.schemaVersion === "ConditionalSupportReadiness@13"||(context?.supportReadiness?.schemaVersion === "ConditionalSupportReadiness@14"||(context?.supportReadiness?.schemaVersion === "ConditionalSupportReadiness@15"||(context?.supportReadiness?.schemaVersion === "ConditionalSupportReadiness@16"||(["ConditionalSupportReadiness@17","ConditionalSupportReadiness@18"].includes(context?.supportReadiness?.schemaVersion??"")))))))&&!["JointFeasibilityReport@10","JointFeasibilityReport@11", "JointFeasibilityReport@12", "JointFeasibilityReport@13", "JointFeasibilityReport@14", "JointFeasibilityReport@15","JointFeasibilityReport@16","JointFeasibilityReport@17","JointFeasibilityReport@18","JointFeasibilityReport@19","JointFeasibilityReport@20"].includes(context?.sampledReadiness?.schemaVersion??"")||context?.sampledReadiness?.schemaVersion === "JointFeasibilityReport@10"&&context.supportReadiness&&context.supportReadiness.schemaVersion!=="ConditionalSupportReadiness@8")throw new Error("Component support requires its component parent");
+  if(context?.supportReadiness&&(((context.sampledReadiness?.schemaVersion==="JointFeasibilityReport@17"||(context.sampledReadiness?.schemaVersion==="JointFeasibilityReport@18"||(["JointFeasibilityReport@19","JointFeasibilityReport@20"].includes(context?.sampledReadiness?.schemaVersion??"")))))!==((context.supportReadiness.schemaVersion==="ConditionalSupportReadiness@15"||(context.supportReadiness.schemaVersion==="ConditionalSupportReadiness@16"||(["ConditionalSupportReadiness@17","ConditionalSupportReadiness@18"].includes(context.supportReadiness.schemaVersion??"")))))||(["JointFeasibilityReport@16","JointFeasibilityReport@17","JointFeasibilityReport@18","JointFeasibilityReport@19","JointFeasibilityReport@20"].includes(context?.sampledReadiness?.schemaVersion??""))!==(["ConditionalSupportReadiness@14","ConditionalSupportReadiness@15","ConditionalSupportReadiness@16","ConditionalSupportReadiness@17","ConditionalSupportReadiness@18"].includes(context.supportReadiness.schemaVersion))||(context.sampledReadiness?.schemaVersion==="JointFeasibilityReport@15")!==(context.supportReadiness.schemaVersion==="ConditionalSupportReadiness@13")||(context.sampledReadiness?.schemaVersion==="JointFeasibilityReport@14")!==(context.supportReadiness.schemaVersion==="ConditionalSupportReadiness@12")||(context.sampledReadiness?.schemaVersion==="JointFeasibilityReport@13")!==(context.supportReadiness.schemaVersion==="ConditionalSupportReadiness@11")||(context.sampledReadiness?.schemaVersion==="JointFeasibilityReport@12")!==(context.supportReadiness.schemaVersion==="ConditionalSupportReadiness@10")||(context.sampledReadiness?.schemaVersion==="JointFeasibilityReport@11")!==(context.supportReadiness.schemaVersion==="ConditionalSupportReadiness@9")))throw new Error("Bounded tutor support and parent methods disagree");
   // Average nonland MV & early-game spell velocity (CR 709.3a castable single-half MV for split/Room cards,
   // Impending cast cost, and treating free alternative-cost spells as early-castable).
+  if (context?.modeAllocation && !context.abilityScope) throw new Error("Modal allocation requires scoped reviewed role evidence");
+  const projection = context?.modeAllocation && basic.schemaVersion === "BasicAnalysisHandoff@9" ? projectRoleModeConstraints(basic) : null;
+  const numericOnlyLegacyBasic=Boolean(context?.numericRoleEvaluation)&&Object.keys(context??{}).every(key=>key==="numericRoleEvaluation");
+  const roleBasic = basic.schemaVersion === "BasicAnalysisHandoff@9" ? basic : numericOnlyLegacyBasic ? {...basic,roleEffectiveness:context!.numericRoleEvaluation!.sourceEvidence} as unknown as Extract<BasicAnalysisHandoffV7,{schemaVersion:"BasicAnalysisHandoff@9"}> : null;
+  if(Boolean(context?.equipmentProtectionWindows)!==(roleBasic?.roleEffectiveness.schemaVersion==='RoleEvidence@12'))throw Error('Equipment R-40 requires its role producer');
+  if(Boolean(context?.drawChoiceReferences)!==((["RoleEvidence@11","RoleEvidence@12"].includes(roleBasic?.roleEffectiveness.schemaVersion??""))))throw Error('Per-card choices require their explicit R-40 consumer');
+  if(Boolean(context?.drawTriggerOpportunities)!==(['RoleEvidence@10','RoleEvidence@11',"RoleEvidence@12"].includes(roleBasic?.roleEffectiveness.schemaVersion??'')))throw Error('Trigger opportunities require their explicit R-40 consumer');
+  if(Boolean(context?.drawPaymentScopes)!==Boolean(["RoleEvidence@9","RoleEvidence@10","RoleEvidence@11","RoleEvidence@12"].includes(roleBasic?.roleEffectiveness.schemaVersion??"")))throw new Error("Scoped draw payments require their explicit R-40 consumer");
+  if(Boolean(context?.tutorUseFacts)!==Boolean(["RoleEvidence@8","RoleEvidence@9","RoleEvidence@10","RoleEvidence@11","RoleEvidence@12"].includes(roleBasic?.roleEffectiveness.schemaVersion??""))) throw new Error("Tutor source facts require their explicit R-40 consumer");
+  if(Boolean(context?.drawTriggerFactors)!==Boolean(["RoleEvidence@7","RoleEvidence@8","RoleEvidence@9","RoleEvidence@10","RoleEvidence@11","RoleEvidence@12"].includes(roleBasic?.roleEffectiveness.schemaVersion??"")))throw new Error("Draw trigger factors require the explicit R-40 consumer");
+  if(Boolean(context?.drawScalingReferences)!==Boolean(["RoleEvidence@6","RoleEvidence@7","RoleEvidence@8","RoleEvidence@9","RoleEvidence@10","RoleEvidence@11","RoleEvidence@12"].includes(roleBasic?.roleEffectiveness.schemaVersion??"")))throw new Error("Draw scaling references require the explicit R-40 consumer");
+  if(context?.readinessConsumption&&(!roleBasic||!context.topLibraryConsumption||!context.sampledReadiness))throw new Error("Numeric readiness requires explicit source, resource and sampled consumers");
+  const readinessConsumption=context?.readinessConsumption?projectReadinessValue({basic:roleBasic!,advanced,ledger,feasibility,sampledReadiness:context.sampledReadiness,supportReadiness:context.supportReadiness,...(context.boundedTutorGrammar?{boundedTutorGrammar:true}:{}),...(context.dynamicTutors?{dynamicTutors:true}:{}),...(context.deferredPolicyEvaluation?{deferredPolicyEvaluation:true}:{}),...(context.sampledChanceDemand?{sampledChanceDemand:true}:{}),...(context.additionalTutorWindows?{additionalTutorWindows:true}:{}),...(context.selectionAccessWindows?{selectionAccessWindows:true}:{}),...(context.modalSelectionWindows?{modalSelectionWindows:true}:{}),...(context.scheduledDrawWindows?{scheduledDrawWindows:true}:{}),...(context.equipmentProtectionWindows?{equipmentProtectionWindows:true}:{}),...(context.attachmentDrawWindows?{attachmentDrawWindows:true}:{})}):null;
+  if (context?.resourceConsumption && (!roleBasic || !context.filteringConsumption || !["JointFeasibilityReport@5","JointFeasibilityReport@6","JointFeasibilityReport@7","JointFeasibilityReport@8","JointFeasibilityReport@9","JointFeasibilityReport@10","JointFeasibilityReport@11", "JointFeasibilityReport@12", "JointFeasibilityReport@13", "JointFeasibilityReport@14", "JointFeasibilityReport@15","JointFeasibilityReport@16","JointFeasibilityReport@17","JointFeasibilityReport@18","JointFeasibilityReport@19","JointFeasibilityReport@20"].includes(context?.sampledReadiness?.schemaVersion ?? "")))
+    throw new Error("Numeric resource consumption requires the current permission, filtering and scoped-role workflow");
+  if (context?.topLibraryConsumption && (!context.resourceConsumption || !["RoleEvidence@2","RoleEvidence@3","RoleEvidence@4","RoleEvidence@5","RoleEvidence@6","RoleEvidence@7","RoleEvidence@8","RoleEvidence@9","RoleEvidence@10","RoleEvidence@11","RoleEvidence@12"].includes(roleBasic?.roleEffectiveness.schemaVersion??""))) throw new Error("Top-library consumer requires its explicit producer and numeric workflow");
+  const earlyContextEvidence = context?.topLibraryConsumption && roleBasic ? buildReviewedRoleContextEvidenceV2({ schemaVersion: "ReviewedAnalysisContextInput@1",
+    basic, advanced, reviewResult: context.reviewResult!, finalLedger: ledger }) : null;
+  const sourceWindows = earlyContextEvidence?.uses.filter(use => use.channel === "resource-access" && use.plan.status === "bound").flatMap(use => {
+    const paths = ledger.finalPlan.paths.flatMap(path => path.verdict === "accepted" && use.plan.sourceIds.includes(path.claimId) && path.targetTurnWindow
+      ? [{ claimId: path.claimId, turn: path.targetTurnWindow.typicalTurn }] : []);
+    if (!paths.length) return [];
+    const turn = Math.min(...paths.map(path => path.turn));
+    return [{ useKey: roleContextUseKey(use), turn, planClaimIds: paths.map(path => path.claimId).sort(), windowContextHash: earlyContextEvidence.contextEvidenceHash }];
+  }) ?? [];
+  const resourceAccessReference = context?.resourceConsumption && roleBasic ? (context.topLibraryConsumption
+    ? evaluateResourceAccessReferenceV2(roleBasic, { sourceWindows }) : evaluateResourceAccessReference(roleBasic)) : null;
+  const summaryOptions = resourceAccessReference ? { resourceReference: resourceAccessReference } : undefined;
+  type RoleRows = NonNullable<typeof roleBasic>["roleEffectiveness"]["contributions"];
+  const numericPolicy = context?.topLibraryConsumption ? ROLE_NUMERIC_CONSUMPTION_V4_POLICY : context?.resourceConsumption ? ROLE_NUMERIC_CONSUMPTION_V3_POLICY : context?.filteringConsumption ? ROLE_NUMERIC_CONSUMPTION_V2_POLICY : ROLE_NUMERIC_CONSUMPTION_POLICY;
+  const ownedProjection=(summary:ReturnType<typeof summarizeRoleEffectiveness>)=>projectOwnedHandFilteringSummary(summary,Boolean(context?.resourceConsumption));
+  const consumedValue = (summary: ReturnType<typeof summarizeRoleEffectiveness>) => summary.interactionUnits + summary.effectiveTutorUnits
+    + (context?.benefitOwnership ? ownedProjection(summary).modeObjectiveUnits : context?.resourceConsumption ? Math.max(summary.units["hand-replenishment"] + summary.units["resource-access"], summary.units.filtering)
+        + summary.units["hand-replenishment"] + (summary.resourceConsumption?.netUnits ?? 0)
+      : context?.filteringConsumption ? Math.max(summary.units["hand-replenishment"], summary.units.filtering) : summary.units["hand-replenishment"])
+    + summary.units["sustained-ramp"] + summary.units["burst-ramp"] + summary.units.recursion;
+  const allocate = (rows: RoleRows) => {
+    if (!projection || !roleBasic) throw new Error("Missing modal allocation source");
+    return selectRoleModeBundle(projection, rows, selected => {
+      const summary = summarizeRoleEffectiveness({ ...roleBasic, roleEffectiveness: { ...roleBasic.roleEffectiveness, contributions: selected } }, summaryOptions);
+      return consumedValue(summary);
+    });
+  };
+  const baselineAllocation = projection && roleBasic ? allocate(roleBasic.roleEffectiveness.contributions) : null;
+  let baselineRoleSummary = roleBasic ? summarizeRoleEffectiveness({ ...roleBasic, roleEffectiveness: {
+    ...roleBasic.roleEffectiveness, contributions: baselineAllocation?.contributions ?? roleBasic.roleEffectiveness.contributions } }, summaryOptions) : null;
+  if (baselineRoleSummary && baselineAllocation && roleBasic) {
+    const fullCoverage = summarizeRoleEffectiveness(roleBasic, summaryOptions).roleCoverage;
+    baselineRoleSummary.roleCoverage = applyRoleModeCoverage(fullCoverage, baselineAllocation.receipt, roleBasic.roleEffectiveness.contributions);
+    baselineRoleSummary.unquantified += baselineRoleSummary.roleCoverage.unquantifiedUseCount - fullCoverage.unquantifiedUseCount;
+  }
+  if (context && basic.schemaVersion !== "BasicAnalysisHandoff@9" && !numericOnlyLegacyBasic) throw new Error("Contextual R-40 requires BasicAnalysisHandoff@9");
+  const contextEvidence = earlyContextEvidence ?? (context && !numericOnlyLegacyBasic ? (context.abilityScope ? buildReviewedRoleContextEvidenceV2 : buildReviewedRoleContextEvidence)({ schemaVersion: "ReviewedAnalysisContextInput@1",
+    basic, advanced, reviewResult: context.reviewResult!, finalLedger: ledger }) : null);
+  const contextualRoles = contextEvidence && basic.schemaVersion === "BasicAnalysisHandoff@9"
+    ? summarizeContextualRoleEffectiveness(basic, contextEvidence.uses,
+      computeContributionAttribution(advanced, ledger, feasibility, attributionPolicy, 1,undefined,false,readinessConsumption??undefined).absorbedSynergyRelations.map(row => row.relationId),
+      projection ? { selectRows: rows => allocate(rows).contributions,
+        consumesChannel: channel => numericPolicy.consumedChannels.includes(channel), consumedValue, summaryOptions } : undefined)
+    : null;
+  if(context?.numericRoleEvaluation&&roleBasic){
+    if(baselineRoleSummary)baselineRoleSummary=consumeWorkflowNumericRoles(roleBasic,baselineRoleSummary,context.numericRoleEvaluation,basic);
+    if(contextualRoles)contextualRoles.summary=consumeWorkflowNumericRoles(roleBasic,contextualRoles.summary,context.numericRoleEvaluation,basic);
+  }
+  const roleSummary = contextualRoles?.summary ?? baselineRoleSummary;
+  if (projection && contextualRoles && baselineRoleSummary) {
+    contextualRoles.summary.roleCoverage = baselineRoleSummary.roleCoverage;
+    contextualRoles.summary.unquantified = baselineRoleSummary.unquantified;
+  }
+  const handFilteringBenefitOwnership=context?.benefitOwnership&&roleSummary?ownedProjection(roleSummary).ownership:null;
+  const adjusted = new Map(contextualRoles?.credits.map(credit => [credit.useKey, credit.contextualBaseEffectiveness]));
+  const roleModeAllocation = projection && roleBasic ? allocate(roleBasic.roleEffectiveness.contributions.map(row => ({ ...row,
+    baseEffectiveness: adjusted.get(roleContextUseKey(row)) ?? row.baseEffectiveness }))).receipt : null;
+  const contextScorePolicy = context?.topLibraryConsumption ? ROLE_CONTEXT_SCORE_V5_POLICY : context?.resourceConsumption ? ROLE_CONTEXT_SCORE_V4_POLICY : context?.filteringConsumption ? ROLE_CONTEXT_SCORE_V3_POLICY : context?.modeAllocation ? ROLE_CONTEXT_SCORE_V2_POLICY : ROLE_CONTEXT_SCORE_POLICY;
   const factByOracle = new Map(basic.cardFacts.map((f) => [f.oracleId, f]));
   const nonlands = basic.cardFacts.filter((f) => !(f.faces[0]?.typeLine ?? "").toLowerCase().includes("land"));
   const nonlandCopies = nonlands.reduce((sum, f) => sum + f.quantity, 0);
@@ -765,7 +898,9 @@ export function aggregateDeckFeaturesV2(
       weightedDrawScore += fact.quantity * mvWeight * repeatBonus * cmdBonus;
     }
   }
-  const drawEfficiencyScore = clamp01(1 - Math.exp(-weightedDrawScore / 10.5));
+  const drawEfficiencyScore = roleSummary
+    ? saturateRoleUnits(roleSummary.units["hand-replenishment"], ROLE_AGGREGATION_POLICY.drawScale)
+    : clamp01(1 - Math.exp(-weightedDrawScore / 10.5));
 
   // Interaction quality: derived objectively from effective MV (spent floor) x timing x self-contained agency.
   // Setup-dependent incidental damage engines (e.g. Warstorm Surge, All Will Be One) naturally score very low
@@ -836,7 +971,9 @@ export function aggregateDeckFeaturesV2(
   }
   const interactionAvgManaValue = interactionCardCopies > 0 ? interactionMvSum / interactionCardCopies : 5;
   const interactionInstantRatio = interactionCardCopies > 0 ? clamp01(interactionInstantCount / interactionCardCopies) : 0;
-  const interactionEfficiency = clamp01(1 - Math.exp(-interactionWeightedCount / 9.5));
+  const interactionEfficiency = roleSummary
+    ? saturateRoleUnits(roleSummary.interactionUnits, ROLE_AGGREGATION_POLICY.interactionScale)
+    : clamp01(1 - Math.exp(-interactionWeightedCount / 9.5));
 
   const protectionCounterOracles = new Set<string>([
     ...basic.capabilityFeatures.roles
@@ -870,13 +1007,18 @@ export function aggregateDeckFeaturesV2(
     const timingWeight = isInstantOrFlash ? 1.15 : 0.70;
     weightedProtectionScore += fact.quantity * mvWeight * timingWeight;
   }
-  const protectionCounterDensity = clamp01(1 - Math.exp(-weightedProtectionScore / 7.0));
+  const protectionCounterDensity = roleSummary
+    ? saturateRoleUnits(roleSummary.units.protection + roleSummary.units.counterspell, ROLE_AGGREGATION_POLICY.protectionScale)
+    : clamp01(1 - Math.exp(-weightedProtectionScore / 7.0));
   const attribution = computeContributionAttribution(
     advanced,
     ledger,
     feasibility,
     attributionPolicy,
     protectionCounterDensity,
+    contextualRoles?.relationOwners,
+    ["RoleEvidence@4","RoleEvidence@5","RoleEvidence@6","RoleEvidence@7","RoleEvidence@8","RoleEvidence@9","RoleEvidence@10","RoleEvidence@11","RoleEvidence@12"].includes(roleBasic?.roleEffectiveness.schemaVersion??""),
+    readinessConsumption??undefined,
   );
 
   // Distinguish true nonland tutors from utility-land-only search (e.g., Gate/Coffers search) and basic-land ramp/fetches.
@@ -1076,7 +1218,8 @@ export function aggregateDeckFeaturesV2(
   // Synergy web topology (computed strictly over non-absorbed synergy edges; numeric edge scores stay internal).
   const absorbedSet = new Set(attribution.absorbedSynergyRelations.map((r) => r.relationId));
   const activeSynergyEdges = advanced.mechanisms.relations.filter(
-    (r) => r.polarity === "synergy" && !absorbedSet.has(r.relationId),
+    (r) => r.polarity === "synergy" && !absorbedSet.has(r.relationId)
+      && !attribution.roleOwnedSynergyRelations?.some(owner => owner.relationId === r.relationId),
   );
   const hasScoredSynergies =
     advanced.mechanisms.scoringPolicyVersion === "SynergyBaseScorePolicy@1"
@@ -1143,7 +1286,7 @@ export function aggregateDeckFeaturesV2(
   const unionWinQuality = clamp01(0.40 * unionWinT5 + 0.38 * unionWinT7 + 0.22 * unionWinT10);
   const unionComboPressure = clamp01(1 - Math.exp(-unionWinQuality * 3.8));
   const attributionComboPressure = clamp01(1 - Math.exp(-attribution.totals.effectiveComboContribution / 3.2));
-  const effectiveComboPressure = Math.max(attributionComboPressure, unionComboPressure);
+  const effectiveComboPressure = readinessConsumption ? readinessComboPressure(attribution.totals.effectiveComboContribution) : Math.max(attributionComboPressure, unionComboPressure);
   const antiSynergyExposure = clamp01(attribution.totals.antiSynergyPenalty / (hasScoredAnti ? 6 : 12));
   const commanderResilience = clamp01(1 - feasibility.commanderFragilityOverall);
 
@@ -1181,11 +1324,32 @@ export function aggregateDeckFeaturesV2(
 
   return deckFeatureVectorV2Schema.parse({
     schemaVersion: "DeckFeatureVector@2",
-    nodeVersion: R40_FEATURE_V2_VERSION,
+    ...(context?.numericRoleEvaluation?{numericRoleEvaluation:context.numericRoleEvaluation}:{}),
+    nodeVersion: context?.numericRoleEvaluation?(numericOnlyLegacyBasic?"2.43.0":"2.42.0"):context?.equipmentProtectionWindows?"2.41.0":context?.benefitOwnership?"2.40.0":context?.attachmentDrawWindows?"2.39.0":context?.scheduledDrawWindows?"2.38.0":context?.drawChoiceReferences?"2.37.0":context?.modalSelectionWindows?"2.36.0":context?.drawTriggerOpportunities?"2.35.0":context?.selectionAccessWindows?"2.34.0":context?.drawPaymentScopes?"2.33.0":context?.additionalTutorWindows?"2.32.0":context?.sampledChanceDemand?"2.31.0":context?.deferredPolicyEvaluation?"2.30.0":context?.dynamicTutors?"2.29.0":context?.boundedTutorGrammar?"2.28.0":context?.tutorUseFacts?"2.27.0":context?.drawTriggerFactors?"2.26.0":context?.drawScalingReferences?"2.25.0":readinessConsumption ? "2.24.0" : roleBasic?.roleEffectiveness.schemaVersion === "RoleEvidence@5" ? "2.23.0" : roleBasic?.roleEffectiveness.schemaVersion === "RoleEvidence@4" ? "2.22.0" : roleBasic?.roleEffectiveness.schemaVersion === "RoleEvidence@3" ? "2.21.0" : context?.sampledReadiness?.schemaVersion === "JointFeasibilityReport@10" ? "2.20.0" : context?.supportReadiness?.schemaVersion === "ConditionalSupportReadiness@7" ? "2.19.0" : context?.supportReadiness?.schemaVersion === "ConditionalSupportReadiness@6" ? "2.18.0" : context?.sampledReadiness?.schemaVersion === "JointFeasibilityReport@9" ? "2.17.0" : context?.sampledReadiness?.schemaVersion === "JointFeasibilityReport@8" ? "2.16.0" : context?.sampledReadiness?.schemaVersion === "JointFeasibilityReport@7" ? "2.15.0" : context?.sampledReadiness?.schemaVersion === "JointFeasibilityReport@6" ? "2.14.0" : context?.supportReadiness ? "2.13.0" : context?.topLibraryConsumption ? "2.12.0" : context?.resourceConsumption ? "2.11.0" : context?.sampledReadiness?.schemaVersion === "JointFeasibilityReport@5" ? "2.10.0" : context?.filteringConsumption ? "2.9.0" : context?.sampledReadiness ? "2.8.0" : contextualRoles ? context?.modeAllocation ? "2.7.0" : context?.abilityScope ? "2.6.0" : "2.5.0" : roleSummary ? "2.4.0" : R40_FEATURE_V2_VERSION,
+    ...(readinessConsumption?{readinessConsumption}:{}),
+    ...(context?.sampledReadiness ? { sampledReadiness: context.sampledReadiness } : {}),
+    ...(context?.supportReadiness ? { supportReadiness: context.supportReadiness } : {}),
+    ...(roleModeAllocation ? { roleModeAllocation } : {}),
+    ...(baselineRoleSummary ? { roleSummary: baselineRoleSummary } : {}),
+    ...(resourceAccessReference ? { resourceAccessReference } : {}),
+    ...(contextualRoles && contextEvidence ? { contextualRoleSummary: contextualRoles.summary,
+      roleContextEvaluation: { schemaVersion: contextEvidence.schemaVersion === "ReviewedRoleContextEvidence@2" ? "RoleContextEvaluation@2" : "RoleContextEvaluation@1", visibility: "internal",
+        scope: "structural-affinity-adjustment", policyVersion: contextScorePolicy.version, policyHash: hash(contextScorePolicy),
+        contextEvidenceHash: contextEvidence.contextEvidenceHash, reviewedContextHash: contextEvidence.reviewedContext.reviewedContextHash,
+        ...(contextEvidence.schemaVersion === "ReviewedRoleContextEvidence@2" ? { evidenceSchemaVersion: contextEvidence.schemaVersion,
+          abilityScopePolicyHash: contextEvidence.abilityScopePolicyHash, roleAbilityScopes: contextEvidence.roleAbilityScopes,
+          roleScopeRefinements: contextEvidence.uses.flatMap(use => use.scopeRefinements.map(refinement => ({ ...refinement, useKey: roleContextUseKey(use) }))) } : {}),
+        credits: contextualRoles.credits, relationOwners: contextualRoles.relationOwners,
+        unquantifiedContexts: contextEvidence.uses.filter(use => use.commander.pendingSourceIds.length || use.plan.pendingSourceIds.length)
+          .map(use => ({ useKey: roleContextUseKey(use), oracleId: use.oracleId, definitionId: use.definitionId, locator: use.locator,
+            channel: use.channel, pendingContextSourceIds: [...new Set([...use.commander.pendingSourceIds, ...use.plan.pendingSourceIds])].sort(),
+            contextReasonCodes: [...new Set([...use.commander.reasons, ...use.plan.reasons])].sort() })) } } : {}),
+    ...(handFilteringBenefitOwnership?{handFilteringBenefitOwnership}:{}),
     featureCatalogVersion: "FeatureCatalog@2",
     snapshotHash: basic.snapshot.contentHash,
     attribution,
     features: {
+      ...(handFilteringBenefitOwnership&&roleSummary?{ownedResourceAvailabilityScore:ownedProjection(roleSummary).availabilityScore}:{}),
       averageNonlandManaValue: round4(averageNonlandManaValue),
       earlySpellDensity: round4(earlySpellDensity),
       earlyRampDensity: round4(earlyRampDensity),
@@ -1196,6 +1360,28 @@ export function aggregateDeckFeaturesV2(
       producerAccelerationDensity: round4(producerAccelerationDensity),
       drawRoleEntities: drawRole?.entities ?? 0,
       repeatableDrawEntities: drawRole?.repeatableEntities ?? 0,
+      ...(context?.filteringConsumption && roleSummary ? {
+        filteringRolePolicyVersion: ROLE_FILTERING_CONSUMPTION_POLICY.version,
+        velocityFilteringScore: saturateRoleUnits(roleSummary.units.filtering, ROLE_FILTERING_CONSUMPTION_POLICY.filteringScale),
+      } : {}),
+      ...(roleSummary ? {
+        effectiveDrawEngineUnits: roleSummary.repeatableDrawUnits + (roleSummary.resourceConsumption?.engineUnits ?? 0),
+        effectiveTutorUnits: roleSummary.effectiveTutorUnits,
+        graveyardRecoveryUnits: roleSummary.units.recursion,
+        handReplenishmentUnits: roleSummary.units["hand-replenishment"],
+        filteringUnits: roleSummary.units.filtering,
+        resourceAccessUnits: roleSummary.units["resource-access"],
+        ...(resourceAccessReference ? { resourceRolePolicyVersion: resourceAccessReference.policyVersion,
+          resourceNetOpportunityUnits: roleSummary.resourceConsumption!.netUnits, resourceVelocityOpportunityUnits: roleSummary.resourceConsumption!.velocityUnits,
+          resourceEngineOpportunityUnits: roleSummary.resourceConsumption!.engineUnits,
+          combinedResourceAvailabilityScore: saturateRoleUnits(roleSummary.units["hand-replenishment"] + roleSummary.units["resource-access"], ROLE_AGGREGATION_POLICY.drawScale),
+          combinedResourcePressureScore: saturateRoleUnits(roleSummary.units["hand-replenishment"] + roleSummary.resourceConsumption!.netUnits, ROLE_AGGREGATION_POLICY.drawScale) } : {}),
+        manaRolePolicyVersion: ROLE_MANA_CONSUMPTION_POLICY.version,
+        sustainedRampDensity: saturateRoleUnits(roleSummary.units["sustained-ramp"], ROLE_MANA_CONSUMPTION_POLICY.sustainedScale),
+        explosiveBurstDensity: saturateRoleUnits(roleSummary.units["burst-ramp"], ROLE_MANA_CONSUMPTION_POLICY.burstScale),
+        sustainedRampUnits: roleSummary.units["sustained-ramp"],
+        burstRampUnits: roleSummary.units["burst-ramp"],
+      } : {}),
       drawEfficiencyScore: round4(drawEfficiencyScore),
       tutorRecursionEntities: tutorOrRecursionEntities,
       recoveryEfficiencyFactor: round4(recoveryEfficiencyFactor),
@@ -1210,6 +1396,7 @@ export function aggregateDeckFeaturesV2(
       protectionCounterDensity: round4(protectionCounterDensity),
       bestPlanTypicalTurn,
       bestPlanTurn7JointProbability: round4(bestPlanTurn7JointProbability),
+      ...(readinessConsumption?{planAvailabilityReferenceScore:readinessConsumption.planAvailabilityScore}:{}),
       bestComboEarliestTurn,
       bestComboTypicalTurn,
       activeFeasibleComboCount: feasibleCombos.length,

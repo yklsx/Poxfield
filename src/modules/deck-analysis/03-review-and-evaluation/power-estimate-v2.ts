@@ -1,3 +1,6 @@
+import{consumeOwnedResourceConsistency}from './role-benefit-ownership';
+import { ROLE_FILTERING_CONSUMPTION_POLICY } from "./role-effectiveness";
+import { ROLE_AGGREGATION_POLICY, ROLE_MANA_CONSUMPTION_POLICY } from "./role-effectiveness";
 import type { NodeManifest } from "@/lib/workflow/contracts";
 import {
   powerEstimateV2Schema,
@@ -71,7 +74,11 @@ export function computePointEstimateV2(
   pointEstimate: number;
 } {
   const f = featureVector.features;
-  const effectiveComboClock = computeEffectiveComboClock(f.bestComboEarliestTurn, f.bestComboTypicalTurn);
+  const readiness=featureVector.readinessConsumption;
+  if(readiness&&f.planAvailabilityReferenceScore===undefined)throw new Error("Numeric readiness score is missing");
+  const planAvailability=readiness?f.planAvailabilityReferenceScore!:f.bestPlanTurn7JointProbability;
+  const planClock=readiness?readiness.planReferenceTurn:f.bestPlanTypicalTurn;
+  const effectiveComboClock = readiness?readiness.comboReferenceTurn:computeEffectiveComboClock(f.bestComboEarliestTurn, f.bestComboTypicalTurn);
   // Synergy engine quality combines deck-wide density with R-40@2.1.0 core engine strength (kept strictly independent from combo channel).
   const synergyEngineQuality = clamp01(0.55 * f.deduplicatedSynergyDensity + 0.45 * f.synergyCoreStrength);
   const primaryWinCeiling = Math.max(
@@ -80,14 +87,34 @@ export function computePointEstimateV2(
     synergyEngineQuality * 0.48,
   );
   // De-concave steep 1 - exp(-x/k) saturation curves so precons & casual decks do not compress toward cEDH baselines.
-  const rampScaled = clamp01(Math.pow(clamp01(f.earlyRampDensity), 1.55));
-  const drawScaled = clamp01(Math.pow(clamp01(f.drawEfficiencyScore), 1.55));
+  const usesRoleMana = f.manaRolePolicyVersion === ROLE_MANA_CONSUMPTION_POLICY.version;
+  if (usesRoleMana && (f.sustainedRampDensity === undefined || f.explosiveBurstDensity === undefined
+    || ![f.sustainedRampDensity, f.explosiveBurstDensity].every(value => Number.isFinite(value) && value >= 0 && value <= 1))) {
+    throw new Error("Missing or invalid role-aware mana channels");
+  }
+  const speedRampDensity = usesRoleMana
+    ? ROLE_MANA_CONSUMPTION_POLICY.speedSustainedWeight * f.sustainedRampDensity!
+      + ROLE_MANA_CONSUMPTION_POLICY.speedBurstWeight * f.explosiveBurstDensity!
+    : f.earlyRampDensity;
+  const rampScaled = clamp01(Math.pow(clamp01(speedRampDensity), 1.55));
+  // A ritual can accelerate a window, but is not recurring resource production.
+  const sustainedRampScaled = usesRoleMana ? clamp01(Math.pow(f.sustainedRampDensity!, 1.55)) : rampScaled;
+  const resource = Boolean(f.resourceRolePolicyVersion);
+  if (resource && (f.combinedResourceAvailabilityScore === undefined || f.combinedResourcePressureScore === undefined
+    || ![f.combinedResourceAvailabilityScore, f.combinedResourcePressureScore].every(value => Number.isFinite(value) && value >= 0 && value <= 1)))
+    throw new Error("Missing or invalid numeric resource opportunity channels");
+  const drawScaled = clamp01(Math.pow(clamp01(resource ? f.combinedResourceAvailabilityScore! : f.drawEfficiencyScore), 1.55));
+  const pressureResourceScore = resource ? Math.pow(f.combinedResourcePressureScore!, 1.55) : drawScaled;
+  const filtering = f.filteringRolePolicyVersion === ROLE_FILTERING_CONSUMPTION_POLICY.version;
+  if (filtering && (f.velocityFilteringScore === undefined || !Number.isFinite(f.velocityFilteringScore)
+    || f.velocityFilteringScore < 0 || f.velocityFilteringScore > 1)) throw new Error("Missing or invalid numeric filtering channel");
+  const consistencyResourceScore=consumeOwnedResourceConsistency(featureVector,filtering?Math.max(drawScaled,Math.pow(f.velocityFilteringScore!,ROLE_FILTERING_CONSUMPTION_POLICY.responseExponent)):drawScaled,ROLE_FILTERING_CONSUMPTION_POLICY.responseExponent);
   const earlySpellScore = clamp01(f.earlySpellDensity / 0.78);
 
   // 1. Speed (0..10): curve velocity, realizable-ceiling early spells (<=2 MV or free), de-saturated fast ramp,
   // and win-ceiling-gated closing turn speed (so durdly T6 board assembly with zero closers is not a T6 kill clock).
   const mvScore = clamp01((4.2 - f.averageNonlandManaValue) / 2.4);
-  const bestTurn = Math.min(f.bestPlanTypicalTurn ?? 9, effectiveComboClock ?? 10);
+  const bestTurn = Math.min(planClock ?? 9, effectiveComboClock ?? 10);
   const turnScore = clamp01((9.5 - bestTurn) / 5.2) * (0.30 + 0.70 * primaryWinCeiling);
   const tempoScore = clamp01(1 - f.tappedLandShare * 1.6);
   const speed = clamp10(
@@ -101,14 +128,14 @@ export function computePointEstimateV2(
   );
 
   // 2. Consistency (0..10): de-saturated mana base readiness, de-saturated draw, TRUE flexible tutors, and plan reliability.
-  const flexibleTutorScore = clamp01(1 - Math.exp(-f.flexibleTutorCount / 4.0));
+  const flexibleTutorScore = clamp01(1 - Math.exp(-(f.effectiveTutorUnits ?? f.flexibleTutorCount) / 4.0));
   const manaBaseScore = clamp01(Math.pow(clamp01(0.55 * f.curveManaReadiness + 0.45 * f.manaColorStability), 1.6));
   const consistency = clamp10(
     10 * (
       0.34 * manaBaseScore +
-      0.24 * drawScaled +
+      0.24 * consistencyResourceScore +
       0.26 * flexibleTutorScore +
-      0.16 * f.bestPlanTurn7JointProbability
+      0.16 * planAvailability
     ),
   );
 
@@ -134,7 +161,9 @@ export function computePointEstimateV2(
     recursionEstimate * 1.0 +
     nonlandTutorEstimate * 0.65 +
     Math.min(2, f.utilityLandTutorCount * 0.12);
-  const effectiveRecoveryUnits = rawRecoveryUnits * (f.recoveryEfficiencyFactor ?? 1.0);
+  const effectiveRecoveryUnits = f.graveyardRecoveryUnits !== undefined
+    ? f.graveyardRecoveryUnits + (f.effectiveTutorUnits ?? 0) * ROLE_AGGREGATION_POLICY.tutorRecoveryWeight
+    : rawRecoveryUnits * (f.recoveryEfficiencyFactor ?? 1.0);
   const recoveryScore = clamp01(1 - Math.exp(-effectiveRecoveryUnits / 6.5));
   const commanderFragility = clamp01(1 - f.commanderResilience);
   const activeResilience = clamp01(
@@ -160,14 +189,14 @@ export function computePointEstimateV2(
     Math.min(f.effectiveComboPressure, synergyEngineQuality * 0.65),
     multiComboBreadth,
   );
-  const winClockTurn = Math.min(f.bestPlanTypicalTurn ?? 9, effectiveComboClock ?? 9);
+  const winClockTurn = Math.min(planClock ?? 9, effectiveComboClock ?? 9);
   const closerSpeedFactor = clamp01((9 - winClockTurn) / 4.5);
   const winReliabilityGate = Math.min(1, primaryWinCeiling * 1.25);
   const winConditionQuality = clamp10(
     10 * (
       0.56 * primaryWinCeiling +
       0.18 * backupWinBreadth +
-      (0.16 * closerSpeedFactor + 0.10 * f.bestPlanTurn7JointProbability) * winReliabilityGate
+      (0.16 * closerSpeedFactor + 0.10 * planAvailability) * winReliabilityGate
     ),
   );
 
@@ -179,8 +208,8 @@ export function computePointEstimateV2(
   );
   const resourcePressure = clamp10(
     10 * (
-      0.42 * drawScaled +
-      0.34 * rampScaled +
+      0.42 * pressureResourceScore +
+      0.34 * sustainedRampScaled +
       0.24 * engineConversion
     ),
   );
@@ -302,7 +331,7 @@ export function estimatePowerV2(
     });
     return powerEstimateV2Schema.parse({
       schemaVersion: "PowerEstimateV2@1",
-      nodeVersion: R41_POWER_V2_VERSION,
+      nodeVersion: featureVector.numericRoleEvaluation?"2.12.0":["2.41.0","2.42.0"].includes(featureVector.nodeVersion)?"2.11.0":featureVector.nodeVersion==="2.40.0"?"2.10.0":featureVector.readinessConsumption ? "2.9.0" : featureVector.features.resourceRolePolicyVersion === "RoleResourceAccessReferencePolicy@2" ? "2.8.0" : featureVector.features.resourceRolePolicyVersion ? "2.7.0" : filteringPolicySelected(featureVector) ? "2.6.0" : featureVector.roleSummary ? "2.5.0" : R41_POWER_V2_VERSION,
       policyVersion: policy.version,
       calibrationStatus: "uncalibrated",
       mode,
@@ -346,7 +375,7 @@ export function estimatePowerV2(
 
   return powerEstimateV2Schema.parse({
     schemaVersion: "PowerEstimateV2@1",
-    nodeVersion: R41_POWER_V2_VERSION,
+    nodeVersion: featureVector.numericRoleEvaluation?"2.12.0":["2.41.0","2.42.0"].includes(featureVector.nodeVersion)?"2.11.0":featureVector.nodeVersion==="2.40.0"?"2.10.0":featureVector.readinessConsumption ? "2.9.0" : featureVector.features.resourceRolePolicyVersion === "RoleResourceAccessReferencePolicy@2" ? "2.8.0" : featureVector.features.resourceRolePolicyVersion ? "2.7.0" : filteringPolicySelected(featureVector) ? "2.6.0" : featureVector.roleSummary ? "2.5.0" : R41_POWER_V2_VERSION,
     policyVersion: policy.version,
     calibrationStatus: "uncalibrated",
     mode,
@@ -374,4 +403,8 @@ export function estimatePowerV2(
       },
     },
   });
+}
+
+function filteringPolicySelected(vector: DeckFeatureVectorV2) {
+  return vector.features.filteringRolePolicyVersion === ROLE_FILTERING_CONSUMPTION_POLICY.version;
 }

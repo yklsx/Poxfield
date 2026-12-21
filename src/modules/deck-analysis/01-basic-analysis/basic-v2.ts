@@ -1,4 +1,16 @@
+import{PROTECTION_ATTACHMENT_PROJECTION_POLICY}from './protection-modes';
+import {projectDrawTriggerFactorsV4} from './role-evidence';
+import {projectDrawTriggerFactorsV3} from './role-evidence';
+import {projectDrawTriggerFactorsV2} from "./role-evidence";
+import {isNonrestrictingSearchQualifier} from "./search-pool-interpretation";
+import {projectTutorUseFacts} from "./tutor-use-facts";
+import {projectDrawTriggerFactors} from "./role-evidence";
+import {projectDrawScalingReferences} from "./role-evidence";
 import { z } from "zod";
+import { buildRoleEvidence, projectHandDrawMode, projectAdditionalRoleFacts, projectTopLibraryRoleFacts, projectStackInteractionModes, projectLifecycleRoleModes, isDescriptiveSearchQualifier } from "./role-evidence";
+import {projectInteractionModes} from "./interaction-modes";
+import {ROLE_EFFECTIVENESS_V4_POLICY} from "./role-effectiveness-policy";
+import { projectResourceAccessModes, projectTopLibraryAccessModes } from "./resource-access-modes";
 import { createWorkflowContentHash as hash } from "@/lib/workflow/content-hash";
 import { collectIntrinsicFacts } from "@/lib/analysis-v2/intrinsic-semantics/contracts";
 import {
@@ -146,6 +158,11 @@ const intrinsicCapabilitySetEnvelopeSchema = z.strictObject({
   }).passthrough()),
 });
 
+export const basicCapabilityFeaturesV4Schema = basicCapabilityFeaturesV2Schema.extend({
+  schemaVersion: z.literal("BasicCapabilityFeatures@4"),
+  rolePolicyVersion: z.literal("BasicRolePolicy@4"),
+});
+
 export const basicAnalysisHandoffV7Schema = z.strictObject({
   schemaVersion: z.enum(["BasicAnalysisHandoff@7", "BasicAnalysisHandoff@8"]),
   visibility: z.literal("internal"),
@@ -172,6 +189,62 @@ export const basicAnalysisHandoffV7Schema = z.strictObject({
 });
 
 export type BasicAnalysisHandoffV7 = z.infer<typeof basicAnalysisHandoffV7Schema>;
+
+export const searchPoolBindingSchema = z.strictObject({
+  interpretationVersion:z.literal("SearchPoolInterpretation@1").optional(),
+  definitionId: z.string().min(1),
+  locator: z.string().regex(/^\/abilities\/\d+\/instructions\/\d+$/),
+  queryPointer: z.string().regex(/^\/abilities\/\d+\/(?:queries|instructions)\/\d+(?:\/objects)?$/),
+  faceIndex: z.number().int().nonnegative(),
+  evidenceIds: z.array(z.string().min(1)).min(1),
+});
+export type SearchPoolBinding = z.infer<typeof searchPoolBindingSchema>;
+type SearchPool = BasicAnalysisHandoffV7["staticSearchPools"][number];
+export type BoundSearchPoolInput = SearchPool & { searchBinding?: SearchPoolBinding };
+
+export const basicAnalysisHandoffV9Schema = basicAnalysisHandoffV7Schema.extend({
+  schemaVersion: z.literal("BasicAnalysisHandoff@9"),
+  capabilityFeatures: basicCapabilityFeaturesV4Schema,
+  staticSearchPools: z.array(basicAnalysisHandoffV7Schema.shape.staticSearchPools.element.extend({
+    searchBinding: searchPoolBindingSchema,
+  })),
+  roleEffectiveness: z.custom<ReturnType<typeof buildRoleEvidence>>(v =>
+    typeof v === "object" && v !== null && "schemaVersion" in v && ["RoleEvidence@1", "RoleEvidence@2", "RoleEvidence@3", "RoleEvidence@4", "RoleEvidence@5", "RoleEvidence@6", "RoleEvidence@7", "RoleEvidence@8", "RoleEvidence@9","RoleEvidence@10","RoleEvidence@11","RoleEvidence@12"].includes(String(v.schemaVersion))),
+}).superRefine((handoff, ctx) => {
+  try {
+    if (hash(handoff.roleEffectiveness) === hash(buildRoleEvidence(handoff,
+      handoff.roleEffectiveness.schemaVersion === "RoleEvidence@12" ? {topLibraryAccess:true,stackInteractions:true,lifecycleRoles:true,conditionalRoleReferences:true,drawScalingReferences:true,drawTriggerFactors:true,tutorUseFacts:true,drawPaymentScopes:true,drawTriggerOpportunities:true,drawChoiceReferences:true,protectionAttachmentReferences:true}:handoff.roleEffectiveness.schemaVersion === "RoleEvidence@11" ? {topLibraryAccess:true,stackInteractions:true,lifecycleRoles:true,conditionalRoleReferences:true,drawScalingReferences:true,drawTriggerFactors:true,tutorUseFacts:true,drawPaymentScopes:true,drawTriggerOpportunities:true,drawChoiceReferences:true}:handoff.roleEffectiveness.schemaVersion === "RoleEvidence@10" ? {topLibraryAccess:true,stackInteractions:true,lifecycleRoles:true,conditionalRoleReferences:true,drawScalingReferences:true,drawTriggerFactors:true,tutorUseFacts:true,drawPaymentScopes:true,drawTriggerOpportunities:true}:handoff.roleEffectiveness.schemaVersion === "RoleEvidence@9" ? {topLibraryAccess:true,stackInteractions:true,lifecycleRoles:true,conditionalRoleReferences:true,drawScalingReferences:true,drawTriggerFactors:true,tutorUseFacts:true,drawPaymentScopes:true}:handoff.roleEffectiveness.schemaVersion === "RoleEvidence@8" ? {topLibraryAccess:true,stackInteractions:true,lifecycleRoles:true,conditionalRoleReferences:true,drawScalingReferences:true,drawTriggerFactors:true,tutorUseFacts:true}:handoff.roleEffectiveness.schemaVersion === "RoleEvidence@7" ? {topLibraryAccess:true,stackInteractions:true,lifecycleRoles:true,conditionalRoleReferences:true,drawScalingReferences:true,drawTriggerFactors:true}:handoff.roleEffectiveness.schemaVersion === "RoleEvidence@6" ? {topLibraryAccess:true,stackInteractions:true,lifecycleRoles:true,conditionalRoleReferences:true,drawScalingReferences:true} : handoff.roleEffectiveness.schemaVersion === "RoleEvidence@5" ? {topLibraryAccess:true,stackInteractions:true,lifecycleRoles:true,conditionalRoleReferences:true} : handoff.roleEffectiveness.schemaVersion === "RoleEvidence@4" ? {topLibraryAccess:true,stackInteractions:true,lifecycleRoles:true} : handoff.roleEffectiveness.schemaVersion === "RoleEvidence@3" ? {topLibraryAccess:true,stackInteractions:true} : handoff.roleEffectiveness.schemaVersion === "RoleEvidence@2" ? { topLibraryAccess: true } : undefined))) return;
+  } catch (error) {
+    ctx.addIssue({ code: "custom", path: ["roleEffectiveness"], message: String(error) });
+    return;
+  }
+  ctx.addIssue({ code: "custom", path: ["roleEffectiveness"], message: "Role evidence differs from bound source facts." });
+});
+
+export type BasicAnalysisHandoffV9 = z.infer<typeof basicAnalysisHandoffV9Schema>;
+export type RoleAwareBasicHandoff = BasicAnalysisHandoffV7 | BasicAnalysisHandoffV9;
+
+export function assembleBasicAnalysisHandoffV9(input: Parameters<typeof assembleBasicAnalysisHandoffV2>[0]): BasicAnalysisHandoffV9 {
+  if (input.basicStage.protectionAttachmentReferences !== undefined && input.basicStage.protectionAttachmentReferences !== PROTECTION_ATTACHMENT_PROJECTION_POLICY.version) {
+    throw new Error("Equipment protection projection version mismatch");
+  }
+  const base = assembleBasicFields(input);
+  const roleEffectiveness = buildRoleEvidence(base, input.basicStage.protectionAttachmentReferences!==undefined?{topLibraryAccess:true,stackInteractions:true,lifecycleRoles:true,conditionalRoleReferences:true,drawScalingReferences:true,drawTriggerFactors:true,tutorUseFacts:true,drawPaymentScopes:true,drawTriggerOpportunities:true,drawChoiceReferences:true,protectionAttachmentReferences:true}:input.basicStage.drawChoiceReferences!==undefined?{topLibraryAccess:true,stackInteractions:true,lifecycleRoles:true,conditionalRoleReferences:true,drawScalingReferences:true,drawTriggerFactors:true,tutorUseFacts:true,drawPaymentScopes:true,drawTriggerOpportunities:true,drawChoiceReferences:true}:input.basicStage.drawTriggerOpportunities!==undefined?{topLibraryAccess:true,stackInteractions:true,lifecycleRoles:true,conditionalRoleReferences:true,drawScalingReferences:true,drawTriggerFactors:true,tutorUseFacts:true,drawPaymentScopes:true,drawTriggerOpportunities:true}:input.basicStage.drawPaymentScopes!==undefined?{topLibraryAccess:true,stackInteractions:true,lifecycleRoles:true,conditionalRoleReferences:true,drawScalingReferences:true,drawTriggerFactors:true,tutorUseFacts:true,drawPaymentScopes:true}:input.basicStage.tutorUseFacts!==undefined?{topLibraryAccess:true,stackInteractions:true,lifecycleRoles:true,conditionalRoleReferences:true,drawScalingReferences:true,drawTriggerFactors:true,tutorUseFacts:true}:input.basicStage.drawTriggerFactors!==undefined?{topLibraryAccess:true,stackInteractions:true,lifecycleRoles:true,conditionalRoleReferences:true,drawScalingReferences:true,drawTriggerFactors:true}:input.basicStage.drawScalingReferences!==undefined?{topLibraryAccess:true,stackInteractions:true,lifecycleRoles:true,conditionalRoleReferences:true,drawScalingReferences:true}:input.basicStage.conditionalInteractionModes!==undefined?{topLibraryAccess:true,stackInteractions:true,lifecycleRoles:true,conditionalRoleReferences:true}:input.basicStage.lifecycleRoleModes!==undefined?{topLibraryAccess:true,stackInteractions:true,lifecycleRoles:true}:input.basicStage.stackInteractionModes !== undefined ? {topLibraryAccess:true,stackInteractions:true} : input.basicStage.topLibraryAccessModes !== undefined ? { topLibraryAccess: true } : undefined);
+  if (!input.basicStage.resourceAccessModes || hash(input.basicStage.resourceAccessModes) !== hash(roleEffectiveness.resourceAccessModes)) {
+    throw new Error("Basic access facts differ from the bound stage producer");
+  }
+  if (hash(input.basicStage.topLibraryAccessModes ?? null) !== hash(roleEffectiveness.topLibraryAccessModes ?? null))
+    throw new Error("Basic top-library facts differ from the bound stage producer");
+  if(hash(input.basicStage.tutorUseFacts??null)!==hash(roleEffectiveness.tutorUseFacts??null))throw new Error("Basic tutor facts differ from the selected producer");
+  if(hash(input.basicStage.drawTriggerFactors??null)!==hash(roleEffectiveness.drawTriggerFactors??null))throw new Error("Basic draw trigger factors differ from selected producer");
+  if(hash(input.basicStage.drawScalingReferences??null)!==hash(roleEffectiveness.drawScalingReferences??null))throw new Error("Basic draw scaling references differ from selected producer");
+  if(input.basicStage.conditionalInteractionModes!==undefined&&hash(input.basicStage.conditionalInteractionModes)!==hash(roleEffectiveness.interactionModes))throw new Error("Basic conditional interaction references differ from current source");
+  if(hash(input.basicStage.lifecycleRoleModes??null)!==hash(roleEffectiveness.lifecycleRoleModes??null))throw new Error("Basic lifecycle roles differ from the bound stage producer");
+  if(hash(input.basicStage.stackInteractionModes??null)!==hash(roleEffectiveness.stackInteractionModes??null))throw new Error("Basic stack interaction facts differ from the bound stage producer");
+  return basicAnalysisHandoffV9Schema.parse({
+    ...base, schemaVersion: "BasicAnalysisHandoff@9", roleEffectiveness,
+  });
+}
 
 const DIRECT_ROLES: Readonly<Record<string, z.infer<typeof roleKind>>> = {
   draw: "draw-selection",
@@ -1116,9 +1189,21 @@ function querySearchesLand(
 }
 
 export type BasicExtractedStageV2 = {
+  drawPaymentScopes?:"DrawTriggerFactors@2";
+  drawTriggerOpportunities?:"DrawTriggerOpportunityPolicy@1";
+  protectionAttachmentReferences?:"ProtectionAttachmentProjectionPolicy@1";drawChoiceReferences?:"PerCardDrawChoicePolicy@1";
+  searchPoolInterpretation?:"SearchPoolInterpretation@1";
+  tutorUseFacts?:ReturnType<typeof projectTutorUseFacts>;
+  drawTriggerFactors?:ReturnType<typeof projectDrawTriggerFactors>|ReturnType<typeof projectDrawTriggerFactorsV2>|ReturnType<typeof projectDrawTriggerFactorsV3>|ReturnType<typeof projectDrawTriggerFactorsV4>;
+  drawScalingReferences?:ReturnType<typeof projectDrawScalingReferences>;
+  conditionalInteractionModes?:ReturnType<typeof projectInteractionModes>;
+  lifecycleRoleModes?:ReturnType<typeof projectLifecycleRoleModes>;
+  stackInteractionModes?:ReturnType<typeof projectStackInteractionModes>;
+  resourceAccessModes?: ReturnType<typeof projectResourceAccessModes>;
+  topLibraryAccessModes?: ReturnType<typeof projectTopLibraryAccessModes>;
   staticCharacteristics: z.infer<typeof staticCharacteristicsV2Schema>;
-  capabilityFeatures: z.infer<typeof basicCapabilityFeaturesV2Schema>;
-  staticSearchPools: BasicAnalysisHandoffV7["staticSearchPools"];
+  capabilityFeatures: z.infer<typeof basicCapabilityFeaturesV2Schema> | z.infer<typeof basicCapabilityFeaturesV4Schema>;
+  staticSearchPools: BoundSearchPoolInput[];
   producerInputs: ManaProducerInput[];
   costReductionInputs: ManaCostReductionInput[];
   battlefieldColorFixers: ManaBattlefieldColorFixerInput[];
@@ -1131,12 +1216,16 @@ export type BasicExtractedStageV2 = {
  * Pure deterministic stage (`B-01@2.0.0`) extracting static characteristics, generic capability projections,
  * roles, deduplicated mana/ramp producers, deck-wide cost reductions, battlefield color fixers, and search pools.
  */
-export function extractBasicStageV2(input: {
+type BasicStageInput = {
   snapshot: ResolvedDeckSnapshot;
   cardFacts: CardFactProfile[];
   intrinsicCapabilities: IntrinsicCapabilitySet;
   semanticDependenciesBySource: Record<string, unknown>;
-}): BasicExtractedStageV2 {
+};
+export function extractBasicStageV2(input: BasicStageInput): BasicExtractedStageV2 & { capabilityFeatures: z.infer<typeof basicCapabilityFeaturesV2Schema> };
+export function extractBasicStageV2(input: BasicStageInput, drawPolicy: "legacy" | "bound-hand-draw" | "bound-library-access" | "bound-stack-interactions" | "bound-lifecycle-roles" | "bound-conditional-roles" | "bound-draw-scaling" | "bound-draw-triggers" | "bound-tutor-facts" | "bound-tutor-targets" | "bound-draw-payments" | "bound-draw-opportunities" | "bound-draw-choices" | "bound-protection-equipment"): BasicExtractedStageV2;
+export function extractBasicStageV2(input: BasicStageInput, drawPolicy: "legacy" | "bound-hand-draw" | "bound-library-access" | "bound-stack-interactions" | "bound-lifecycle-roles" | "bound-conditional-roles" | "bound-draw-scaling" | "bound-draw-triggers" | "bound-tutor-facts" | "bound-tutor-targets" | "bound-draw-payments" | "bound-draw-opportunities" | "bound-draw-choices" | "bound-protection-equipment" = "legacy"): BasicExtractedStageV2 {
+  const protectionAttachmentReferences=drawPolicy==="bound-protection-equipment";if(protectionAttachmentReferences)drawPolicy="bound-draw-choices";
   const staticCharacteristics = projectStaticCharacteristicsV2(
     input.cardFacts,
     input.intrinsicCapabilities.cards,
@@ -1170,6 +1259,7 @@ export function extractBasicStageV2(input: {
     : undefined;
 
   const roles: z.infer<typeof basicRoleEntryV2Schema>[] = [];
+  const replacementDrawIds = new Set<string>();
   const producerByOracle = new Map<string, z.infer<typeof basicCapabilityFeaturesV2Schema>["manaProducers"][number]>();
   const upsertProducer = (entry: z.infer<typeof basicCapabilityFeaturesV2Schema>["manaProducers"][number]) => {
     const prev = producerByOracle.get(entry.oracleId);
@@ -1188,7 +1278,7 @@ export function extractBasicStageV2(input: {
 
   const entryUntappers: ManaEntryUntapperHint[] = [];
   const costReductionByOracle = new Map<string, z.infer<typeof basicCapabilityFeaturesV2Schema>["costReductions"][number]>();
-  const staticSearchPools: BasicAnalysisHandoffV7["staticSearchPools"] = [];
+  const staticSearchPools: BoundSearchPoolInput[] = [];
   const earlyDrawByOracle = new Map<string, ManaEarlyDrawInput>();
 
   const cleanAstStatementTokens = (raw: string): string =>
@@ -1202,8 +1292,13 @@ export function extractBasicStageV2(input: {
     candidates: readonly CardFactProfile[],
     qualifier: string | null,
     sourceFact?: CardFactProfile,
+    selector?:SelectorAst,
   ): { filtered: CardFactProfile[]; refinedExact: boolean } => {
     if (!qualifier) return { filtered: [...candidates], refinedExact: false };
+    if(["bound-tutor-targets","bound-draw-payments","bound-draw-opportunities","bound-draw-choices"].includes(drawPolicy)&&isNonrestrictingSearchQualifier(qualifier,selector))return {filtered:[...candidates],refinedExact:true};
+    if (drawPolicy !== "legacy" && isDescriptiveSearchQualifier(qualifier)) {
+      return { filtered: [...candidates], refinedExact: true };
+    }
     const cleanedQ = cleanAstStatementTokens(qualifier);
     const qLower = cleanedQ.toLowerCase();
     // Exact named-card searches (e.g. Kassandra, Eagle Bearer -> "a card named The Spear of Leonidas",
@@ -1406,6 +1501,7 @@ export function extractBasicStageV2(input: {
       const isOneShot = isOneShotTriggeredOrLimitedAbility(abilityWithMeta, fact.name, faceSubtypes, sourceLineText, frontOracleText);
       const repeatable = isRepeatableRole(pattern, faceTypes, isOneShot);
       const activationManaCost = ability.kind === "activated" ? extractActivationManaCost(sourceLineText) : 0;
+      const handDrawMode = drawPolicy !== "legacy" && ability.kind === "activated" ? projectHandDrawMode(ability) : null;
       const abilityHasSearch = ability.instructions.some((inst) => ("operation" in inst ? inst.operation : inst.kind) === "search");
       const abilityHasDraw = ability.instructions.some((inst) => ("operation" in inst ? inst.operation : inst.kind) === "draw");
       const hasSelfSacOrDiscardCost = abilityConsumesSelf(abilityWithMeta, sourceLineText, fact.name);
@@ -1736,7 +1832,8 @@ export function extractBasicStageV2(input: {
                   oracleId: fact.oracleId,
                   zone: fact.zone,
                   quantity: fact.quantity,
-                  manaValue: effectiveAbilityMv,
+                  manaValue: handDrawMode?.activationMana ?? effectiveAbilityMv,
+                  ...(handDrawMode ? { activationMana: handDrawMode.activationMana, consumesLandOption: isLand } : {}),
                   isCreature: faceTypes.includes("Creature"),
                   hasHaste:
                     fact.keywords.some((k) => k.toLowerCase() === "haste")
@@ -1798,8 +1895,10 @@ export function extractBasicStageV2(input: {
             || (item.role === "mana-acceleration" && operation === "create-token")
               ? ("confirmed" as const)
               : ("unresolved" as const);
+          const roleId = hash({ oracleId: fact.oracleId, locator, definitionId: origin.definitionId, role: item.role, subRole: item.subRole });
+          if (handDrawMode?.cardsToHand === 1 && handDrawMode.netCards === 0 && item.role === "draw-selection") replacementDrawIds.add(roleId);
           roles.push({
-            roleId: hash({ oracleId: fact.oracleId, locator, definitionId: origin.definitionId, role: item.role, subRole: item.subRole }),
+            roleId,
             oracleId: fact.oracleId,
             zone: fact.zone,
             quantity: fact.quantity,
@@ -1824,10 +1923,10 @@ export function extractBasicStageV2(input: {
             byOracle.set(fact.oracleId, { qty: fact.quantity, repeatable: (prev?.repeatable ?? false) || countsAsRepeatableTotal });
             totalCounts.set(item.role, byOracle);
 
-            if (item.role === "draw-selection" && item.subRole === "card-advantage" && !isLand) {
-              let readyTurn = isHandOnlyActivation && activationManaCost > 0
+            if (item.role === "draw-selection" && item.subRole === "card-advantage" && (!isLand || handDrawMode)) {
+              let readyTurn = handDrawMode?.earliestManaTurn ?? (isHandOnlyActivation && activationManaCost > 0
                 ? Math.max(1, Math.ceil(activationManaCost))
-                : Math.max(1, Math.ceil(effectiveAbilityMv));
+                : Math.max(1, Math.ceil(effectiveAbilityMv)));
               if (faceSubtypes.includes("Saga")) {
                 const chapter = parseSagaEarliestChapter(sourceLineText);
                 if (chapter && chapter > 1) readyTurn += chapter - 1;
@@ -1835,14 +1934,15 @@ export function extractBasicStageV2(input: {
               const spreeExtra = parseSpreeModeExtraMv(sourceLineText);
               if (spreeExtra > 0) readyTurn += spreeExtra;
 
-              const oneShotCards = effectiveRepeatable ? 1 : estimateOneShotDrawCount(statement, sourceLineText);
+              const oneShotCards = handDrawMode?.cardsToHand ?? (effectiveRepeatable ? 1 : estimateOneShotDrawCount(statement, sourceLineText));
               const existing = earlyDrawByOracle.get(fact.oracleId);
               if (!existing) {
                 earlyDrawByOracle.set(fact.oracleId, {
                   oracleId: fact.oracleId,
                   zone: fact.zone,
                   quantity: fact.quantity,
-                  manaValue: effectiveAbilityMv,
+                  manaValue: handDrawMode?.activationMana ?? effectiveAbilityMv,
+                  ...(handDrawMode ? { activationMana: handDrawMode.activationMana, consumesLandOption: isLand } : {}),
                   repeatable: effectiveRepeatable,
                   readyTurn,
                   expectedOneShotCards: oneShotCards,
@@ -1882,6 +1982,15 @@ export function extractBasicStageV2(input: {
         }
 
         if (operation === "search") {
+          const bindingFor = (queryPointer: string) => drawPolicy === "legacy" ? {} : {
+            searchBinding: { ...(["bound-tutor-targets","bound-draw-payments","bound-draw-opportunities","bound-draw-choices"].includes(drawPolicy)?{interpretationVersion:"SearchPoolInterpretation@1" as const}:{}),definitionId: origin.definitionId, locator, queryPointer,
+              faceIndex: ability.origin.faceIndex,
+              evidenceIds: ability.origin.lineIndexes.map(index => {
+                const line = abilityFace.abilityLines.find(line => line.lineIndex === index);
+                if (!line) throw new Error("Missing search evidence line");
+                return line.evidence.evidenceId;
+              }) },
+          };
           const isTargetControllerText = /\b(?:its|that\s+permanent['’]s|targeted\s+permanent\s+controller['’]?s?)\s+(?:controller\s+may\s+search|library)\b/i.test(
             `${statement} ${sourceLineText}`,
           );
@@ -1898,7 +2007,7 @@ export function extractBasicStageV2(input: {
               || isTargetControllerText
               || /\btargeted\s+permanent\s+controller|opponent['’]s\s+library\b/i.test(q.qualifier ?? "");
             if (isTargetControllerQuery) {
-              staticSearchPools.push({ oracleId: fact.oracleId, zone: fact.zone, qualifier: q.qualifier, status: "depends-on-target", count: null, candidateOracleIds: null });
+              staticSearchPools.push({ ...bindingFor("/abilities/" + abIdx + "/queries/" + ("queries" in ability ? ability.queries.findIndex(query => query.queryKey === q.queryKey) : -1)), oracleId: fact.oracleId, zone: fact.zone, qualifier: q.qualifier, status: "depends-on-target", count: null, candidateOracleIds: null });
               continue;
             }
             const excludesSelfInSingleton = fact.quantity === 1 || /\b(?:doesn['’]t\s+have\s+the\s+same\s+name\s+as|another|other\s+than)\b/i.test(`${statement} ${sourceLineText} ${q.qualifier ?? ""}`);
@@ -1907,8 +2016,9 @@ export function extractBasicStageV2(input: {
               .filter((c) => matchesSelectorOnCard(q.objects as SelectorAst, c, { sourceOracleId: fact.oracleId, zone: "library", commanderMaxManaValue }) === true);
             const hasUnknown = effectiveFacts.filter((c) => c.zone === "main")
               .some((c) => matchesSelectorOnCard(q.objects as SelectorAst, c, { sourceOracleId: fact.oracleId, zone: "library", commanderMaxManaValue }) === null);
-            const { filtered: candidates, refinedExact } = refineSearchPoolByQualifier(rawCandidates, q.qualifier ?? null, fact);
+            const { filtered: candidates, refinedExact } = refineSearchPoolByQualifier(rawCandidates, q.qualifier ?? null, fact,q.objects as SelectorAst);
             staticSearchPools.push({
+              ...bindingFor("/abilities/" + abIdx + "/queries/" + ("queries" in ability ? ability.queries.findIndex(query => query.queryKey === q.queryKey) : -1)),
               oracleId: fact.oracleId,
               zone: fact.zone,
               qualifier: q.qualifier,
@@ -1925,6 +2035,7 @@ export function extractBasicStageV2(input: {
             const hasUnknown = effectiveFacts.filter((c) => c.zone === "main")
               .some((c) => matchesSelectorOnCard(ast, c, { sourceOracleId: fact.oracleId, zone: "library", commanderMaxManaValue }) === null);
             staticSearchPools.push({
+              ...bindingFor(locator + "/objects"),
               oracleId: fact.oracleId,
               zone: fact.zone,
               qualifier: null,
@@ -1986,16 +2097,32 @@ export function extractBasicStageV2(input: {
   const fineTaxonomy = extractFineRolesV3({
     cardFacts: input.cardFacts,
     legacyRoles: roles,
+    replacementDrawIds,
+    boundEffects: drawPolicy === "legacy" ? undefined : [...projectAdditionalRoleFacts(input),
+      ...(["bound-library-access","bound-stack-interactions","bound-lifecycle-roles","bound-conditional-roles","bound-draw-scaling","bound-draw-triggers","bound-tutor-facts","bound-tutor-targets","bound-draw-payments","bound-draw-opportunities","bound-draw-choices"].includes(drawPolicy) ? projectTopLibraryRoleFacts(input) : [])],
     manaProducers,
     costReductions,
   });
 
   return {
+    ...(protectionAttachmentReferences?{protectionAttachmentReferences:PROTECTION_ATTACHMENT_PROJECTION_POLICY.version}:{}),
+    ...(drawPolicy==="bound-draw-choices"?{drawChoiceReferences:"PerCardDrawChoicePolicy@1" as const}:{}),
+    ...(["bound-draw-opportunities","bound-draw-choices"].includes(drawPolicy)?{drawTriggerOpportunities:"DrawTriggerOpportunityPolicy@1" as const}:{}),
+    ...(["bound-draw-payments","bound-draw-opportunities","bound-draw-choices"].includes(drawPolicy)?{drawPaymentScopes:"DrawTriggerFactors@2" as const}:{}),
+    ...(["bound-tutor-targets","bound-draw-payments","bound-draw-opportunities","bound-draw-choices"].includes(drawPolicy)?{searchPoolInterpretation:"SearchPoolInterpretation@1" as const}:{}),
+    ...(["bound-tutor-facts","bound-tutor-targets","bound-draw-payments","bound-draw-opportunities","bound-draw-choices"].includes(drawPolicy)?{tutorUseFacts:projectTutorUseFacts({cardFacts:input.cardFacts,intrinsicCapabilities:input.intrinsicCapabilities})}:{}),
+    ...(["bound-draw-triggers","bound-tutor-facts","bound-tutor-targets","bound-draw-payments","bound-draw-opportunities","bound-draw-choices"].includes(drawPolicy)?{drawTriggerFactors:(drawPolicy==="bound-draw-choices"?projectDrawTriggerFactorsV4:drawPolicy==="bound-draw-opportunities"?projectDrawTriggerFactorsV3:drawPolicy==="bound-draw-payments"?projectDrawTriggerFactorsV2:projectDrawTriggerFactors)({...input,capabilityFeatures:{roles},staticSearchPools})}:{}),
+    ...(["bound-draw-scaling","bound-draw-triggers","bound-tutor-facts","bound-tutor-targets","bound-draw-payments","bound-draw-opportunities","bound-draw-choices"].includes(drawPolicy)?{drawScalingReferences:projectDrawScalingReferences(input)}:{}),
     staticCharacteristics,
-    capabilityFeatures: basicCapabilityFeaturesV2Schema.parse({
-      schemaVersion: "BasicCapabilityFeatures@3",
+    ...(["bound-lifecycle-roles","bound-conditional-roles","bound-draw-scaling","bound-draw-triggers","bound-tutor-facts","bound-tutor-targets","bound-draw-payments","bound-draw-opportunities","bound-draw-choices"].includes(drawPolicy)?{lifecycleRoleModes:projectLifecycleRoleModes(input,["bound-conditional-roles","bound-draw-scaling","bound-draw-triggers","bound-tutor-facts","bound-tutor-targets","bound-draw-payments","bound-draw-opportunities","bound-draw-choices"].includes(drawPolicy)?{strictTargetReference:true}:undefined)}:{}),
+    ...(["bound-conditional-roles","bound-draw-scaling","bound-draw-triggers","bound-tutor-facts","bound-tutor-targets","bound-draw-payments","bound-draw-opportunities","bound-draw-choices"].includes(drawPolicy)?{conditionalInteractionModes:projectInteractionModes(input,{costReference:ROLE_EFFECTIVENESS_V4_POLICY.conditionalRemoval})}:{}),
+    ...(["bound-stack-interactions","bound-lifecycle-roles","bound-conditional-roles","bound-draw-scaling","bound-draw-triggers","bound-tutor-facts","bound-tutor-targets","bound-draw-payments","bound-draw-opportunities","bound-draw-choices"].includes(drawPolicy) ? {stackInteractionModes:projectStackInteractionModes(input)} : {}),
+    ...(drawPolicy !== "legacy" ? { resourceAccessModes: projectResourceAccessModes(input) } : {}),
+    ...(["bound-library-access","bound-stack-interactions","bound-lifecycle-roles","bound-conditional-roles","bound-draw-scaling","bound-draw-triggers","bound-tutor-facts","bound-tutor-targets","bound-draw-payments","bound-draw-opportunities","bound-draw-choices"].includes(drawPolicy) ? { topLibraryAccessModes: projectTopLibraryAccessModes(input) } : {}),
+    capabilityFeatures: (drawPolicy === "legacy" ? basicCapabilityFeaturesV2Schema : basicCapabilityFeaturesV4Schema).parse({
+      schemaVersion: drawPolicy === "legacy" ? "BasicCapabilityFeatures@3" : "BasicCapabilityFeatures@4",
       projectionVersion: capabilityProjectionV2Version,
-      rolePolicyVersion: "BasicRolePolicy@3",
+      rolePolicyVersion: drawPolicy === "legacy" ? "BasicRolePolicy@3" : "BasicRolePolicy@4",
       roles,
       roleTotals,
       fineRoles: fineTaxonomy.fineRoles,
@@ -2022,7 +2149,7 @@ export function extractBasicStageV2(input: {
  * Shared B-02@2.1.0 handoff assembler enforcing construction gating, cross-stage snapshot alignment,
  * optional BasicCardScores@1 strict validation, and runtime BasicAnalysisHandoff@7 schema parsing.
  */
-export function assembleBasicAnalysisHandoffV2(input: {
+function assembleBasicFields(input: {
   snapshot: ResolvedDeckSnapshot;
   validation: DeckValidationResult;
   constructionEvidence?: z.infer<typeof constructionEvidenceV3Schema>;
@@ -2032,7 +2159,7 @@ export function assembleBasicAnalysisHandoffV2(input: {
   manaAnalysis: z.infer<typeof manaAnalysisV2Schema>;
   cardScores?: z.infer<typeof basicCardScoresSchema> | null;
   allowInvalidDeckForDiagnostics?: boolean;
-}): BasicAnalysisHandoffV7 {
+}) {
   const snapshot = resolvedDeckSnapshotSchema.parse(input.snapshot);
   const validation = deckValidationResultSchema.parse(input.validation);
   const constructionEvidence = input.constructionEvidence
@@ -2120,7 +2247,7 @@ export function assembleBasicAnalysisHandoffV2(input: {
   // 5. Optional internal BasicCardScores@1 strict validation.
   const validatedScores = input.cardScores ? validateBasicCardScores(snapshot, input.cardScores) : undefined;
 
-  return basicAnalysisHandoffV7Schema.parse({
+  return {
     schemaVersion: "BasicAnalysisHandoff@8",
     visibility: "internal",
     snapshot,
@@ -2133,13 +2260,16 @@ export function assembleBasicAnalysisHandoffV2(input: {
     manaAnalysis: input.manaAnalysis,
     staticSearchPools: input.basicStage.staticSearchPools,
     ...(validatedScores ? { cardScores: validatedScores } : {}),
-  });
+  };
 }
 
 /**
  * Derive `BasicCapabilityFeatures@2`, `StaticCardCharacteristics@2`, `ManaAnalysisV2@1`,
  * and `BasicAnalysisHandoff@7` using generic AST capability projection and unified selector matching.
  */
+export function assembleBasicAnalysisHandoffV2(input: Parameters<typeof assembleBasicFields>[0]): BasicAnalysisHandoffV7 {
+  return basicAnalysisHandoffV7Schema.parse(assembleBasicFields(input));
+}
 export function buildBasicAnalysisV2(input: {
   draft: ResolvedDeckDraft;
   snapshot: ResolvedDeckSnapshot;

@@ -121,11 +121,11 @@ import {
   bindA31ReviewDraftToPackageV2,
   buildA31ReviewRequestPacket,
   onlineReviewPackageV2Schema,
-  runReviewEvaluationWorkflowV2,
+  runCurrentReviewEvaluationWorkflow,
 } from "@/modules/deck-analysis/03-review-and-evaluation";
 import {
   assertMarkdownPrivacySafe,
-  runReportAndAssistantPackageWorkflowV2,
+  runCurrentReportAndAssistantPackageWorkflow,
   verifyAssistantPackUnlock,
 } from "@/modules/deck-analysis/04-report";
 
@@ -2777,13 +2777,13 @@ async function runModule3And4(workspaceAbs: string, sampleId: string, attempt: n
         ? bindA31ReviewDraftToPackageV2(buildA31ReviewRequestPacket(basic, advanced), rawA31)
         : onlineReviewPackageV2Schema.parse(rawA31);
 
-    const m3 = await runReviewEvaluationWorkflowV2({
+    const m3 = await runCurrentReviewEvaluationWorkflow({
       basic,
       advanced,
       reviewPackage,
       playerIntent: null,
     });
-    const m4 = await runReportAndAssistantPackageWorkflowV2({
+    const m4 = await runCurrentReportAndAssistantPackageWorkflow({
       basic,
       advanced,
       reviewHandoff: m3.handoff,

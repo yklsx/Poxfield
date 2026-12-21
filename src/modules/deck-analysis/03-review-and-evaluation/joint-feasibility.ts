@@ -1,8 +1,14 @@
+import type { BoundSearchPoolInput, SearchPoolBinding } from "../01-basic-analysis/basic-v2";
+import { projectConditionalSupportWindows } from "./plan-window-state";
+import { calculateSlotAccessBounds, calculateSlotAccessEvents, ACCESS_EVENT_POLICY, boundDependentAccessUnion, boundAccessEventUnion, tutorReadinessDiscount, SLOT_ACCESS_POLICY, TUTOR_ACCESS_POLICY } from "./slot-acquisition";
+import { summarizeRoleEffectiveness } from "./role-effectiveness";
+import { consumeWorkflowNumericRoles, type WorkflowNumericRoles } from "./numeric-role-consumption";
+import { assertWorkflowNumericRoleEvaluation } from "../01-basic-analysis/provisional-role-evaluation";
 import { hypergeometricAtLeast } from "@/lib/tier0/mana";
 import { analyzeFiniteAccessPolicy } from "@/lib/analysis-feasibility/finite-access-policy";
 import { createWorkflowContentHash as hash } from "@/lib/workflow/content-hash";
 import type { NodeManifest } from "@/lib/workflow/contracts";
-import type { BasicAnalysisHandoffV7 } from "../01-basic-analysis/basic-v2";
+import type { RoleAwareBasicHandoff as BasicAnalysisHandoffV7 } from "../01-basic-analysis/basic-v2";
 import { classifyFastManaLand, computeManaCostMv, getEffectiveCastableCost } from "../01-basic-analysis/mana-v2";
 import { computeSelectionQualityMultiplier } from "../01-basic-analysis/role-taxonomy-v3";
 import {
@@ -61,7 +67,7 @@ type SlotSpec = {
   inCommandZone: boolean;
   directCopies: number;
   tutorCopies: number;
-  matchingTutorOracles: Array<{ oracleId: string; quantity: number }>;
+  matchingTutorOracles: Array<{ oracleId: string; quantity: number; readinessDiscount?: number }>;
 };
 
 function hypergeometricExact(N: number, K: number, n: number, k: number): number {
@@ -189,12 +195,95 @@ function calculateMultiSlotAcquisition(
   return clamp01(product);
 }
 
+export function projectTutorAccessMode(basic: BasicAnalysisHandoffV7, oracleId: string,
+  search?: Pick<SearchPoolBinding, "definitionId" | "locator">) {
+  if (basic.schemaVersion !== "BasicAnalysisHandoff@9") return null;
+  const fact = basic.cardFacts.find(f => f.oracleId === oracleId);
+  if (!fact || fact.zone !== "main") return null;
+  const roles = basic.roleEffectiveness.roles.filter(r => r.oracleId === oracleId && r.family === "tutor"
+    && r.operation === "search" && r.status === "confirmed"
+    && (!search || r.definitionId === search.definitionId && r.locator === search.locator));
+  if (roles.length !== 1 || roles[0].amount !== 1) return null;
+  const role = roles[0];
+  const profile = basic.intrinsicCapabilities.cards.find(c => c.oracleId === oracleId)!;
+  const ability = profile.profile.abilities[Number(role.locator.split("/")[2])];
+  if (!("instructions" in ability) || !("queries" in ability) || !("conditions" in ability)
+    || ability.conditions.length > 0) return null;
+  if (ability.kind === "activated" && (role.activationMana === null
+    || !("costs" in ability) || ability.costs.some(c => !["mana", "tap-source"].includes(c.kind)))) return null;
+  if (!["spell", "triggered", "activated"].includes(ability.kind)) return null;
+  if(["RoleEvidence@8","RoleEvidence@9"].includes(basic.roleEffectiveness.schemaVersion)) {
+    const bound=basic.roleEffectiveness.tutorUseFacts?.find(use=>use.oracleId===oracleId&&use.definitionId===role.definitionId&&use.locator===role.locator);
+    const ownEntry=ability.kind==="triggered"&&ability.events.length===1&&ability.events.every(event=>event.kind==="zone-change"&&/\benters(?: the battlefield)?\.?$/i.test(event.statement.trim())&&event.queryKeys.length===1&&event.queryKeys.every(key=>ability.queries.some(query=>query.queryKey===key&&query.kind==="objects"&&query.selection==="source"&&query.location.kind==="zone"&&query.location.zone==="battlefield")));
+    if(!bound||!bound.destination||bound.destination==="graveyard"||bound.castingManaStatus!=="fixed"||bound.castingMana===null||bound.activationManaStatus!=="fixed"||bound.activationMana===null||bound.additionalCastingPayments.length||bound.activationPayments.some(payment=>!["mana","tap-source"].includes(payment.kind))||ability.kind==="triggered"&&!ownEntry)return null;
+    const mana=bound.castingMana+bound.activationMana,instant=bound.timing==="priority";
+    return {mana,destination:bound.destination,qualifiers:bound.targets.map(target=>target.qualifier),readinessDiscount:tutorReadinessDiscount({mana,destination:bound.destination,instant,repeatable:role.repeatable})};
+  }
+  const statements = ability.instructions.filter(i => "operation" in i && i.operation === "move-zone")
+    .map(i => "statement" in i ? i.statement : "").join(" ");
+  const destinations: Array<"hand" | "battlefield" | "library-top"> = [];
+  if (/\b(?:into|to) your hand\b/i.test(statements)) destinations.push("hand");
+  if (/\bonto the battlefield\b/i.test(statements)) destinations.push("battlefield");
+  if (/\btop of (?:your |the )?library\b/i.test(statements)) destinations.push("library-top");
+  if (destinations.length !== 1 || /\bgraveyard\b/i.test(statements)) return null;
+  const face = fact.faces.find(f => f.faceIndex === role.faceIndex)!;
+  if (!face.manaCost || face.hasVariableMana) return null;
+  const mana = computeManaCostMv(face.manaCost) + (ability.kind === "activated" ? role.activationMana! : 0);
+  const instant = face.cardTypes.includes("Instant") || fact.keywords.includes("Flash");
+  const instruction = ability.instructions[Number(role.locator.split("/")[4])];
+  const qualifiers = ability.queries.filter(q => "queryKeys" in instruction && instruction.queryKeys.includes(q.queryKey)
+    && q.kind === "objects" && q.location.kind === "zone" && q.location.zone === "library")
+    .map(q => "qualifier" in q ? q.qualifier ?? null : null);
+  return { mana, destination: destinations[0], qualifiers,
+    readinessDiscount: tutorReadinessDiscount({ mana, destination: destinations[0], instant, repeatable: role.repeatable }) };
+}
+
+function projectTutorAccessModeForPool(basic: BasicAnalysisHandoffV7, pool: BoundSearchPoolInput) {
+  return pool.searchBinding ? projectTutorAccessMode(basic, pool.oracleId, pool.searchBinding) : null;
+}
+
+function collectRoleAwareAccessSources(
+  basic: BasicAnalysisHandoffV7, slots: SlotSpec[], defaultDiscount: number,
+) {
+  const facts = new Map(basic.cardFacts.map(f => [f.oracleId, f]));
+  const direct = new Map<string, { oracleId: string; copies: number; slotMask: number }>();
+  const tutors = new Map<string, { oracleId: string; copies: number; slotMask: number; discount: number }>();
+  slots.forEach((slot, index) => {
+    for (const oracleId of slot.oracleIds) {
+      const fact = facts.get(oracleId);
+      if (!fact || fact.zone !== "main") throw new Error("Unbound mainboard slot source: " + oracleId);
+      const previous = direct.get(oracleId);
+      direct.set(oracleId, { oracleId, copies: fact.quantity, slotMask: (previous?.slotMask ?? 0) | (1 << index) });
+    }
+    for (const source of slot.matchingTutorOracles) {
+      const previous = tutors.get(source.oracleId);
+      if (previous && previous.copies !== source.quantity) throw new Error("Inconsistent shared tutor copies");
+      tutors.set(source.oracleId, { oracleId: source.oracleId, copies: source.quantity,
+        slotMask: (previous?.slotMask ?? 0) | (1 << index),
+        discount: source.readinessDiscount ?? defaultDiscount });
+    }
+  });
+  const copies = [...tutors.values()].reduce((sum, source) => sum + source.copies, 0);
+  const readinessDiscount = copies > 0
+    ? [...tutors.values()].reduce((sum, source) => sum + source.copies * source.discount, 0) / copies : 0;
+  return { directCards: [...direct.values()], tutors: [...tutors.values()], readinessDiscount };
+}
+
+function calculateRoleAwareAcquisition(
+  basic: BasicAnalysisHandoffV7, librarySize: number, draws: number, slots: SlotSpec[], defaultDiscount: number,
+) {
+  return calculateSlotAccessBounds({ librarySize, draws, slotCount: slots.length,
+    ...collectRoleAwareAccessSources(basic, slots, defaultDiscount) });
+}
+
 function calculateRouteSlotsAcquisition(
   librarySize: number,
   draws: number,
   mainboardSlots: SlotSpec[],
   tutorAccessDiscount: number,
+  basic?: BasicAnalysisHandoffV7,
 ): number {
+  if (basic?.schemaVersion === "BasicAnalysisHandoff@9") return calculateRoleAwareAcquisition(basic, librarySize, draws, mainboardSlots, tutorAccessDiscount).estimate;
   if (mainboardSlots.length === 0) return 1;
   const directOracleSet = new Set(mainboardSlots.flatMap((s) => s.oracleIds));
   const tutorSlotCount = new Map<string, { quantity: number; slotIndexes: number[] }>();
@@ -598,8 +687,8 @@ function buildSlotsForRoute(
 
   const expectedManaNow = expectedManaAtTurn(basic, turn, openingHandSize);
   const expectedManaPrev = turn > 1 ? expectedManaAtTurn(basic, turn - 1, openingHandSize) : 0;
-  const findMatchingTutors = (poolOracleIds: string[]): Array<{ oracleId: string; quantity: number }> => {
-    const tutors: Array<{ oracleId: string; quantity: number }> = [];
+  const findMatchingTutors = (poolOracleIds: string[]): SlotSpec["matchingTutorOracles"] => {
+    const tutors: SlotSpec["matchingTutorOracles"] = [];
     const seenTutorOracles = new Set<string>();
     for (const pool of basic.staticSearchPools) {
       if (pool.status !== "exact" && pool.status !== "typed-upper-bound") continue;
@@ -607,15 +696,18 @@ function buildSlotsForRoute(
       if (seenTutorOracles.has(pool.oracleId)) continue;
       const tutorFact = factByOracle.get(pool.oracleId);
       if (!tutorFact) continue;
-      const tutorMv = getEffectiveCastableCost(tutorFact).manaValue;
+      const mode = basic.schemaVersion === "BasicAnalysisHandoff@9" ? projectTutorAccessModeForPool(basic, pool) : null;
+      if (basic.schemaVersion === "BasicAnalysisHandoff@9" && (pool.status !== "exact" || !mode || !mode.qualifiers.includes(pool.qualifier))) continue;
+      const tutorMv = mode?.mana ?? getEffectiveCastableCost(tutorFact).manaValue;
       const castableEarlier = turn > 1 && tutorMv <= Math.max(turn - 1, Math.floor(expectedManaPrev));
       const castableSameTurn =
         turn >= 2 &&
         tutorMv <= Math.floor(expectedManaNow) &&
         (tutorMv <= 2 || expectedManaNow >= tutorMv + 2);
       if (!castableEarlier && !castableSameTurn) continue;
+      if (mode?.destination === "library-top" && !castableEarlier) continue;
       seenTutorOracles.add(pool.oracleId);
-      tutors.push({ oracleId: pool.oracleId, quantity: tutorFact.quantity });
+      tutors.push({ oracleId: pool.oracleId, quantity: tutorFact.quantity, ...(mode ? { readinessDiscount: mode.readinessDiscount } : {}) });
     }
     return tutors;
   };
@@ -930,7 +1022,9 @@ function evaluatePileTutorAssemblyAtTurn(params: {
     const pChain = chainCopies > 0 ? hypergeometricAtLeast(librarySize, chainCopies, chainDraws, 1) : 0;
     const chainDiscount = policy.tutorAccessDiscount * 0.82;
 
-    const pAccessP = clamp01(pDrawP + (1 - pDrawP) * pChain * chainDiscount);
+    const pAccessP = basic.schemaVersion === "BasicAnalysisHandoff@9"
+      ? boundDependentAccessUnion(pDrawP, pChain * chainDiscount).estimate
+      : clamp01(pDrawP + (1 - pDrawP) * pChain * chainDiscount);
     const pLineP = clamp01(pAccessP * manaProbP * pileDiscount);
     if (pLineP > 0) {
       lineProbByTutorOracle.set(pt.oracleId, pLineP);
@@ -939,7 +1033,8 @@ function evaluatePileTutorAssemblyAtTurn(params: {
   }
 
   return {
-    pileAssemblyProb: clamp01(1 - complement),
+    pileAssemblyProb: basic.schemaVersion === "BasicAnalysisHandoff@9"
+      ? Math.max(0, ...lineProbByTutorOracle.values()) : clamp01(1 - complement),
     lineProbByTutorOracle,
   };
 }
@@ -1042,10 +1137,11 @@ function findDeckAbilityGranters(
   return [...new Set(matched)].sort((a, b) => a.localeCompare(b));
 }
 
-function deriveComboRouteRequirements(
+export function deriveComboRouteRequirements(
   route: AdvancedAnalysisHandoffV4["knownCombos"]["routeGroups"]["routes"][number],
   advanced: AdvancedAnalysisHandoffV4,
   factByOracle: ReadonlyMap<string, BasicAnalysisHandoffV7["cardFacts"][number]>,
+  allowLegacyLibraryInference = true,
 ): {
   manaThreshold: number;
   fullDeploymentMana: number;
@@ -1154,7 +1250,8 @@ function deriveComboRouteRequirements(
       /\b(?:top\s+of\s+your\s+library|due\s+to\s+deck\s+construction|encountered\s+by|reveal\s+cards?\s+from\s+the\s+top)\b/i.test(descText);
 
     if (
-      candLibraryZoneIds.length === 0
+      allowLegacyLibraryInference
+      && candLibraryZoneIds.length === 0
       && hasLibraryCreatureEnabler
       && hasTopdeckStackerComp
       && descMentionsLibraryReveal
@@ -1176,7 +1273,7 @@ function deriveComboRouteRequirements(
       candLibraryZoneIds.length >= 2
       && candLibraryZoneIds.every((id) => Boolean(factByOracle.get(id)?.faces[0]?.cardTypes.includes("Creature")));
     const candOptionalStackerIds: string[] = [];
-    if (allLibraryPiecesAreCreatures && hasLibraryCreatureEnabler && mainboardCreatureCount <= 9) {
+    if (allowLegacyLibraryInference && allLibraryPiecesAreCreatures && hasLibraryCreatureEnabler && mainboardCreatureCount <= 9) {
       for (const c of candNonLibraryComps) {
         const isEnabler = Boolean(c.fact?.faces.some((fc) => LIBRARY_CREATURE_CHEAT_ENABLER_RX.test(fc.oracleText ?? "")));
         const isCreature = Boolean(c.fact?.faces[0]?.cardTypes.includes("Creature"));
@@ -1772,7 +1869,7 @@ export function computeDeckWinLineReachability(params: {
     const expectedManaNow = expectedManaAtTurn(basic, turn, policy.openingHandSize);
     const expectedManaPrev = turn > 1 ? expectedManaAtTurn(basic, turn - 1, policy.openingHandSize) : 0;
     const findTutors = (poolOracleIds: string[]): Array<{ oracleId: string; quantity: number }> => {
-      const tutors: Array<{ oracleId: string; quantity: number }> = [];
+      const tutors: SlotSpec["matchingTutorOracles"] = [];
       const seen = new Set<string>();
       for (const pool of basic.staticSearchPools) {
         if (pool.status !== "exact" && pool.status !== "typed-upper-bound") continue;
@@ -1780,7 +1877,9 @@ export function computeDeckWinLineReachability(params: {
         if (seen.has(pool.oracleId)) continue;
         const tutorFact = factByOracle.get(pool.oracleId);
         if (!tutorFact) continue;
-        const tutorMv = getEffectiveCastableCost(tutorFact).manaValue;
+        const mode = basic.schemaVersion === "BasicAnalysisHandoff@9" ? projectTutorAccessModeForPool(basic, pool) : null;
+        if (basic.schemaVersion === "BasicAnalysisHandoff@9" && (pool.status !== "exact" || !mode || !mode.qualifiers.includes(pool.qualifier))) continue;
+        const tutorMv = mode?.mana ?? getEffectiveCastableCost(tutorFact).manaValue;
         const castableEarlier = turn > 1 && tutorMv <= Math.max(turn - 1, Math.floor(expectedManaPrev));
         const castableSameTurn =
           turn >= 2 &&
@@ -1788,7 +1887,8 @@ export function computeDeckWinLineReachability(params: {
           (tutorMv <= 2 || expectedManaNow >= tutorMv + 2);
         if (!castableEarlier && !castableSameTurn) continue;
         seen.add(pool.oracleId);
-        tutors.push({ oracleId: pool.oracleId, quantity: tutorFact.quantity });
+        if (mode?.destination === "library-top" && !castableEarlier) continue;
+        tutors.push({ oracleId: pool.oracleId, quantity: tutorFact.quantity, ...(mode ? { readinessDiscount: mode.readinessDiscount } : {}) });
       }
       return tutors;
     };
@@ -1894,22 +1994,27 @@ export function computeDeckWinLineReachability(params: {
       seenKeys.add(key);
       unionMainSlots.push(s);
     }
-    const naturalAcq = calculateRouteSlotsAcquisition(librarySize, draws, unionMainSlots, policy.tutorAccessDiscount);
+    const naturalAcq = calculateRouteSlotsAcquisition(librarySize, draws, unionMainSlots, policy.tutorAccessDiscount, basic);
     let sharedPileComplement = 1;
+    let bestSharedPile = 0;
     for (const [tutorId, probA] of a.pileLineProbByTutor.entries()) {
       const probB = b.pileLineProbByTutor.get(tutorId);
       if (probB !== undefined && probB > 0) {
         sharedPileComplement *= 1 - Math.min(probA, probB);
+        bestSharedPile = Math.max(bestSharedPile, Math.min(probA, probB));
       }
     }
-    const sharedPileOverlap = clamp01(1 - sharedPileComplement);
-    const acq = clamp01(1 - (1 - naturalAcq) * (1 - sharedPileOverlap));
+    const sharedPileOverlap = basic.schemaVersion === "BasicAnalysisHandoff@9" ? bestSharedPile : clamp01(1 - sharedPileComplement);
+    const acq = basic.schemaVersion === "BasicAnalysisHandoff@9"
+      ? boundDependentAccessUnion(naturalAcq, sharedPileOverlap).estimate
+      : clamp01(1 - (1 - naturalAcq) * (1 - sharedPileOverlap));
     return clamp01(acq * Math.min(a.manaProb, b.manaProb) * Math.min(a.zoneFactor, b.zoneFactor));
   };
 
   const famEngByTurn = mergedFamilies.map(() => new Map<number, number>());
   const famWinByTurn = mergedFamilies.map(() => new Map<number, number>());
   const timeline: DeckWinLineReachability["timeline"] = [];
+  const accessEventTimeline: NonNullable<DeckWinLineReachability["accessEventAnalysis"]>["timeline"] = [];
   let earliestAnyEngineTurn: number | null = null;
   let typicalAnyEngineTurn: number | null = null;
   let earliestAnyWinLineTurn: number | null = null;
@@ -1928,7 +2033,7 @@ export function computeDeckWinLineReachability(params: {
         : 0;
       const mainSlots = spec.slots.filter((s) => !s.inCommandZone);
       const naturalAcq = spec.possible
-        ? calculateRouteSlotsAcquisition(librarySize, draws, mainSlots, policy.tutorAccessDiscount)
+        ? calculateRouteSlotsAcquisition(librarySize, draws, mainSlots, policy.tutorAccessDiscount, basic)
         : 0;
       const pileEval = spec.possible
         ? evaluatePileTutorAssemblyAtTurn({
@@ -1943,7 +2048,9 @@ export function computeDeckWinLineReachability(params: {
             policy,
           })
         : { pileAssemblyProb: 0, lineProbByTutorOracle: new Map<string, number>() };
-      const acq = clamp01(1 - (1 - naturalAcq) * (1 - pileEval.pileAssemblyProb));
+      const acq = basic.schemaVersion === "BasicAnalysisHandoff@9"
+        ? boundDependentAccessUnion(naturalAcq, pileEval.pileAssemblyProb).estimate
+        : clamp01(1 - (1 - naturalAcq) * (1 - pileEval.pileAssemblyProb));
       const libStay = computeLibraryZoneStayFactor({
         librarySize,
         draws,
@@ -1962,7 +2069,7 @@ export function computeDeckWinLineReachability(params: {
         : 0;
       const mainSlots = spec.slots.filter((s) => !s.inCommandZone);
       const naturalAcq = spec.possible
-        ? calculateRouteSlotsAcquisition(librarySize, draws, mainSlots, policy.tutorAccessDiscount)
+        ? calculateRouteSlotsAcquisition(librarySize, draws, mainSlots, policy.tutorAccessDiscount, basic)
         : 0;
       const pileEval = spec.possible
         ? evaluatePileTutorAssemblyAtTurn({
@@ -1977,7 +2084,9 @@ export function computeDeckWinLineReachability(params: {
             policy,
           })
         : { pileAssemblyProb: 0, lineProbByTutorOracle: new Map<string, number>() };
-      const acq = clamp01(1 - (1 - naturalAcq) * (1 - pileEval.pileAssemblyProb));
+      const acq = basic.schemaVersion === "BasicAnalysisHandoff@9"
+        ? boundDependentAccessUnion(naturalAcq, pileEval.pileAssemblyProb).estimate
+        : clamp01(1 - (1 - naturalAcq) * (1 - pileEval.pileAssemblyProb));
       const libStay = computeLibraryZoneStayFactor({
         librarySize,
         draws,
@@ -1990,6 +2099,13 @@ export function computeDeckWinLineReachability(params: {
     });
 
     const aggregateUnion = (states: typeof engStates) => {
+      if (basic.schemaVersion === "BasicAnalysisHandoff@9") {
+        // A physical source may satisfy separate alternative-route events without
+        // being spent twice within either route. Concatenating their slots is not
+        // an intersection; payment and zone marginals also lack a joint state.
+        const bounds = boundAccessEventUnion(states.map(state => state.p));
+        return { lower: round4(bounds.lower), est: round4(bounds.estimate), upper: round4(bounds.upper) };
+      }
       if (states.length === 0) return { lower: 0, est: 0, upper: 0 };
       const lower = Math.max(...states.map((s) => s.p));
       const sum = states.reduce((acc, s) => acc + s.p, 0);
@@ -2004,6 +2120,33 @@ export function computeDeckWinLineReachability(params: {
       const est = Math.max(lower, Math.min(upper, sum - pairwiseOverlap));
       return { lower: round4(lower), est: round4(est), upper: round4(upper) };
     };
+
+    if (basic.schemaVersion === "BasicAnalysisHandoff@9" && [5, 7, 10].includes(turn)) {
+      const calculateEventUnion = (states: typeof engStates) => {
+        const possible = states.filter(state => state.possible);
+        if (!possible.length) return { naturalSourceUnion: 0, eligibleTutorSourceUnion: 0, visitedStates: 0, transitions: 0 };
+        const sources = possible.map((state, index) => {
+          const slots = state.slots.filter(slot => !slot.inCommandZone);
+          return { eventId: "family:" + index, slotCount: slots.length,
+            ...collectRoleAwareAccessSources(basic, slots, policy.tutorAccessDiscount) };
+        });
+        const natural = calculateSlotAccessEvents({ librarySize, draws, combination: "any",
+          events: sources.map(source => ({ ...source, cards: source.directCards })) });
+        const eligible = calculateSlotAccessEvents({ librarySize, draws, combination: "any",
+          events: sources.map(source => {
+            const cards = new Map(source.directCards.map(card => [card.oracleId, card]));
+            for (const tutor of source.tutors) {
+              const previous = cards.get(tutor.oracleId);
+              if (previous && previous.copies !== tutor.copies) throw new Error("Access event source quantity mismatch");
+              cards.set(tutor.oracleId, { ...tutor, slotMask: tutor.slotMask | (previous?.slotMask ?? 0) });
+            }
+            return { ...source, cards: [...cards.values()] };
+          }) });
+        return { naturalSourceUnion: natural.probability, eligibleTutorSourceUnion: eligible.probability,
+          visitedStates: natural.visitedStates + eligible.visitedStates, transitions: natural.transitions + eligible.transitions };
+      };
+      accessEventTimeline.push({ turn, draws, engine: calculateEventUnion(engStates), winConverted: calculateEventUnion(winStates) });
+    }
 
     const engAgg = aggregateUnion(engStates);
     const winAgg = aggregateUnion(winStates);
@@ -2041,7 +2184,9 @@ export function computeDeckWinLineReachability(params: {
     turn10WinConvertedProbability: round4(famWinByTurn[idx].get(10) ?? 0),
   }));
 
-  const precisionNote = mergedFamilies.length === 0
+  const precisionNote = basic.schemaVersion === "BasicAnalysisHandoff@9"
+    ? "Dependency bounds over model-estimated family marginals. The conservative estimate selects the strongest single family; joint payment, zones and overlapping alternatives need a shared state model before a tighter union can be asserted."
+    : mergedFamilies.length === 0
     ? "No rules-verified combo families present in the deck."
     : mergedFamilies.length <= 2
       ? "Exact analytical hypergeometric union over deduplicated interchangeable-component families with shared single-use tutor constraints."
@@ -2049,7 +2194,16 @@ export function computeDeckWinLineReachability(params: {
 
   return {
     schemaVersion: "DeckWinLineReachability@1",
-    evaluationMethod: "deduplicated-family-inclusion-exclusion-bounds",
+    ...(basic.schemaVersion === "BasicAnalysisHandoff@9" ? { accessEventAnalysis: {
+      scope: "sampled-component-access" as const, policyVersion: ACCESS_EVENT_POLICY.version,
+      assumptions: ["Each sampled physical source fills at most one required slot within a route event.",
+        "Alternative route events are evaluated on the same hand; their witnesses do not represent simultaneous execution.",
+        "The natural-source case excludes tutors; the eligible-source case assumes each selected supported tutor can supply its declared slot.",
+        "Draw count is the declared D-14 opportunity estimate. Mana payment, command-zone deployment, library-stay constraints, zone transitions and opponent interference are outside these access events."],
+      timeline: accessEventTimeline,
+    } } : {}),
+    evaluationMethod: basic.schemaVersion === "BasicAnalysisHandoff@9"
+      ? "dependent-family-marginal-bounds" : "deduplicated-family-inclusion-exclusion-bounds",
     precisionNote,
     uniqueVerifiedRouteCount: canonicalRoutes.length,
     mergedFamilyCount: mergedFamilies.length,
@@ -2205,8 +2359,10 @@ function evaluateSingleRoute(params: {
     const slots = buildSlotsForRoute(basic, advanced, drawSlotOracleIds, targetKind, turn, policy.openingHandSize, templatePools);
     const mainboardSlots = slots.filter((s) => !s.inCommandZone);
 
+    const accessBounds = shouldEvaluateTimeline && basic.schemaVersion === "BasicAnalysisHandoff@9"
+      ? calculateRoleAwareAcquisition(basic, librarySize, draws, mainboardSlots, policy.tutorAccessDiscount) : null;
     const naturalAcq = shouldEvaluateTimeline
-      ? calculateRouteSlotsAcquisition(librarySize, draws, mainboardSlots, policy.tutorAccessDiscount)
+      ? accessBounds?.estimate ?? calculateRouteSlotsAcquisition(librarySize, draws, mainboardSlots, policy.tutorAccessDiscount, basic)
       : 0;
     const pileAcq =
       shouldEvaluateTimeline && targetKind === "combo-route" && pileTutors.length > 0 && mainboardSlots.length > 0
@@ -2222,7 +2378,9 @@ function evaluateSingleRoute(params: {
             policy,
           }).pileAssemblyProb
         : 0;
-    const rawAcquisition = clamp01(1 - (1 - naturalAcq) * (1 - pileAcq));
+    const rawAcquisition = basic.schemaVersion === "BasicAnalysisHandoff@9"
+      ? boundDependentAccessUnion(naturalAcq, pileAcq).estimate
+      : clamp01(1 - (1 - naturalAcq) * (1 - pileAcq));
     const libStayFactor = shouldEvaluateTimeline
       ? computeLibraryZoneStayFactor({
           librarySize,
@@ -2291,6 +2449,11 @@ function evaluateSingleRoute(params: {
 
     timeline.push({
       turn,
+      ...(accessBounds ? { acquisitionBounds: {
+        lower: round4(Math.max(accessBounds.lowerBound, pileAcq) * libStayFactor),
+        upper: round4(Math.min(1, accessBounds.upperBound + pileAcq) * libStayFactor),
+        estimateKind: accessBounds.estimateKind,
+      } } : {}),
       acquisitionProbability: round4(acquisitionProbability),
       manaProbability: round4(manaProbability),
       zoneTimingFactor: round4(zoneTimingFactor),
@@ -2483,11 +2646,28 @@ function computeManaScrewProfile(
  * - Interaction: derived from `effectiveManaSpentFloor` efficiency x `timing` x `agency` so high-MV setup-dependent
  *   incidental damage engines (Warstorm Surge / All Will Be One) contribute very little and never mask removal gaps.
  */
-function computeEffectiveRoleAdequacy(basic: BasicAnalysisHandoffV7): {
+function computeEffectiveRoleAdequacy(basic: BasicAnalysisHandoffV7, numericRoles?: WorkflowNumericRoles): {
   effectiveDraw: number;
   effectiveRamp: number;
   effectiveInteraction: number;
 } {
+  if (numericRoles) {
+    assertWorkflowNumericRoleEvaluation(basic, numericRoles);
+    const roleBasic = basic.schemaVersion === "BasicAnalysisHandoff@9"
+      ? basic
+      : { ...basic, roleEffectiveness: numericRoles.sourceEvidence } as unknown as import("../01-basic-analysis/basic-v2").BasicAnalysisHandoffV9;
+    const summary = consumeWorkflowNumericRoles(roleBasic, summarizeRoleEffectiveness(roleBasic), numericRoles, basic);
+    return {
+      effectiveDraw: summary.units["hand-replenishment"],
+      effectiveRamp: summary.units["sustained-ramp"],
+      effectiveInteraction: summary.interactionUnits,
+    };
+  }
+  if (basic.schemaVersion === "BasicAnalysisHandoff@9") {
+    const summary = summarizeRoleEffectiveness(basic);
+    return { effectiveDraw: summary.units["hand-replenishment"],
+      effectiveRamp: summary.units["sustained-ramp"], effectiveInteraction: summary.interactionUnits };
+  }
   const fineRoles = basic.capabilityFeatures.fineRoles ?? [];
   if (fineRoles.length === 0) {
     const roleOracles = new Map(basic.capabilityFeatures.roleTotals.map((r) => [r.role, r.oracles]));
@@ -2564,8 +2744,9 @@ function buildDiagnostics(params: {
   comboFeasibilities: RouteFeasibility[];
   commanderFragilityOverall: number;
   manaScrewProfile: ManaScrewProfile;
+  numericRoles?: WorkflowNumericRoles;
 }): StructuralDiagnostic[] {
-  const { basic, advanced, ledger, policy, planSpeedTier, pathFeasibilities, comboFeasibilities, commanderFragilityOverall, manaScrewProfile } = params;
+  const { basic, advanced, ledger, policy, planSpeedTier, pathFeasibilities, comboFeasibilities, commanderFragilityOverall, manaScrewProfile, numericRoles } = params;
   const diagnostics: StructuralDiagnostic[] = [];
   const push = (diag: Omit<StructuralDiagnostic, "schemaVersion" | "diagnosticId">) => {
     diagnostics.push({
@@ -2658,7 +2839,7 @@ function buildDiagnostics(params: {
 
   // 3. Plan-aware structural role adequacy (derived from objective structuralTraits rather than raw card counts).
   const roleTargets = policy.roleTargetsBySpeed[planSpeedTier];
-  const { effectiveDraw, effectiveRamp, effectiveInteraction } = computeEffectiveRoleAdequacy(basic);
+  const { effectiveDraw, effectiveRamp, effectiveInteraction } = computeEffectiveRoleAdequacy(basic, numericRoles);
 
   if (effectiveDraw < roleTargets.draw) {
     push({
@@ -2806,6 +2987,7 @@ export function analyzeJointFeasibility(
   advanced: AdvancedAnalysisHandoffV4,
   ledger: FinalLedgerV2,
   policy: FeasibilityPolicy,
+  numericRoles?: WorkflowNumericRoles,
 ): JointFeasibilityReport {
   const commanderOracleIds = new Set(basic.snapshot.commanders.map((c) => c.oracleId));
   const factByOracle = new Map(basic.cardFacts.map((f) => [f.oracleId, f]));
@@ -2897,7 +3079,7 @@ export function analyzeJointFeasibility(
   const verifiedReachabilityInputs: ReachabilityRouteInput[] = [];
   const comboFeasibilities: RouteFeasibility[] = advanced.knownCombos.routeGroups.routes.map((route) => {
     const resolution = evaluateComboResolutionAndOutlet(route, advanced, ledger);
-    const reqs = deriveComboRouteRequirements(route, advanced, factByOracle);
+    const reqs = deriveComboRouteRequirements(route, advanced, factByOracle, basic.schemaVersion !== "BasicAnalysisHandoff@9");
     const {
       manaThreshold,
       fullDeploymentMana,
@@ -3114,11 +3296,29 @@ export function analyzeJointFeasibility(
     comboFeasibilities,
     commanderFragilityOverall,
     manaScrewProfile,
+    numericRoles,
   });
 
   return jointFeasibilityReportSchema.parse({
     schemaVersion: "JointFeasibilityReport@1",
-    nodeVersion: D14_FEASIBILITY_V1_VERSION,
+    nodeVersion: numericRoles ? "2.67.0" : basic.schemaVersion === "BasicAnalysisHandoff@9" ? basic.roleEffectiveness.schemaVersion === "RoleEvidence@12"?"1.9.0":basic.roleEffectiveness.schemaVersion === "RoleEvidence@11"?"1.8.0":basic.roleEffectiveness.schemaVersion === "RoleEvidence@10"?"1.7.0":basic.roleEffectiveness.schemaVersion === "RoleEvidence@9"?"1.6.0":basic.roleEffectiveness.schemaVersion === "RoleEvidence@8"?"1.5.0":"1.4.0" : D14_FEASIBILITY_V1_VERSION,
+    ...(basic.schemaVersion === "BasicAnalysisHandoff@9" ? { supportWindowAnalysis: projectConditionalSupportWindows(basic, [
+      ...new Set([
+        ...ledger.finalPlan.paths.filter(path => path.verdict === "accepted").flatMap(path => path.keySlotOracleIds),
+        ...ledger.comboStatuses.filter(status => status.finalVerdict === "accepted").flatMap(status => status.components),
+      ]),
+    ]), accessCoverage: {
+      slotPolicyVersion: SLOT_ACCESS_POLICY.version, tutorPolicyVersion: TUTOR_ACCESS_POLICY.version,
+      estimateKind: "uncalibrated-readiness-interpolation",
+      excludedTutorOracleIds: [...new Set(basic.staticSearchPools.filter(pool =>
+        pool.status !== "exact" || !projectTutorAccessModeForPool(basic, pool)).map(pool => pool.oracleId))].sort(),
+      assumptions: [
+        "Uniform sampling without replacement; one physical source fills at most one required slot.",
+        "Readiness interpolates between natural access and eligible-tutor access under a declared heuristic policy.",
+        "Timing, colored payment, variable output, pile tutors and recovery require separate state evaluation.",
+        "Overlapping pile-access alternatives use union bounds; the reported point selects a supported single-access estimate.",
+      ],
+    } } : {}),
     policyVersion: policy.version,
     snapshotHash: basic.snapshot.contentHash,
     planSpeedTier,

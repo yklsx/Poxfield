@@ -168,7 +168,12 @@ export const EVIDENCE_CONFIDENCE_POLICY_V2: EvidenceConfidencePolicyV2 = deepFre
   }),
 );
 
-export function createDefaultModule3PolicyBundle(): Module3PolicyBundle {
+export const EVIDENCE_CONFIDENCE_ROLE_AWARE_POLICY: EvidenceConfidencePolicyV2 = deepFreeze(
+  evidenceConfidencePolicyV2Schema.parse({ ...EVIDENCE_CONFIDENCE_POLICY_V2, version: "2.1.0",
+    calculationCoverage: { policyVersion: "CalculationCoveragePolicy@1", projectionAggregation: "minimum" } }),
+);
+
+export function createDefaultModule3PolicyBundle(roleAware = false): Module3PolicyBundle {
   return module3PolicyBundleSchema.parse({
     schemaVersion: "Module3PolicyBundle@1",
     feasibility: FEASIBILITY_POLICY_V1,
@@ -176,6 +181,6 @@ export function createDefaultModule3PolicyBundle(): Module3PolicyBundle {
     power: HEURISTIC_POWER_POLICY_V2,
     bracket: BRACKET_RULE_POLICY_V2,
     bracketSnapshot: structuredClone(COMMANDER_BRACKET_POLICY_SNAPSHOT),
-    confidence: EVIDENCE_CONFIDENCE_POLICY_V2,
+    confidence: roleAware ? EVIDENCE_CONFIDENCE_ROLE_AWARE_POLICY : EVIDENCE_CONFIDENCE_POLICY_V2,
   });
 }

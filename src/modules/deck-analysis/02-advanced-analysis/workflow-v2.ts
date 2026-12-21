@@ -2,7 +2,7 @@ import { z } from "zod";
 import { createWorkflowContentHash as hash } from "@/lib/workflow/content-hash";
 import { NodeRegistry, defineDeterministicNode, defineSemanticNode, type WorkflowDefinition } from "@/lib/workflow/engine";
 import type { ModelProvider } from "@/lib/workflow/model-provider-contracts";
-import { basicAnalysisHandoffV7Schema, type BasicAnalysisHandoffV7 } from "../01-basic-analysis/basic-v2";
+import { basicAnalysisHandoffV7Schema, basicAnalysisHandoffV9Schema, type RoleAwareBasicHandoff as BasicAnalysisHandoffV7 } from "../01-basic-analysis/basic-v2";
 import { basicCardScoresSchema, validateBasicCardScores } from "../01-basic-analysis/card-scores";
 import { buildMechanismsV2, mechanismsV2Schema, MECHANISM_ENGINE_V2_VERSION } from "./synergies/mechanism-engine-v2";
 import {
@@ -34,6 +34,8 @@ import {
 } from "./initial-plan/plan-v2";
 import {
   archetypeClassificationV2Schema,
+  archetypeClassificationV3Schema,
+  classifyDeckArchetypeV3,
   classifyDeckArchetypeV2,
 } from "./archetype-classifier-v2";
 
@@ -101,7 +103,7 @@ export const advancedAnalysisHandoffV4Schema = z.strictObject({
     }),
   }),
   mechanisms: mechanismsV2Schema,
-  archetypeClassification: archetypeClassificationV2Schema.optional(),
+  archetypeClassification: z.union([archetypeClassificationV2Schema, archetypeClassificationV3Schema]).optional(),
   cardScores: basicCardScoresSchema.optional(),
   cardScoreLinks: advancedCardScoreLinksV2Schema.optional(),
 });
@@ -141,6 +143,13 @@ export const ADVANCED_WORKFLOW_V2: WorkflowDefinition = {
   budgets: { maxNodeExecutions: 6, maxParallelism: 3, maxDurationMs: 60_000 },
 };
 
+export const ADVANCED_WORKFLOW_V3: WorkflowDefinition = {
+  ...ADVANCED_WORKFLOW_V2, version: "3.0.0",
+  inputChannels: { ...ADVANCED_WORKFLOW_V2.inputChannels, basic: "BasicAnalysisHandoff@9" },
+  nodes: ADVANCED_WORKFLOW_V2.nodes.map(node =>
+    ["M2-INPUT", "M2-HANDOFF"].includes(node.nodeId) ? { ...node, version: "2.2.0" } : node),
+};
+
 function getSnapshotOracleIds(basic: BasicAnalysisHandoffV7): Set<string> {
   return new Set([
     ...basic.snapshot.commanders.map((c) => c.oracleId),
@@ -170,12 +179,12 @@ function assertExactOracleSet(actualIds: readonly string[], expectedIds: Readonl
  * M2-INPUT@2.1.0: Validate BasicAnalysisHandoff@7, construction legality, card-score authority,
  * Oracle set coverage, and ExternalComboSnapshot@2 integrity/alignment BEFORE parallel branches start.
  */
-export function validateAdvancedInputsV2(raw: unknown): {
+export function validateAdvancedInputsV2(raw: unknown, roleAware = false): {
   basic: BasicAnalysisHandoffV7;
   comboSource: ReturnType<typeof validateExternalComboSnapshotIntegrity>;
 } {
   const parsed = z.strictObject({
-    basic: basicAnalysisHandoffV7Schema,
+    basic: roleAware ? basicAnalysisHandoffV9Schema : basicAnalysisHandoffV7Schema,
     comboSource: z.unknown(),
   }).parse(raw);
   const { basic } = parsed;
@@ -315,8 +324,8 @@ const handoffAssemblyInputSchema = z.strictObject({
  * (snapshot hash, Oracle domain membership independent of cardScores, combo 1-to-1 inventory and state machine,
  * mechanism relation uniqueness and SynergyBaseScorePolicy@1 bounds) before emitting AdvancedAnalysisHandoff@4.
  */
-export function assembleAdvancedHandoffV2(raw: unknown): AdvancedAnalysisHandoffV4 {
-  const { basic, initialPlan, knownCombos, mechanisms } = handoffAssemblyInputSchema.parse(raw);
+export function assembleAdvancedHandoffV2(raw: unknown, roleAware = false): AdvancedAnalysisHandoffV4 {
+  const { basic, initialPlan, knownCombos, mechanisms } = (roleAware ? handoffAssemblyInputSchema.extend({ basic: basicAnalysisHandoffV9Schema }) : handoffAssemblyInputSchema).parse(raw);
 
   if (!basic.validation.validForAnalysis) {
     const details = basic.validation.errors.map((i) => `${i.code}: ${i.message}`).join("; ");
@@ -463,7 +472,7 @@ export function assembleAdvancedHandoffV2(raw: unknown): AdvancedAnalysisHandoff
   }
 
   // 4. Deterministic 36-theme archetype classification (F1-a)
-  const archetypeClassification = classifyDeckArchetypeV2({
+  const archetypeClassification = (roleAware ? classifyDeckArchetypeV3 : classifyDeckArchetypeV2)({
     basic,
     comboRoutes: knownCombos.routeGroups.routes,
   });
@@ -499,6 +508,7 @@ export function assembleAdvancedHandoffV2(raw: unknown): AdvancedAnalysisHandoff
  * Assemble `AdvancedAnalysisHandoff@4` in-memory or via the declarative V2 workflow registry.
  */
 export function createAdvancedV2Registry(params: {
+  roleAware?: boolean;
   comboAssessments?: (retrieval: ReturnType<typeof retrieveComboCandidatesV3>) => ComboAssessmentV2Input[];
   comboEvaluationMode?: "deterministic-spellbook-v1" | "legacy-external";
   spellbookMetadata?: SpellbookVariantMetadataSnapshot | null;
@@ -514,26 +524,29 @@ export function createAdvancedV2Registry(params: {
     throw new Error("createAdvancedV2Registry requires either initialPlanImporter or initialPlanProvider.");
   }
   const registry = new NodeRegistry();
+  const selectedBasicSchema = params.roleAware ? basicAnalysisHandoffV9Schema : basicAnalysisHandoffV7Schema;
+  const basicContract = params.roleAware ? "BasicAnalysisHandoff@9" : "BasicAnalysisHandoff@7";
+  const assemblySchema = params.roleAware ? handoffAssemblyInputSchema.extend({ basic: basicAnalysisHandoffV9Schema }) : handoffAssemblyInputSchema;
   const inputSchema = z.strictObject({
-    basic: basicAnalysisHandoffV7Schema,
+    basic: selectedBasicSchema,
     comboSource: z.unknown(),
   });
 
-  const basicOnlySchema = z.strictObject({ basic: basicAnalysisHandoffV7Schema });
+  const basicOnlySchema = z.strictObject({ basic: selectedBasicSchema });
   const retrievalSchema = z.strictObject({ retrieval: d13RetrievalV3ResultSchema });
 
   registry.register(defineDeterministicNode({
     manifest: {
-      nodeId: "M2-INPUT", version: M2_INPUT_V2_VERSION, kind: "deterministic",
+      nodeId: "M2-INPUT", version: params.roleAware ? "2.2.0" : M2_INPUT_V2_VERSION, kind: "deterministic",
       responsibility: "Validate BasicAnalysisHandoff@7 legality, Oracle coverage, cardScores authority, and ExternalComboSnapshot@2 integrity/alignment before branching.",
       inputSchema: "BasicAnalysisHandoff@7 + ExternalComboSnapshot@2", outputSchema: "ValidatedAdvancedV2@1",
       dependencies: [], cachePolicy: "basic-v7-hash + combo-source-hash", timeoutMs: 5_000, failurePolicy: "abort-workflow", owner: "advanced-analysis",
     },
     inputSchema,
-    outputSchema: z.strictObject({ basic: basicAnalysisHandoffV7Schema, comboSource: z.unknown() }),
-    reads: { basic: "BasicAnalysisHandoff@7", comboSource: "ExternalComboSnapshot@2" },
-    writes: { basic: "BasicAnalysisHandoff@7", comboSource: "ExternalComboSnapshot@2" },
-    execute: (raw) => validateAdvancedInputsV2(raw),
+    outputSchema: z.strictObject({ basic: selectedBasicSchema, comboSource: z.unknown() }),
+    reads: { basic: basicContract, comboSource: "ExternalComboSnapshot@2" },
+    writes: { basic: basicContract, comboSource: "ExternalComboSnapshot@2" },
+    execute: (raw) => validateAdvancedInputsV2(raw, params.roleAware),
   }));
 
   if (params.initialPlanProvider) {
@@ -542,7 +555,7 @@ export function createAdvancedV2Registry(params: {
       manifest: S24_INITIAL_PLAN_V2_SEMANTIC_MANIFEST,
       inputSchema: basicOnlySchema,
       outputSchema: z.strictObject({ initialPlan: initialPlanCandidatesV2Schema }),
-      reads: { basic: "BasicAnalysisHandoff@7" },
+      reads: { basic: basicContract },
       writes: { initialPlan: "InitialPlanCandidates@2" },
       execute: async (raw) => {
         const { basic } = basicOnlySchema.parse(raw);
@@ -567,7 +580,7 @@ export function createAdvancedV2Registry(params: {
       },
       inputSchema: basicOnlySchema,
       outputSchema: z.strictObject({ initialPlan: initialPlanCandidatesV2Schema }),
-      reads: { basic: "BasicAnalysisHandoff@7" },
+      reads: { basic: basicContract },
       writes: { initialPlan: "InitialPlanCandidates@2" },
       execute: (raw) => {
         const { basic } = basicOnlySchema.parse(raw);
@@ -585,7 +598,7 @@ export function createAdvancedV2Registry(params: {
     },
     inputSchema,
     outputSchema: retrievalSchema,
-    reads: { basic: "BasicAnalysisHandoff@7", comboSource: "ExternalComboSnapshot@2" },
+    reads: { basic: basicContract, comboSource: "ExternalComboSnapshot@2" },
     writes: { retrieval: "D13ComboRetrievalV3@1" },
     execute: (raw) => {
       const { basic, comboSource } = inputSchema.parse(raw);
@@ -635,7 +648,7 @@ export function createAdvancedV2Registry(params: {
     },
     inputSchema: basicOnlySchema,
     outputSchema: z.strictObject({ mechanisms: mechanismsV2Schema }),
-    reads: { basic: "BasicAnalysisHandoff@7" },
+    reads: { basic: basicContract },
     writes: { mechanisms: "MechanismsV2@1" },
     execute: (raw) => {
       const { basic } = basicOnlySchema.parse(raw);
@@ -645,21 +658,21 @@ export function createAdvancedV2Registry(params: {
 
   registry.register(defineDeterministicNode({
     manifest: {
-      nodeId: "M2-HANDOFF", version: M2_HANDOFF_V2_VERSION, kind: "deterministic",
+      nodeId: "M2-HANDOFF", version: params.roleAware ? "2.2.0" : M2_HANDOFF_V2_VERSION, kind: "deterministic",
       responsibility: "Cross-validate all advanced branches and assemble internal AdvancedAnalysisHandoff@4 with card score links.",
       inputSchema: "Module2V2Branches", outputSchema: "AdvancedAnalysisHandoff@4",
       dependencies: ["S-24", "S-23", "S-21"], cachePolicy: "all-branch-hashes", timeoutMs: 5_000, failurePolicy: "abort-workflow", owner: "advanced-analysis",
     },
-    inputSchema: handoffAssemblyInputSchema,
+    inputSchema: assemblySchema,
     outputSchema: z.strictObject({ advancedHandoff: advancedAnalysisHandoffV4Schema }),
     reads: {
-      basic: "BasicAnalysisHandoff@7",
+      basic: basicContract,
       initialPlan: "InitialPlanCandidates@2",
       knownCombos: "KnownCombosV2@1",
       mechanisms: "MechanismsV2@1",
     },
     writes: { advancedHandoff: "AdvancedAnalysisHandoff@4" },
-    execute: (raw) => ({ advancedHandoff: assembleAdvancedHandoffV2(raw) }),
+    execute: (raw) => ({ advancedHandoff: assembleAdvancedHandoffV2(raw, params.roleAware) }),
   }));
 
   return registry;

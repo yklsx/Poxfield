@@ -72,7 +72,7 @@ export const safeCardSummarySchema = z.strictObject({
 });
 export type SafeCardSummary = z.infer<typeof safeCardSummarySchema>;
 
-export const module4AlignedInputSchema = z.strictObject({
+export const module4AlignedInputV1Schema = z.strictObject({
   schemaVersion: z.literal("Module4AlignedInput@1"),
   snapshotId: nonEmptyText,
   snapshotHash: sha256Schema,
@@ -83,6 +83,8 @@ export const module4AlignedInputSchema = z.strictObject({
   safeCards: z.array(safeCardSummarySchema).min(1),
   publicSummary: reviewEvaluationPublicSummarySchema,
 });
+export const module4AlignedInputV2Schema = module4AlignedInputV1Schema.extend({ schemaVersion: z.literal("Module4AlignedInput@2") });
+export const module4AlignedInputSchema = z.union([module4AlignedInputV1Schema, module4AlignedInputV2Schema]);
 export type Module4AlignedInput = z.infer<typeof module4AlignedInputSchema>;
 
 export const resolvedCardRefSchema = z.strictObject({
@@ -159,13 +161,13 @@ export const enrichedGamePlanPathSchema = z.strictObject({
     status: z.enum(["feasible", "conditional-feasible", "infeasible", "inactive"]),
     earliestViableTurn: positiveInt.nullable(),
     typicalViableTurn: positiveInt.nullable(),
-    turn5JointProbability: unitInterval,
-    turn7JointProbability: unitInterval,
-    turn10JointProbability: unitInterval,
-    commanderTaxFragility: unitInterval,
-    commanderTaxBaseline: unitInterval,
-    commanderTaxAfterOneRemoval: unitInterval,
-    commanderTaxAfterTwoRemovals: unitInterval,
+    turn5JointProbability: unitInterval.nullable(),
+    turn7JointProbability: unitInterval.nullable(),
+    turn10JointProbability: unitInterval.nullable(),
+    commanderTaxFragility: unitInterval.nullable(),
+    commanderTaxBaseline: unitInterval.nullable(),
+    commanderTaxAfterOneRemoval: unitInterval.nullable(),
+    commanderTaxAfterTwoRemovals: unitInterval.nullable(),
     blockingFactors: z.array(nonEmptyText),
     timeline: z.array(feasibilityTimelinePointSchema),
   }),
@@ -190,10 +192,10 @@ export const reportComboEntrySchema = z.strictObject({
   feasibilityStatus: z.enum(["feasible", "conditional-feasible", "infeasible", "inactive"]),
   earliestViableTurn: positiveInt.nullable(),
   typicalViableTurn: positiveInt.nullable(),
-  turn3JointProbability: unitInterval,
-  turn5JointProbability: unitInterval,
-  turn7JointProbability: unitInterval,
-  turn10JointProbability: unitInterval,
+  turn3JointProbability: unitInterval.nullable(),
+  turn5JointProbability: unitInterval.nullable(),
+  turn7JointProbability: unitInterval.nullable(),
+  turn10JointProbability: unitInterval.nullable(),
   blockingFactors: z.array(nonEmptyText),
   timeline: z.array(feasibilityTimelinePointSchema),
 });
@@ -742,10 +744,18 @@ export const reportActionableWatchoutSchema = z.strictObject({
 });
 export type ReportActionableWatchout = z.infer<typeof reportActionableWatchoutSchema>;
 
+
+function measurementScopeMatches(rows:Array<{earliestViableTurn:number|null;typicalViableTurn:number|null;turn7JointProbability:number|null;turn3JointProbability?:number|null;turn5JointProbability?:number|null;turn10JointProbability?:number|null;commanderTaxFragility?:number|null;commanderTaxBaseline?:number|null;commanderTaxAfterOneRemoval?:number|null;commanderTaxAfterTwoRemovals?:number|null;timeline?:unknown[]}>,conditional:boolean){
+ return rows.every(row=>{
+  const measurements=[row.turn3JointProbability,row.turn5JointProbability,row.turn7JointProbability,row.turn10JointProbability,row.commanderTaxFragility,row.commanderTaxBaseline,row.commanderTaxAfterOneRemoval,row.commanderTaxAfterTwoRemovals];
+  return conditional?measurements.every(value=>value===undefined||value===null)&&row.earliestViableTurn===null&&row.typicalViableTurn===null&&(!row.timeline||!row.timeline.length):measurements.every(value=>value!==null);
+ });
+}
+
 export const playerAnalysisReportV2Schema = z.strictObject({
   schemaVersion: z.literal("PlayerAnalysisReportV2@1"),
-  nodeVersion: z.enum(["2.1.0", "2.2.0", "2.3.0"]),
-  reportVersion: z.enum(["2.2.0", "2.3.0"]),
+  nodeVersion: z.enum(["2.1.0", "2.2.0", "2.3.0", "2.4.0", "2.5.0"]),
+  reportVersion: z.enum(["2.2.0", "2.3.0", "2.4.0", "2.5.0"]),
   visibility: z.literal("player-safe"),
   locale: z.literal("en-US"),
   deckOverview: z.strictObject({
@@ -909,7 +919,7 @@ export const playerAnalysisReportV2Schema = z.strictObject({
     modificationsRequireReanalysis: z.literal(true),
     notes: z.array(nonEmptyText),
   }),
-});
+}).refine(value=>(value.nodeVersion==="2.5.0")===(value.reportVersion==="2.5.0")&&measurementScopeMatches([...value.gamePlan.paths.map(path=>path.feasibility),...value.mechanismsAndCombos.confirmedCombos],value.nodeVersion==="2.5.0")&&(value.nodeVersion!=="2.5.0"||value.mechanismsAndCombos.deckWinLineReachability===undefined),"Report measurement scope and node version disagree");
 export type PlayerAnalysisReportV2 = z.infer<typeof playerAnalysisReportV2Schema>;
 
 export const assistantRosterCardSchema = z.strictObject({
@@ -962,7 +972,7 @@ export type AssistantGoalTarget = z.infer<typeof assistantGoalTargetSchema>;
 
 export const assistantAnalysisPackSchema = z.strictObject({
   schemaVersion: z.literal("AssistantAnalysisPack@1"),
-  nodeVersion: z.enum(["1.1.0", "1.2.0", "1.3.0"]),
+  nodeVersion: z.enum(["1.1.0", "1.2.0", "1.3.0", "1.4.0", "1.5.0", "1.6.0", "1.7.0", "1.8.0", "1.9.0", "1.10.0", "1.11.0", "1.12.0", "1.13.0", "1.14.0", "1.15.0", "1.16.0", "1.17.0", "1.18.0", "1.19.0", "1.20.0", "1.21.0", "1.22.0", "1.23.0", "1.24.0", "1.25.0","1.26.0","1.27.0","1.28.0","1.29.0","1.30.0","1.31.0","1.32.0","1.33.0","1.34.0","1.35.0"]),
   visibility: z.literal("player-safe"),
   unlockGuard: z.strictObject({
     snapshotId: nonEmptyText,
@@ -993,6 +1003,7 @@ export const assistantAnalysisPackSchema = z.strictObject({
     activeTwoCardComboCount: nonNegInt,
     confidenceLevel: evidenceConfidenceAssessmentV2Schema.shape.level,
     confidenceScore: unitInterval,
+    confidenceSummary: nonEmptyText.optional(),
   }),
   retainedMechanisms: z.strictObject({
     roleTotals: z.array(z.strictObject({
@@ -1020,7 +1031,7 @@ export const assistantAnalysisPackSchema = z.strictObject({
       prerequisiteBucket: comboPrerequisiteBucketSchema.optional(),
       earliestViableTurn: positiveInt.nullable(),
       typicalViableTurn: positiveInt.nullable(),
-      turn7JointProbability: unitInterval,
+      turn7JointProbability: unitInterval.nullable(),
       sharedBottleneckCards: z.array(resolvedCardRefSchema),
     })),
     antiSynergyClusters: z.array(reportAntiSynergyHighlightSchema),
@@ -1051,7 +1062,7 @@ export const assistantAnalysisPackSchema = z.strictObject({
     forbidInternalScoreReferences: z.literal(true),
   }),
   versions: reviewEvaluationPublicSummarySchema.shape.versions,
-});
+}).refine(value => (["1.5.0","1.6.0","1.7.0","1.8.0","1.9.0","1.10.0", "1.11.0", "1.12.0", "1.13.0", "1.14.0", "1.15.0", "1.16.0", "1.17.0", "1.18.0", "1.19.0", "1.20.0", "1.21.0", "1.22.0", "1.23.0", "1.24.0", "1.25.0","1.26.0","1.27.0","1.28.0","1.29.0","1.30.0","1.31.0","1.32.0","1.33.0","1.34.0","1.35.0"].includes(value.nodeVersion)) === Boolean(value.assessmentSummary.confidenceSummary), "Assistant support summary and node version disagree").refine(value=>measurementScopeMatches([...value.feasibilityProfile.paths.map(path=>path.feasibility),...value.retainedMechanisms.confirmedCombos],["1.16.0","1.17.0","1.18.0","1.19.0","1.20.0","1.21.0", "1.22.0", "1.23.0", "1.24.0", "1.25.0","1.26.0","1.27.0","1.28.0","1.29.0","1.30.0","1.31.0","1.32.0","1.33.0","1.34.0","1.35.0"].includes(value.nodeVersion)),"Assistant measurement scope and node version disagree");
 export type AssistantAnalysisPack = z.infer<typeof assistantAnalysisPackSchema>;
 
 export const deckVersionDiffV2Schema = z.strictObject({
@@ -1102,7 +1113,7 @@ export type DeckVersionDiffV2 = z.infer<typeof deckVersionDiffV2Schema>;
 
 export const module4HandoffSchema = z.strictObject({
   schemaVersion: z.literal("Module4Handoff@1"),
-  nodeVersion: z.enum(["1.1.0", "1.2.0"]),
+  nodeVersion: z.enum(["1.1.0", "1.2.0", "1.3.0", "1.4.0", "1.5.0", "1.6.0", "1.7.0", "1.8.0", "1.9.0", "1.10.0", "1.11.0", "1.12.0", "1.13.0", "1.14.0", "1.15.0", "1.16.0", "1.17.0", "1.18.0", "1.19.0", "1.20.0", "1.21.0", "1.22.0", "1.23.0", "1.24.0","1.25.0","1.26.0","1.27.0","1.28.0","1.29.0","1.30.0","1.31.0","1.32.0","1.33.0","1.34.0","1.35.0"]),
   visibility: z.literal("player-safe"),
   snapshotId: nonEmptyText,
   snapshotHash: sha256Schema,

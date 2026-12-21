@@ -12,6 +12,7 @@ import {
   NodeExecutionError,
   analysisIssueSchema,
   nodeManifestSchema,
+  nodeCacheDependenciesSchema,
   nodeResultSchema,
   type AnalysisClaim,
   type AnalysisIssue,
@@ -183,11 +184,21 @@ function assertJsonSerializable(nodeId: string, value: unknown): void {
   }
 }
 
+/** Hash declared immutable policies separately from caller-supplied versions. */
+export function bindNodeCacheDependencies(contents: Record<string, unknown>) {
+  return nodeCacheDependenciesSchema.parse({
+    schemaVersion: "NodeCacheDependencies@1",
+    contentHashes: Object.fromEntries(Object.entries(contents).map(([name, content]) =>
+      [name, createWorkflowContentHash(content)])),
+  });
+}
+
 export function createNodeCacheKey(input: {
   nodeId: string;
   nodeVersion: string;
   input: unknown;
   dependencies: Record<string, string>;
+  contentDependencies?: NodeManifest["cacheDependencies"];
 }): string {
   return createWorkflowContentHash(input);
 }
@@ -711,6 +722,7 @@ export async function executeWorkflow(
         nodeVersion: node.manifest.version,
         input: rawInput,
         dependencies,
+        ...(node.manifest.cacheDependencies ? { contentDependencies: node.manifest.cacheDependencies } : {}),
       });
       const started = services.clock.now();
       const cached = replayAncestors.has(nodeId) ? replayResults.get(nodeId) : undefined;
@@ -737,6 +749,13 @@ export async function executeWorkflow(
                 cachedInputHash: cached.inputHash,
                 currentInputHash: inputHash,
               },
+            });
+          }
+          if (createWorkflowContentHash(cached.contentDependencies ?? null)
+            !== createWorkflowContentHash(node.manifest.cacheDependencies ?? null)) {
+            throw new NodeExecutionError({
+              nodeId, code: "REPLAY_POLICY_IDENTITY_MISMATCH", severity: "error",
+              message: "Replay policy content receipt differs from the current node's declared dependencies.",
             });
           }
           const replay = nodeResultSchema(node.outputSchema).safeParse(cached);
@@ -823,6 +842,7 @@ export async function executeWorkflow(
             cache: "miss",
           },
           dependencies,
+          ...(node.manifest.cacheDependencies ? { contentDependencies: node.manifest.cacheDependencies } : {}),
         }) as NodeResult<Record<string, unknown>>;
         sequence += 1;
         await persistCheckpoint({ runId, sequence, result }, nodeId);
@@ -878,6 +898,7 @@ export async function executeWorkflow(
             cache: "bypass",
           },
           dependencies,
+          ...(node.manifest.cacheDependencies ? { contentDependencies: node.manifest.cacheDependencies } : {}),
         }) as NodeResult<Record<string, unknown>>;
         sequence += 1;
         await persistCheckpoint({ runId, sequence, result }, nodeId);

@@ -1,9 +1,9 @@
 import { z } from "zod";
+import { createWorkflowContentHash as hash } from "@/lib/workflow/content-hash";
 
-/** Research-only observed-state decision algebra; not a card compiler, game simulator or workflow node. */
+/** Exact observed-state decision algebra. Source compilation and game-rule coverage remain separate responsibilities. */
 const id = z.string().min(1).max(160);
-const modelSchema = z.object({
-  schemaVersion: z.literal("FiniteObservedDecision@1"), origin: z.literal("derived-mutation"), semantics: z.literal("observed-state-chance-dag"),
+const graphBodySchema = z.object({
   root: id, routeIds: z.array(id).min(1).max(32), objectiveRouteIds: z.array(id).min(1).max(32),
   nodes: z.array(z.discriminatedUnion("kind", [
     z.object({ id, kind: z.literal("terminal"), achievedRouteIds: z.array(id).max(32) }).strict(),
@@ -12,6 +12,15 @@ const modelSchema = z.object({
   ])).min(1).max(10000),
   budget: z.object({ maximumStates: z.number().int().min(1).max(10000), maximumEdges: z.number().int().min(1).max(50000), maximumArithmeticOperations: z.number().int().min(1).max(1000000), maximumIntegerBits: z.number().int().min(1).max(32768) }).strict(),
 }).strict();
+const modelSchema = graphBodySchema.extend({
+  schemaVersion: z.literal("FiniteObservedDecision@1"), origin: z.literal("derived-mutation"), semantics: z.literal("observed-state-chance-dag"),
+}).strict();
+const sourceBoundModelSchema = graphBodySchema.extend({
+  schemaVersion: z.literal("FiniteObservedDecision@2"), origin: z.literal("source-bound-compiler"), semantics: z.literal("observed-state-chance-dag"),
+  compilerInputHash: z.string().regex(/^[a-f0-9]{64}$/), compilerVersion: z.string().min(1),
+  programHashes: z.array(z.string().regex(/^[a-f0-9]{64}$/)).min(1).refine(values => new Set(values).size === values.length),
+}).strict();
+export const sourceBoundDecisionSchema = sourceBoundModelSchema;
 export class FiniteDecisionError extends Error {
   constructor(readonly code: string, message: string) { super(`${code}: ${message}`); this.name = "FiniteDecisionError"; }
 }
@@ -31,10 +40,8 @@ function fail(code: string, message: string): never { throw new FiniteDecisionEr
 function unique(values: string[], label: string) { if (new Set(values).size !== values.length) fail("DECISION_INPUT_INVALID", `Duplicate ${label}.`); }
 
 /** Bellman max is outside each action's future expectation, never inside future worlds. */
-export function solveFiniteDecision(raw: unknown) {
-  const parsed = modelSchema.safeParse(raw);
-  if (!parsed.success) fail("DECISION_INPUT_INVALID", parsed.error.message);
-  const input = parsed.data, nodes = new Map(input.nodes.map((node) => [node.id, node]));
+function evaluateDecision(input: z.infer<typeof graphBodySchema>) {
+  const nodes = new Map(input.nodes.map((node) => [node.id, node]));
   unique(input.nodes.map((node) => node.id), "node identities"); unique(input.routeIds, "route identities"); unique(input.objectiveRouteIds, "objective identities");
   if (!nodes.has(input.root) || input.objectiveRouteIds.some((route) => !input.routeIds.includes(route))) fail("DECISION_INPUT_INVALID", "Unknown root or objective route.");
   if (nodes.size > input.budget.maximumStates) fail("DECISION_STATE_BUDGET", "State budget exceeded; no result.");
@@ -105,10 +112,36 @@ export function solveFiniteDecision(raw: unknown) {
   const result = values.get(input.root)!;
   if (result.objective.n > result.objective.d || result.routes.some((value) => value.n > value.d)) fail("DECISION_MASS_INVALID", "Probability mass exceeded one.");
   return {
-    schemaVersion: "FiniteObservedDecisionResult@1" as const, origin: "derived-mutation" as const,
     objectiveProbability: exported(result.objective), routeProbabilities: input.routeIds.map((routeId, index) => ({ routeId, probability: exported(result.routes[index]) })),
     policy: [...chosen].filter(([id]) => active.has(id)).sort(([a], [b]) => a.localeCompare(b)).map(([nodeId, action]) => ({ nodeId, actionId: action.actionId })),
     statistics: { states: nodes.size, edges, arithmeticOperations: operations },
-    limitations: ["Abstract observed-state DAG only. A future card compiler must prove that decision state contains no unobserved future information.", "All route probabilities share the policy selected for the declared union objective; they are not separately optimized marginals.", "No card mechanics, opponent model, production node, score or predicted winning turn is inferred."],
+
+  };
+}
+
+/** Historical research contract; neither input nor output is upgraded implicitly. */
+export function solveFiniteDecision(raw: unknown) {
+  const parsed = modelSchema.safeParse(raw);
+  if (!parsed.success) fail("DECISION_INPUT_INVALID", parsed.error.message);
+  return {
+    schemaVersion: "FiniteObservedDecisionResult@1" as const, origin: "derived-mutation" as const,
+    ...evaluateDecision(parsed.data),
+    limitations: ["Abstract observed-state DAG only. A future card compiler must prove that decision state contains no unobserved future information.", "All route probabilities share the policy selected for the declared union objective; they are not separately optimized marginals.", "No card mechanics, opponent model, production node, score or predicted winning turn is inferred."]
+  };
+}
+
+/** Solve a newly compiled graph with explicit identity; this does not certify
+ * the compiler's rules or make a workflow/provider acceptance claim. */
+export function solveSourceBoundDecision(raw: unknown) {
+  const parsed = sourceBoundModelSchema.safeParse(raw);
+  if (!parsed.success) fail("DECISION_INPUT_INVALID", parsed.error.message);
+  const input = parsed.data;
+  return {
+    schemaVersion: "SourceBoundDecisionResult@1" as const, executionKind: "deterministic-rule-model" as const,
+    compilerInputHash: input.compilerInputHash, compilerVersion: input.compilerVersion, programHashes: input.programHashes,
+    graphHash: hash(input), ...evaluateDecision(input),
+    limitations: ["Exact probabilities for the declared observed-state graph only; rule bindings and observation validity must be established by its compiler.",
+      "All marginal events use the same policy selected for the union objective; no independence assumption is introduced.",
+      "This arithmetic result is not a workflow Gate, provider certification, score or predicted winning turn."],
   };
 }

@@ -197,6 +197,10 @@ export type ManaEarlyDrawInput = {
   readyTurn?: number;
   /** For one-shot draw (repeatable=false): estimated cards drawn (1 = cantrip, >=2 = burst draw). Defaults to 1. */
   expectedOneShotCards?: number;
+  /** Explicit hand-mode mana payment. Zero is payable without a land. */
+  activationMana?: number;
+  /** A cycled land cannot also be played in the same land-drop simulation. */
+  consumesLandOption?: boolean;
 };
 
 function isBounceLand(card: SnapshotCard): boolean {
@@ -1780,12 +1784,13 @@ export function analyzeManaV2(
 
       let expectedExtraDraws = 0;
       for (const eng of earlyDrawEngines) {
-        if (eng.oracleId === card.oracleId) continue;
+        if (eng.oracleId === card.oracleId || eng.consumesLandOption || (eng.activationMana !== undefined && eng.zone === "command")) continue;
         const readyTurn = Math.max(1, Math.ceil(eng.readyTurn ?? eng.manaValue));
         if (readyTurn >= turn) continue;
         const drawWindow = Math.min(pop, 6 + readyTurn);
         const drawProb = eng.zone === "command" ? 1 : hypergeometricAtLeast(pop, eng.quantity, drawWindow, 1);
-        const castProb = hypergeometricAtLeast(pop, totalLandSources, drawWindow, readyTurn);
+        const manaRequired = eng.activationMana ?? readyTurn;
+        const castProb = manaRequired === 0 ? 1 : hypergeometricAtLeast(pop, totalLandSources, drawWindow, manaRequired);
         const pActive = Math.min(1, drawProb * castProb);
         const contentionFactor = rampContentionFactorAtTurn(readyTurn);
         const extraCards = eng.repeatable

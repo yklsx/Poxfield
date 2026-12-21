@@ -188,6 +188,9 @@ export type CardAttributeEntry = z.infer<typeof cardAttributeEntrySchema>;
 
 /** Legacy 5-role entry shape consumed by extractFineRolesV3. */
 export type LegacyRoleSignal = {
+  roleId?: string;
+  locator?: string;
+  definitionId?: string;
   oracleId: string;
   zone: "main" | "command";
   quantity: number;
@@ -442,6 +445,9 @@ export function computeMoxfieldCardTypeBreakdown(cardFacts: readonly CardFactPro
 export function extractFineRolesV3(params: {
   cardFacts: readonly CardFactProfile[];
   legacyRoles: readonly LegacyRoleSignal[];
+  replacementDrawIds?: ReadonlySet<string>;
+  boundEffects?: ReadonlyArray<{ oracleId: string; definitionId: string; locator: string;
+    effect: string; repeatable: boolean }>;
   manaProducers: readonly ProducerSignal[];
   costReductions: readonly CostReductionSignal[];
 }): {
@@ -497,6 +503,19 @@ export function extractFineRolesV3(params: {
     }
   };
 
+  const boundByInstruction = new Map<string, string>();
+  for (const bound of params.boundEffects ?? []) {
+    const fact = factByOracle.get(bound.oracleId);
+    if (!fact) throw new Error("Role effect has no card fact: " + bound.oracleId);
+    boundByInstruction.set(JSON.stringify([bound.oracleId, bound.definitionId, bound.locator]), bound.effect);
+    const mapped: Record<string, FineRole> = {
+      reanimation: "reanimator", "player-protection": "protection-evasion", selection: "card-selection", "activation-lock": "stax",
+      "exile-access": "impulse-draw", "top-library-access": "topdeck-play", "stack-redirection": "stack-redirect",
+    };
+    const fineRole = mapped[bound.effect];
+    if (fineRole) add(fact, fineRole, { repeatable: bound.repeatable, evidenceSource: "capability-role" });
+  }
+  const handCantrips = new Set<string>();
   // 1. Lift verified B-01 capability roles directly into fine roles.
   for (const r of params.legacyRoles) {
     if (r.status === "unresolved") continue;
@@ -504,8 +523,17 @@ export function extractFineRolesV3(params: {
     if (!fact) continue;
     const text = fullCardText(fact);
 
+    const bound = boundByInstruction.get(JSON.stringify([r.oracleId, r.definitionId, r.locator]));
+    if (bound === "timing-permission" && r.role === "draw-selection") continue;
+    if (bound === "stack-displacement" && r.role === "interaction") continue;
+    if (bound === "reanimation" && r.subRole === "graveyard-hate") continue;
+    if (bound === "evasion" && r.subRole === "stax-lock") continue;
+
     if (r.role === "draw-selection") {
-      if (r.subRole === "card-selection") {
+      if (r.roleId && params.replacementDrawIds?.has(r.roleId)) {
+        handCantrips.add(r.oracleId);
+        add(fact, "cantrip", { evidenceSource: "capability-role" });
+      } else if (r.subRole === "card-selection") {
         add(fact, "card-selection", { repeatable: r.repeatable, evidenceSource: "capability-role" });
       } else if (/\bdiscard(?:s)?\s+(?:their|your|all\s+cards\s+in\s+their)\s+hand\b[^.\n]*\bdraw\b/i.test(text)) {
         add(fact, "wheel", { repeatable: r.repeatable, evidenceSource: "capability-role" });
@@ -711,11 +739,13 @@ export function extractFineRolesV3(params: {
     if (
       !land &&
       (textLines.some((line) =>
+        !(params.boundEffects && /\bdraw\b[^.\n]*\bunless\b|\bmay pay\b[^\n]*\bdraw\b/i.test(line)) && (
         (/\bunless\s+(?:that\s+player|they|its\s+controller)\s+pays?\s+\{[^}]+\}/i.test(line)
           && !/\bcounter\s+target\b[^.\n]*\bunless\b/i.test(line))
         || /\b(?:that|the)\s+(?:player|opponent)\s+may\s+pay\s+\{[^}]+\}\.\s+if\s+(?:that|the)\s+(?:player|opponent)\s+doesn['’]t\b/i.test(line)
         || (/\b(?:spells?|activated\s+abilities)\b[^.\n]*\bcost(?:s)?\s+\{[^}]+\}\s+more\b/i.test(line) && !/\bthis\s+spell\s+costs?\b/i.test(line))
-        || /\bcosts?\s+(?:at\s+least\s+)?three\s+mana\s+to\s+cast\b/i.test(line),
+        || /\bcosts?\s+(?:at\s+least\s+)?three\s+mana\s+to\s+cast\b/i.test(line)
+        )
       ))
     ) {
       add(fact, "taxes", { repeatable: true });
@@ -984,7 +1014,9 @@ export function extractFineRolesV3(params: {
     .map((acc) => {
       const majorCategory = FINE_ROLE_TO_MAJOR[acc.fineRole];
       const fact = factByOracle.get(acc.oracleId);
-      const structuralTraits = fact
+      const structuralTraits = acc.fineRole === "cantrip" && handCantrips.has(acc.oracleId)
+        ? { timing: "instant-speed", agency: "self-contained", drawQuality: "blind-draw", cardsToHand: 1 }
+        : fact
         ? deriveRoleStructuralTraits({
             fact,
             text: fullCardText(fact),

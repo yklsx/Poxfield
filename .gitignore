@@ -147,3 +147,17 @@ data/
 /.workbuddy/
 # Tool that imports the private player deck bundle (lists private deck metadata).
 /scripts/import-private-deck-corpus.ts
+
+# Local card data, generated semantic artifacts and private audit inputs.
+/scripts/audit-role-evidence.ts
+/src/modules/deck-analysis/01-basic-analysis/*-fixture.json
+/src/modules/deck-analysis/03-review-and-evaluation/__tests__/*-fixture.json
+/src/modules/deck-analysis/01-basic-analysis/draw-choice-reference-fixture.json
+/src/modules/deck-analysis/03-review-and-evaluation/__tests__/scheduled-draw-fixture.json
+
+/src/modules/deck-analysis/03-review-and-evaluation/__tests__/attachment-draw-fixture.json
+
+/src/modules/deck-analysis/03-review-and-evaluation/__tests__/benefit-consumption-fixture.json
+
+/src/modules/deck-analysis/03-review-and-evaluation/__tests__/equipment-protection-fixture.json
+/src/modules/deck-analysis/03-review-and-evaluation/__tests__/equipment-source-fixture.json

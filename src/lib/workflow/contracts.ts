@@ -4,6 +4,13 @@ const versionSchema = z.string().min(1);
 const sha256Schema = z.string().regex(/^[a-f0-9]{64}$/);
 const isoDateSchema = z.string().datetime({ offset: true });
 
+/** Internal policy content identity. Omitted on historical manifests/results. */
+export const nodeCacheDependenciesSchema = z.strictObject({
+  schemaVersion: z.literal("NodeCacheDependencies@1"),
+  contentHashes: z.record(z.string().min(1), sha256Schema)
+    .refine(value => Object.keys(value).length > 0, "At least one declared content hash is required."),
+});
+
 export const nodeManifestSchema = z.object({
   nodeId: z.string().min(1),
   version: versionSchema,
@@ -13,6 +20,7 @@ export const nodeManifestSchema = z.object({
   outputSchema: z.string().min(1),
   dependencies: z.array(z.string().min(1)),
   cachePolicy: z.string().min(1),
+  cacheDependencies: nodeCacheDependenciesSchema.optional(),
   timeoutMs: z.number().int().positive(),
   failurePolicy: z.literal("abort-workflow"),
   owner: z.string().min(1),
@@ -274,6 +282,7 @@ const nodeResultBaseSchema = z.object({
   issues: z.array(analysisIssueSchema),
   metrics: nodeMetricsSchema,
   dependencies: z.record(z.string(), z.string()),
+  contentDependencies: nodeCacheDependenciesSchema.optional(),
 });
 
 export function nodeResultSchema<T extends z.ZodType>(outputSchema: T) {

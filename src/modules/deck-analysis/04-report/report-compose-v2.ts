@@ -1,6 +1,7 @@
+const reportedPercent=(value:number|null,digits=1)=>value===null?"unquantified":`${(value*100).toFixed(digits)}%`;
 import { createWorkflowContentHash as hash } from "@/lib/workflow/content-hash";
 import type { NodeManifest } from "@/lib/workflow/contracts";
-import type { BasicAnalysisHandoffV7 } from "../01-basic-analysis/basic-v2";
+import type { RoleAwareBasicHandoff as BasicAnalysisHandoffV7 } from "../01-basic-analysis/basic-v2";
 import {
   classifyFastManaLand,
   computeManaCostMv,
@@ -161,6 +162,8 @@ function formatBracketRuleLabel(rule: string): string {
     case "game-changers-4-plus": return "4+ Official Game Changers";
     case "game-changers-1-to-3": return "1–3 Official Game Changers";
     case "two-card-combo-early": return "Early 2-Card Infinite Combo";
+    case "two-card-combo-setup-early": return "2-Card Combo (Conditional Early Setup)";
+    case "two-card-combo-window-unquantified": return "2-Card Combo (Timing Unquantified)";
     case "two-card-combo-late": return "Late-Game 2-Card Infinite Combo";
     case "spellbook-combo-bracket-4": return "Bracket 4 Combo (Spellbook Ruthless)";
     case "spellbook-combo-bracket-3": return "Bracket 3 Combo (Spellbook Powerful/Spicy)";
@@ -501,6 +504,7 @@ export function buildEnrichedGamePlanPaths(
   reviewHandoff: ReviewEvaluationHandoff,
   resolveMany: (oracleIds: readonly string[], contextLabel: string) => ResolvedCardRef[],
 ): EnrichedGamePlanPath[] {
+  const conditionalSetup=Boolean(reviewHandoff.internal.featureVector.readinessConsumption);
   const feasById = new Map(reviewHandoff.internal.jointFeasibility.pathFeasibilities.map((p) => [p.targetId, p]));
   return reviewHandoff.publicSummary.finalPlan.paths
     .filter((p) => p.verdict !== "rejected")
@@ -522,18 +526,18 @@ export function buildEnrichedGamePlanPaths(
         keySlots: resolveMany(path.keySlotOracleIds, `plan-path:keySlots:${path.claimId}`),
         evidenceCards: resolveMany(path.evidenceOracleIds, `plan-path:evidence:${path.claimId}`),
         feasibility: {
-          status: feas.status,
-          earliestViableTurn: feas.earliestViableTurn,
-          typicalViableTurn: feas.typicalViableTurn,
-          turn5JointProbability: feas.turn5JointProbability,
-          turn7JointProbability: feas.turn7JointProbability,
-          turn10JointProbability: feas.turn10JointProbability,
-          commanderTaxFragility: feas.commanderTaxImpact.fragilityScore,
-          commanderTaxBaseline: feas.commanderTaxImpact.baselineTurnOnCurve,
-          commanderTaxAfterOneRemoval: feas.commanderTaxImpact.afterOneRemoval,
-          commanderTaxAfterTwoRemovals: feas.commanderTaxImpact.afterTwoRemovals,
-          blockingFactors: [...feas.blockingFactors],
-          timeline: feas.timeline.map((pt) => ({
+          status: conditionalSetup?(path.verdict==="accepted"?"conditional-feasible":"inactive"):feas.status,
+          earliestViableTurn: conditionalSetup?null:feas.earliestViableTurn,
+          typicalViableTurn: conditionalSetup?null:feas.typicalViableTurn,
+          turn5JointProbability: conditionalSetup?null:feas.turn5JointProbability,
+          turn7JointProbability: conditionalSetup?null:feas.turn7JointProbability,
+          turn10JointProbability: conditionalSetup?null:feas.turn10JointProbability,
+          commanderTaxFragility: conditionalSetup?null:feas.commanderTaxImpact.fragilityScore,
+          commanderTaxBaseline: conditionalSetup?null:feas.commanderTaxImpact.baselineTurnOnCurve,
+          commanderTaxAfterOneRemoval: conditionalSetup?null:feas.commanderTaxImpact.afterOneRemoval,
+          commanderTaxAfterTwoRemovals: conditionalSetup?null:feas.commanderTaxImpact.afterTwoRemovals,
+          blockingFactors: conditionalSetup?["Setup access is assessed conditionally; full route execution and disruption frequency are not quantified."]:[...feas.blockingFactors],
+          timeline: conditionalSetup?[]:feas.timeline.map((pt) => ({
             turn: pt.turn,
             acquisitionProbability: pt.acquisitionProbability,
             manaProbability: pt.manaProbability,
@@ -561,13 +565,13 @@ export function computeBracketAdjustmentLevers(
     rules: readonly string[];
     label: string;
   };
-  const hasEarlyTwoCardRule = objectiveHits.some((h) => h.rule === "two-card-combo-early");
+  const hasEarlyTwoCardRule = objectiveHits.some((h) => (h.rule === "two-card-combo-early" || h.rule === "two-card-combo-setup-early"));
   const hasLateTwoCardRule = objectiveHits.some((h) => h.rule === "two-card-combo-late");
   const groups: LeverGroup[] = [
     { category: "game-changers", rules: ["game-changers-1-to-3", "game-changers-4-plus"], label: "Game Changer(s)" },
     {
       category: hasEarlyTwoCardRule ? "early-two-card-combos" : "bracket-4-combos",
-      rules: ["two-card-combo-early", "spellbook-combo-bracket-4"],
+      rules: ["two-card-combo-early", "two-card-combo-setup-early", "spellbook-combo-bracket-4"],
       label: hasEarlyTwoCardRule ? "Bracket 4 combo piece(s)" : "Bracket 4 multi-card combo piece(s)",
     },
     {
@@ -575,6 +579,7 @@ export function computeBracketAdjustmentLevers(
       rules: ["two-card-combo-late", "spellbook-combo-bracket-3"],
       label: hasLateTwoCardRule ? "Bracket 3 combo piece(s)" : "Bracket 3 multi-card combo piece(s)",
     },
+    ...(objectiveHits.some(hit=>hit.rule==="two-card-combo-window-unquantified")?[{category:(objectiveHits.some(hit=>hit.rule==="two-card-combo-window-unquantified"&&hit.minimumBracket>=4)?"bracket-4-combos":"bracket-3-combos") as LeverGroup["category"],rules:["two-card-combo-window-unquantified"],label:"classified combo piece(s); completion timing unquantified"}]:[]),
     { category: "extra-turns", rules: ["extra-turn", "extra-turn-chaining"], label: "extra-turn card(s)" },
     { category: "mass-land-denial", rules: ["mass-land-denial"], label: "mass land denial card(s)" },
     { category: "cedh-metagame-profile", rules: ["cedh-metagame-profile"], label: "cEDH fast-mana / Game Changer core" },
@@ -1403,13 +1408,14 @@ function buildDimensionExplanations(
   manaBase: ManaBaseDeepDive,
   roles: FunctionalRoleBreakdown,
   confirmedCombosCount: number,
+  roleAware: boolean,
 ): DimensionExplanation[] {
   const f = reviewHandoff.internal.featureVector.features;
   const dims = reviewHandoff.publicSummary.powerAssessment.dimensions;
   const protectionCardCount = roles.interaction.cards.filter(
     (c) => c.subRoles.includes("counterspell") || c.subRoles.includes("protection"),
   ).length;
-  const reach = reviewHandoff.internal.jointFeasibility.deckWinLineReachability;
+  const reach = reviewHandoff.internal.featureVector.readinessConsumption?undefined:reviewHandoff.internal.jointFeasibility.deckWinLineReachability;
   const reachDriver =
     reach && reach.mergedFamilyCount > 0
       ? `; whole-deck verified win-line reachability: ${reach.earliestAnyWinLineTurn ? `earliest T${reach.earliestAnyWinLineTurn}` : "late"}${reach.typicalAnyWinLineTurn ? ` / typical T${reach.typicalAnyWinLineTurn}` : ""} across ${reach.mergedFamilyCount} merged family/families`
@@ -1481,6 +1487,38 @@ function buildDimensionExplanations(
     },
   ];
 
+  if (roleAware) {
+    const protectionNeedsContext = reviewHandoff.internal.featureVector.roleSummary?.roleCoverage?.uses.some(use =>
+      use.kind === "protection-mode" && !use.quantified) ?? true;
+    const playerDrivers: Record<DimensionExplanation["dimension"], string[]> = {
+      speed: [
+        `Average nonland mana value: ${manaBase.averageNonlandManaValue.toFixed(2)} (median ${manaBase.medianNonlandManaValue.toFixed(2)})`,
+        `Fast mana / acceleration: ${manaBase.accelerationProfile.fastManaZeroOneMvCount} card(s)`,
+      ],
+      consistency: [
+        `Card draw/selection suite: ${roles.drawAndAdvantage.totalOracles} cards (${roles.drawAndAdvantage.repeatableOracles} repeatable, ${roles.drawAndAdvantage.commandZoneDrawEngines.length} in command zone)`,
+        `Tutor and recovery cards: ${roles.tutorsAndRecursion.totalRoleOracles}; each ability retains its target, cost and destination requirements.`,
+      ],
+      interaction: [
+        `Interaction cards: ${roles.interaction.totalOracles}`,
+        `Identified interaction types: ${roles.interaction.coveredAxes.map(formatSubRoleLabel).join(", ") || "none identified"}`,
+      ],
+      resilience: [
+        `Counterspell / protection suite: ${protectionCardCount} card(s)`,
+        `Recursion & tutor recovery pool: ${roles.tutorsAndRecursion.totalRoleOracles} card(s)`,
+        ...(protectionNeedsContext ? ["Some protection abilities require target or battlefield context before their benefit can be assessed; this does not establish an absence of protection."] : []),
+      ],
+      winConditionQuality: [
+        `Confirmed active combos: ${confirmedCombosCount}${reachDriver}`,
+        `Decisive non-combo closers: ${roles.decisiveNonComboClosers.map(card => card.card.name).join(", ") || "none detected"}`,
+      ],
+      resourcePressure: [
+        `Repeatable draw/selection cards: ${roles.drawAndAdvantage.repeatableOracles}; repeated benefits still depend on their costs and trigger conditions.`,
+        `Nonland mana producers: ${manaBase.landSummary.nonlandProducers}; one-shot and ongoing resources have different uses.`,
+      ],
+    };
+    return list.map(d => dimensionExplanationSchema.parse({ ...d, drivers: playerDrivers[d.dimension] }));
+  }
   return list.map((d) => dimensionExplanationSchema.parse(d));
 }
 
@@ -1508,6 +1546,7 @@ function buildRule0Brief(params: {
   power: PlayerAnalysisReportV2["assessments"]["power"];
   diagnostics: EnrichedDiagnostic[];
   maxWatchouts: number;
+  conditionalSetup?:boolean;
 }): Rule0Brief {
   const {
     deckName,
@@ -1554,14 +1593,14 @@ function buildRule0Brief(params: {
       ? `with ${confirmedCombos.length} individually active combo route(s) and ${deckWinLineReachability?.uniqueVerifiedRouteCount ?? confirmedCombos.length} total rules-verified route(s)${reachTurnNote}`
       : `with ${confirmedCombos.length} individually active combo route(s)`
     : "with no active infinite/deterministic combo routes";
-  const winWindowSummary = `${planSpeedTier[0].toUpperCase()}${planSpeedTier.slice(1)} deck pace: ${planTurnText}, ${comboTurnText}.`;
+  const winWindowSummary = params.conditionalSetup?"Setup access is assessed conditionally; full route completion timing and game-win odds are unquantified.":`${planSpeedTier[0].toUpperCase()}${planSpeedTier.slice(1)} deck pace: ${planTurnText}, ${comboTurnText}.`;
 
   const primaryPlanSummaries = paths.slice(0, 3).map((p) => {
     const turnNote = p.feasibility.typicalViableTurn !== null
       ? `typical T${p.feasibility.typicalViableTurn}`
       : p.feasibility.earliestViableTurn !== null
         ? `earliest T${p.feasibility.earliestViableTurn}`
-        : `T7 ${(p.feasibility.turn7JointProbability * 100).toFixed(0)}%`;
+        : `T7 ${reportedPercent(p.feasibility.turn7JointProbability,0)}`;
     return `${p.summary} [${formatFeasibilityStatusLabel(p.feasibility.status)}, ${turnNote}]`;
   });
 
@@ -1586,7 +1625,7 @@ function buildRule0Brief(params: {
       ? c.typicalViableTurn !== null
         ? `earliest T${c.earliestViableTurn} / typical T${c.typicalViableTurn}`
         : `earliest T${c.earliestViableTurn}`
-      : `T10 ${(c.turn10JointProbability * 100).toFixed(0)}%`;
+      : `T10 ${reportedPercent(c.turn10JointProbability,0)}`;
     const outletTag = c.outletCategory === "repeatable-resource-needs-outlet" ? ", resource loop — needs outlet" : "";
     return `${names} (${formatFeasibilityStatusLabel(c.feasibilityStatus)}, ${window}${outletTag})`;
   });
@@ -1805,6 +1844,7 @@ export function composePlayerReportV2(params: {
   const { resolve, resolveMany, deckOracleIds } = buildCardRefResolver(basic);
   const pub = reviewHandoff.publicSummary;
   const internal = reviewHandoff.internal;
+  const conditionalSetup=Boolean(internal.featureVector.readinessConsumption);
 
   const commanders = pub.commanders.map((c) => resolve(c.oracleId, "deckOverview.commanders"));
   const colorSet = new Set<string>();
@@ -1833,7 +1873,8 @@ export function composePlayerReportV2(params: {
     }),
   );
   const paths = buildEnrichedGamePlanPaths(reviewHandoff, resolveMany);
-  const diagnostics = enrichDiagnostics(internal.jointFeasibility.diagnostics, resolveMany);
+  const diagnostics = enrichDiagnostics(basic.schemaVersion === "BasicAnalysisHandoff@9"
+    ? pub.diagnostics : internal.jointFeasibility.diagnostics, resolveMany);
 
   // Index D-13 procedure details & overlap bottlenecks per route.
   const candidateById = new Map(advanced.knownCombos.retrieval.candidates.map((c) => [c.candidateId, c]));
@@ -1891,10 +1932,10 @@ export function composePlayerReportV2(params: {
 
     if (
       status?.finalVerdict !== "rejected" &&
-      disposition !== "unresolved-condition" &&
+      (conditionalSetup||disposition !== "unresolved-condition") &&
       disposition !== "rules-rejected" &&
       feas &&
-      (feas.status === "feasible" || feas.status === "conditional-feasible")
+      (conditionalSetup?status?.finalVerdict==="accepted":feas.status === "feasible" || feas.status === "conditional-feasible")
     ) {
       const t3 = feas.timeline.find((pt) => pt.turn === 3)?.jointProbability ?? 0;
       const sharedIds = [...(overlapByRouteId.get(route.routeId) ?? [])];
@@ -1914,15 +1955,15 @@ export function composePlayerReportV2(params: {
           steps,
           results,
           sharedBottleneckCards: resolveMany(sharedIds, `combo-bottlenecks:${route.routeId}`),
-          feasibilityStatus: feas.status,
-          earliestViableTurn: feas.earliestViableTurn,
-          typicalViableTurn: feas.typicalViableTurn,
-          turn3JointProbability: round4(t3),
-          turn5JointProbability: feas.turn5JointProbability,
-          turn7JointProbability: feas.turn7JointProbability,
-          turn10JointProbability: feas.turn10JointProbability,
-          blockingFactors: feas.blockingFactors.map(sanitizePlayerProse),
-          timeline: feas.timeline.map((pt) => ({
+          feasibilityStatus: conditionalSetup?"conditional-feasible":feas.status,
+          earliestViableTurn: conditionalSetup?null:feas.earliestViableTurn,
+          typicalViableTurn: conditionalSetup?null:feas.typicalViableTurn,
+          turn3JointProbability: conditionalSetup?null:round4(t3),
+          turn5JointProbability: conditionalSetup?null:feas.turn5JointProbability,
+          turn7JointProbability: conditionalSetup?null:feas.turn7JointProbability,
+          turn10JointProbability: conditionalSetup?null:feas.turn10JointProbability,
+          blockingFactors: conditionalSetup?["Rules are accepted; setup access does not establish a route execution probability or completion turn."]:feas.blockingFactors.map(sanitizePlayerProse),
+          timeline: conditionalSetup?[]:feas.timeline.map((pt) => ({
             turn: pt.turn,
             acquisitionProbability: pt.acquisitionProbability,
             manaProbability: pt.manaProbability,
@@ -1941,7 +1982,7 @@ export function composePlayerReportV2(params: {
               ? "low-probability-in-window"
               : "unresolved-outside-module3";
       const unresolvedGaps = (feas?.unresolvedGaps ?? []).map(sanitizePlayerProse);
-      const detail =
+      const detail = conditionalSetup?"The route is not accepted as a positive mechanism; no route execution odds are assigned.":
         exclusionReason === "rejected-in-review"
           ? "Rejected during rules and consistency review; excluded from active win lines."
           : exclusionReason === "unresolved-condition"
@@ -1963,14 +2004,14 @@ export function composePlayerReportV2(params: {
           isTwoCardCombo: isTrueTwoCard,
           ...(feas ? { manaThreshold: feas.manaThreshold } : {}),
           manaNeededText,
-          ...(feas ? { earliestViableTurn: feas.earliestViableTurn, typicalViableTurn: feas.typicalViableTurn } : {}),
+          ...(feas ? { earliestViableTurn: conditionalSetup?null:feas.earliestViableTurn, typicalViableTurn: conditionalSetup?null:feas.typicalViableTurn } : {}),
           prerequisites,
           steps,
           results,
           ...(unresolvedGaps.length > 0 ? { unresolvedGaps } : {}),
           ...(feas?.resolutionNote ? { resolutionNote: sanitizePlayerProse(feas.resolutionNote) } : {}),
-          turn7JointProbability: feas ? feas.turn7JointProbability : null,
-          turn10JointProbability: feas ? feas.turn10JointProbability : null,
+          turn7JointProbability: !conditionalSetup&&feas ? feas.turn7JointProbability : null,
+          turn10JointProbability: !conditionalSetup&&feas ? feas.turn10JointProbability : null,
           blockingFactors: feas ? feas.blockingFactors.map(sanitizePlayerProse) : [],
           detail,
         }),
@@ -1979,7 +2020,7 @@ export function composePlayerReportV2(params: {
   }
 
   // Resolve whole-deck winning-line reachability into player-safe card names.
-  const rawReachability = internal.jointFeasibility.deckWinLineReachability;
+  const rawReachability = conditionalSetup?undefined:internal.jointFeasibility.deckWinLineReachability;
   const deckWinLineReachability: ReportDeckWinLineReachability | undefined = rawReachability
     ? reportDeckWinLineReachabilitySchema.parse({
         precisionNote: rawReachability.precisionNote,
@@ -2167,7 +2208,7 @@ export function composePlayerReportV2(params: {
     .length;
   const hasFastWinClock =
     internal.jointFeasibility.planSpeedTier === "fast" ||
-    pub.bracketAssessment.hits.some((h) => h.rule === "two-card-combo-early");
+    pub.bracketAssessment.hits.some((h) => (h.rule === "two-card-combo-early" || h.rule === "two-card-combo-setup-early"));
 
   const bracketAssessment: PlayerAnalysisReportV2["assessments"]["bracket"] = {
     policySnapshotId: pub.bracketAssessment.policySnapshotId,
@@ -2208,6 +2249,7 @@ export function composePlayerReportV2(params: {
     manaBaseAnalysis,
     functionalRoles,
     confirmedCombos.length,
+    basic.schemaVersion === "BasicAnalysisHandoff@9",
   );
 
   const powerAssessment: PlayerAnalysisReportV2["assessments"]["power"] = {
@@ -2259,6 +2301,7 @@ export function composePlayerReportV2(params: {
   };
 
   const rule0Brief = buildRule0Brief({
+    conditionalSetup,
     deckName: pub.deckName,
     commanders,
     planSpeedTier: internal.jointFeasibility.planSpeedTier,
@@ -2428,8 +2471,8 @@ export function composePlayerReportV2(params: {
 
   const baseReport: Omit<PlayerAnalysisReportV2, "optionalNarrative"> = {
     schemaVersion: "PlayerAnalysisReportV2@1",
-    nodeVersion: P51_REPORT_V2_VERSION,
-    reportVersion: "2.3.0",
+    nodeVersion: conditionalSetup?"2.5.0":basic.schemaVersion === "BasicAnalysisHandoff@9" ? "2.4.0" : P51_REPORT_V2_VERSION,
+    reportVersion: conditionalSetup?"2.5.0":basic.schemaVersion === "BasicAnalysisHandoff@9" ? "2.4.0" : "2.3.0",
     visibility: "player-safe",
     locale: policy.locale,
     deckOverview: {
@@ -2948,7 +2991,7 @@ export function renderReportMarkdownV2(report: PlayerAnalysisReportV2): string {
         : "Late / Conditional";
     lines.push(`#### ${path.summary}`);
     lines.push(
-      `- **Status:** ${formatFeasibilityStatusLabel(path.feasibility.status)} | **Window:** ${turnStr} | **T5:** ${(path.feasibility.turn5JointProbability * 100).toFixed(1)}% | **T7:** ${(path.feasibility.turn7JointProbability * 100).toFixed(1)}% | **T10:** ${(path.feasibility.turn10JointProbability * 100).toFixed(1)}% | **Commander:** ${formatCommanderDependenceLabel(path.commanderDependence)} (Fragility ${(path.feasibility.commanderTaxFragility * 100).toFixed(1)}%, after 1/2 removals: ${(path.feasibility.commanderTaxAfterOneRemoval * 100).toFixed(0)}% / ${(path.feasibility.commanderTaxAfterTwoRemovals * 100).toFixed(0)}%)`,
+      `- **Status:** ${formatFeasibilityStatusLabel(path.feasibility.status)} | **Window:** ${turnStr} | **T5:** ${reportedPercent(path.feasibility.turn5JointProbability,1)} | **T7:** ${reportedPercent(path.feasibility.turn7JointProbability,1)} | **T10:** ${reportedPercent(path.feasibility.turn10JointProbability,1)} | **Commander:** ${formatCommanderDependenceLabel(path.commanderDependence)} (Fragility ${reportedPercent(path.feasibility.commanderTaxFragility,1)}, after 1/2 removals: ${reportedPercent(path.feasibility.commanderTaxAfterOneRemoval,0)} / ${reportedPercent(path.feasibility.commanderTaxAfterTwoRemovals,0)})`,
     );
     if (path.evidenceCards.length > 0) {
       lines.push(`- **Key Cards:** ${path.evidenceCards.map((c) => c.name).join(", ")}`);
@@ -3097,14 +3140,14 @@ export function renderReportMarkdownV2(report: PlayerAnalysisReportV2): string {
       const title = combo.components.map((c) => c.name).join(" + ");
       const turnText = combo.earliestViableTurn !== null
         ? `Earliest T${combo.earliestViableTurn}${combo.typicalViableTurn ? ` / Typical T${combo.typicalViableTurn}` : ""}`
-        : `T10 ${(combo.turn10JointProbability * 100).toFixed(1)}%`;
+        : `T10 ${reportedPercent(combo.turn10JointProbability,1)}`;
       const outletLabel = formatOutletCategoryLabel(combo.outletCategory);
       const bucketLabel = combo.prerequisiteBucket && combo.prerequisiteBucket !== "none"
         ? ` | **Prerequisite Class:** ${formatPrerequisiteBucketLabel(combo.prerequisiteBucket)}`
         : "";
       lines.push(`#### ${title}${combo.isTwoCardCombo ? " *(2-Card Combo)*" : ""}`);
       lines.push(
-        `- **Status:** ${formatFeasibilityStatusLabel(combo.feasibilityStatus)} | **Output Type:** ${outletLabel}${bucketLabel} | ${turnText} | **T3:** ${(combo.turn3JointProbability * 100).toFixed(1)}% | **T5:** ${(combo.turn5JointProbability * 100).toFixed(1)}% | **T7:** ${(combo.turn7JointProbability * 100).toFixed(1)}% | **T10:** ${(combo.turn10JointProbability * 100).toFixed(1)}% | **Mana:** ${combo.manaNeededText ?? `~${combo.manaThreshold}`} | **Tutor-Assisted Slots:** ${combo.tutorAssistedSlots}/${combo.components.length}`,
+        `- **Status:** ${formatFeasibilityStatusLabel(combo.feasibilityStatus)} | **Output Type:** ${outletLabel}${bucketLabel} | ${turnText} | **T3:** ${reportedPercent(combo.turn3JointProbability,1)} | **T5:** ${reportedPercent(combo.turn5JointProbability,1)} | **T7:** ${reportedPercent(combo.turn7JointProbability,1)} | **T10:** ${reportedPercent(combo.turn10JointProbability,1)} | **Mana:** ${combo.manaNeededText ?? `~${combo.manaThreshold}`} | **Tutor-Assisted Slots:** ${combo.tutorAssistedSlots}/${combo.components.length}`,
       );
       if (combo.resolutionNote) lines.push(`- **Note:** ${combo.resolutionNote}`);
       if (combo.results.length > 0) lines.push(`- **Results:** ${combo.results.join(", ")}`);

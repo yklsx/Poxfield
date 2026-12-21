@@ -25,8 +25,8 @@ const TABS: Array<{ id: ReportSectionTab; label: string }> = [
 
 const WHEEL_REDIRECT_DWELL_MS = 450;
 
-function pct(value: number): string {
-  return `${(value * 100).toFixed(1)}%`;
+function pct(value: number|null): string {
+  return value===null?"unquantified":`${(value * 100).toFixed(1)}%`;
 }
 
 function CardChip({
@@ -527,7 +527,7 @@ export default function AnalysisReportView({
               <div key={path.claimId} className="wb-report-group-block">
                 <GroupTrigger
                   groupId={`plan:${path.claimId}`}
-                  label={`${path.feasibility.status} · Typical ${path.feasibility.typicalViableTurn ? `T${path.feasibility.typicalViableTurn}` : "Late"} (T7 ${pct(path.feasibility.turn7JointProbability)})`}
+                  label={path.feasibility.turn7JointProbability===null?"Conditional setup; route timing unquantified":`${path.feasibility.status} · Typical ${path.feasibility.typicalViableTurn ? `T${path.feasibility.typicalViableTurn}` : "Late"} (T7 ${pct(path.feasibility.turn7JointProbability)})`}
                   oracleIds={path.evidenceCards.map((c) => c.oracleId)}
                   {...groupProps}
                 />
@@ -553,7 +553,7 @@ export default function AnalysisReportView({
                     {...groupProps}
                   />
                   <p className="wb-caption">
-                    {combo.feasibilityStatus} · Earliest {combo.earliestViableTurn ? `T${combo.earliestViableTurn}` : "Late"} · T7 {pct(combo.turn7JointProbability)}
+                    {combo.turn7JointProbability===null?"Rules accepted; route timing unquantified":`${combo.feasibilityStatus} · Earliest ${combo.earliestViableTurn ? `T${combo.earliestViableTurn}` : "Late"} · T7 ${pct(combo.turn7JointProbability)}`}
                     {combo.results.length > 0 ? ` · ${combo.results.slice(0, 2).join(", ")}` : ""}
                   </p>
                   <div className="wb-report-chip-list">

@@ -6,7 +6,7 @@ import { extractCardFactsV2 } from "@/modules/data-foundation/card-facts-v2";
 import { initialCardScoreWeightPolicy } from "@/modules/data-foundation/card-scores/contracts";
 import { summarizeCardScores } from "@/modules/data-foundation/card-scores/weighted";
 import { createBasicCardScores, scoreDeckInput, type BasicCardScores } from "../../01-basic-analysis/card-scores";
-import { basicAnalysisHandoffV7Schema, type BasicAnalysisHandoffV7 } from "../../01-basic-analysis/basic-v2";
+import { basicAnalysisHandoffV7Schema, type RoleAwareBasicHandoff as BasicAnalysisHandoffV7 } from "../../01-basic-analysis/basic-v2";
 import { projectStaticCharacteristicsV2 } from "../../01-basic-analysis/static-characteristics-v2";
 import { retrieveComboCandidatesV3 } from "../../02-advanced-analysis/combos/combo-v2";
 import { advancedAnalysisHandoffV4Schema, linkAdvancedCardScoresV2, type AdvancedAnalysisHandoffV4 } from "../../02-advanced-analysis/workflow-v2";

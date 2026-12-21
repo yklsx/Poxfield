@@ -858,3 +858,46 @@ describe("Module 1: 8x56 Role Taxonomy, Moxfield Types, CR 709.4/709.3a & M1 Ope
     expect(mana.manaValueProfile!.averageRulesNonlandMv).toBeGreaterThan(mana.manaValueProfile!.averageCastableNonlandMv);
   });
 });
+
+it("uses bound v4 instruction effects for reanimation, selection, and optional draw taxes", () => {
+  const reanimate = makeCardFact({ oracleId: "r", name: "Return" });
+  const select = makeCardFact({ oracleId: "s", name: "Selection" });
+  const tax = makeCardFact({ oracleId: "t", name: "Optional" });
+  tax.faces[0].oracleText = "Whenever an opponent casts a spell, you may draw a card unless that player pays {1}.";
+  const mandatory = makeCardFact({ oracleId: "m", name: "Additional cost" });
+  mandatory.faces[0].oracleText = "Spells your opponents cast cost {1} more to cast.";
+  const { fineRoles } = extractFineRolesV3({
+    cardFacts: [reanimate, select, tax, mandatory], legacyRoles: [], manaProducers: [], costReductions: [],
+    boundEffects: [
+      { oracleId: "r", definitionId: "r0", locator: "/abilities/0/instructions/0", effect: "reanimation", repeatable: false },
+      { oracleId: "s", definitionId: "s0", locator: "/abilities/0/instructions/0", effect: "selection", repeatable: true },
+      { oracleId: "s", definitionId: "s1", locator: "/abilities/1/instructions/0", effect: "player-protection", repeatable: false },
+    ],
+  });
+  expect(fineRoles.filter(r => r.oracleId === "r").map(r => r.fineRole)).toContain("reanimator");
+  expect(fineRoles.filter(r => r.oracleId === "s").map(r => r.fineRole)).toContain("card-selection");
+  expect(fineRoles.filter(r => r.oracleId === "s").map(r => r.fineRole)).toContain("protection-evasion");
+  expect(fineRoles.filter(r => r.oracleId === "t").map(r => r.fineRole)).not.toContain("taxes");
+  expect(fineRoles.filter(r => r.oracleId === "m").map(r => r.fineRole)).toContain("taxes");
+});
+
+
+describe("role effectiveness policy", () => {
+  it("keeps clean removal, broad wipes, hard counters, and multi-object protection distinct", async () => {
+    const { evaluateRoleUnits } = await import("./role-effectiveness-policy");
+    const units = (channel: Parameters<typeof evaluateRoleUnits>[0], mana: number, scope: number, quality: number) =>
+      evaluateRoleUnits(channel, { mana, scope, quality, repeatable: false, instant: true });
+    expect(units("spot-removal", 1, 1, 1.2)).toBeGreaterThan(units("spot-removal", 1, 1, 0.55));
+    expect(units("board-wipe", 5, 1, 1)).toBeGreaterThan(units("spot-removal", 5, 1, 1));
+    expect(units("counterspell", 2, 1, 1)).toBeGreaterThan(units("counterspell", 2, 0.65, 0.7));
+    expect(units("protection", 3, 1.5, 1)).toBeGreaterThan(units("protection", 1, 0.65, 1));
+  });
+  it("preserves tutor scope, recurrence and persistent locks", async () => {
+    const { evaluateRoleUnits } = await import("./role-effectiveness-policy");
+    const base = { mana: 2, scope: 1, quality: 1, repeatable: false, instant: false };
+    expect(evaluateRoleUnits("tutor", base)).toBeGreaterThan(evaluateRoleUnits("tutor", { ...base, mana: 4 }));
+    expect(evaluateRoleUnits("recursion", { ...base, repeatable: true })).toBeGreaterThan(evaluateRoleUnits("recursion", base));
+    expect(evaluateRoleUnits("stax", base)).toBe(evaluateRoleUnits("stax", { ...base, instant: true }));
+    expect(evaluateRoleUnits("hand-replenishment", { ...base, quality: 0 })).toBe(0);
+  });
+});

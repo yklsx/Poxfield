@@ -1,6 +1,6 @@
 import { z } from "zod";
 import type { CardFactProfile } from "@/lib/workflow/contracts";
-import type { BasicAnalysisHandoffV7 } from "../../01-basic-analysis/basic-v2";
+import type { RoleAwareBasicHandoff as BasicAnalysisHandoffV7 } from "../../01-basic-analysis/basic-v2";
 import { getCurveDisplayCost } from "../../01-basic-analysis/mana-v2";
 
 export const SYNERGY_BASE_SCORE_POLICY_V1 = Object.freeze({

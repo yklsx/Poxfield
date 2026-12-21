@@ -5,6 +5,20 @@ const chance = (id: string, targets: string[]) => ({ id, kind: "chance", outcome
 const choice = (id: string, actions: Array<[string, string]>) => ({ id, kind: "decision", actions: actions.map(([actionId, target]) => ({ actionId, target })) });
 function model(nodes: unknown[], root = "root", routes = ["win"]) { return { schemaVersion: "FiniteObservedDecision@1", origin: "derived-mutation", semantics: "observed-state-chance-dag", root, routeIds: routes, objectiveRouteIds: [routes[0]], nodes, budget: { maximumStates: 100, maximumEdges: 100, maximumArithmeticOperations: 10000, maximumIntegerBits: 4096 } }; }
 describe("exact decisions without seeing future chance outcomes", () => {
+  it("accepts a separately versioned compiler-bound graph without relabeling research results", () => {
+    expect(decision).toHaveProperty("solveSourceBoundDecision");
+    const legacy = model([chance("root", ["yes", "no"]), terminal("yes", ["win"]), terminal("no", [])]);
+    const bound = { ...legacy, schemaVersion: "FiniteObservedDecision@2", origin: "source-bound-compiler",
+      compilerInputHash: "a".repeat(64), compilerVersion: "synthetic-compiler@1", programHashes: ["b".repeat(64)] };
+    const actual = decision.solveSourceBoundDecision(bound);
+    expect(actual.schemaVersion).toBe("SourceBoundDecisionResult@1");
+    expect(actual.objectiveProbability).toEqual({ numerator: "1", denominator: "2", value: 0.5 });
+    expect(actual.compilerInputHash).toBe(bound.compilerInputHash);
+    expect(decision.solveFiniteDecision(legacy).origin).toBe("derived-mutation");
+    expect(() => decision.solveSourceBoundDecision(legacy)).toThrow();
+    expect(() => decision.solveFiniteDecision(bound)).toThrow();
+    expect(() => decision.solveSourceBoundDecision({ ...bound, programHashes: ["forged"] })).toThrow();
+  });
   it("chooses one action before the unknown draw instead of choosing separately in each future world", () => {
     const input = model([choice("root", [["choose-a", "draw-a"], ["choose-b", "draw-b"]]), chance("draw-a", ["yes", "no"]), chance("draw-b", ["no", "yes"]), terminal("yes", ["win"]), terminal("no", [])]);
     const result = decision.solveFiniteDecision(input);

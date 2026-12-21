@@ -124,3 +124,24 @@
 | [src/modules/deck-analysis/02-advanced-analysis/m2-optimization.test.ts](../../../src/modules/deck-analysis/02-advanced-analysis/m2-optimization.test.ts) | 测试 | 模块二及原型分类优化回归测试 |
 
 详细算法和子节点流程继续在本目录维护；移动来源对照及兼容说明见项目结构文档。
+
+| [src/modules/workflow-and-evidence/cache-content-identity.test.ts](../../../src/modules/workflow-and-evidence/cache-content-identity.test.ts) | 测试 | 声明政策内容哈希、显式回放拒绝、旧缓存身份与凭据篡改回归；NodeCacheDependencies@1 |
+
+NodeCacheDependencies@1 是可选的内部政策内容凭据，进入缓存身份及节点结果；调用方依赖与节点声明隔离。历史节点不补默认凭据，回放拒绝不匹配或被篡改的身份，不触发回退。公开测试使用合成政策，并从本地消费节点读取实际声明，不硬编码私有政策参数。
+
+有限决策数学层增加独立的编译来源输入身份，历史研究契约继续按原版本解析和输出；新图不被当作模型调用、语义审计或节点 Gate。
+
+| src/lib/analysis-feasibility/finite-event-families.ts | 确定性数学组件 | 在相同观察策略下形成事件族并集，保留原事件，不改变已编译的目标并集 |
+| src/lib/analysis-feasibility/finite-event-families.test.ts | 测试 | 相关事件、共享策略、目标范围守恒与可重复身份 |
+
+ObservedEventFamilyCompiler@1 只组合已有终止事件，不引入独立性假设、模型调用或路线执行结论。未知来源、重复身份和目标集合改变严格失败。
+
+
+### 组件部署的正常流程接入
+
+显式新版工作流接入组件部署和共同资源状态，并允许不声明对手威胁。内部契约、消费者与报告版本同步，旧交接身份保留；来源、缓存和玩家嵌套输出继续严格核验。复用既有映射文件，私有方法、输入和实测留在忽略记录。此项不代表完整阶段或生产验收。
+
+
+### 堆叠职能因素的消费
+
+显式新版交接与工作流消费来源绑定的堆叠因素，保留条件、派生贡献和唯一归属；旧生产器与消费者保持身份。报告和分析包沿用安全投射，新增标识进入递归拦截。详细方法、真实输入和差异归因留在私有忽略记录，不代表整体阶段或生产验收。

@@ -1,3 +1,4 @@
+import { buildRoleEvidence } from "../01-basic-analysis/role-evidence";
 import { describe, expect, it } from "vitest";
 import { createSemanticArtifactHash as hash } from "@/lib/workflow/semantic-cache";
 import { compileWorkflow, executeWorkflow, FrozenClock, InMemoryCheckpointStore, InMemoryRunStore } from "@/lib/workflow/engine";
@@ -8,13 +9,14 @@ import { freezeComboProcedureSnapshot } from "@/lib/analysis-v2/combo-retrieval-
 import { extractCardFactsV2 } from "@/modules/data-foundation/card-facts-v2";
 import { initialCardScoreWeightPolicy } from "@/modules/data-foundation/card-scores/contracts";
 import { summarizeCardScores } from "@/modules/data-foundation/card-scores/weighted";
-import { buildBasicAnalysisV2 } from "../01-basic-analysis/basic-v2";
+import { buildBasicAnalysisV2, basicAnalysisHandoffV9Schema } from "../01-basic-analysis/basic-v2";
 import { createBasicCardScores, scoreDeckInput } from "../01-basic-analysis/card-scores";
 import { buildMechanismsV2 } from "./synergies/mechanism-engine-v2";
 import { assessComboCandidatesV2, groupComboRoutesV2, retrieveComboCandidatesV3, valueComboAssessmentV2 } from "./combos/combo-v2";
 import { assembleInitialPlanV2 } from "./initial-plan/plan-v2";
 import {
   ADVANCED_WORKFLOW_V2,
+  ADVANCED_WORKFLOW_V3,
   M2_HANDOFF_V2_VERSION,
   M2_INPUT_V2_VERSION,
   assembleAdvancedHandoffV2,
@@ -281,8 +283,13 @@ describe("Module 2 V2 upgrades (S-21@6.0.0, D-13@2.1.0, S-23@4.0.0, S-24@4.0.0, 
     expect(grouped.routes[0].candidateIds).toEqual(["c1", "c2"]);
   });
 
-  it("executes ADVANCED_WORKFLOW_V2 end-to-end into AdvancedAnalysisHandoff@4", async () => {
-    const basic = makeBasic();
+  it.each([false, true])("executes the declared module-two workflow, role-aware=%s", async (roleAware) => {
+    const legacy = makeBasic();
+    const projected = { ...legacy, capabilityFeatures: { ...legacy.capabilityFeatures,
+      schemaVersion: "BasicCapabilityFeatures@4" as const, rolePolicyVersion: "BasicRolePolicy@4" as const } };
+    const basic = roleAware ? basicAnalysisHandoffV9Schema.parse({
+      ...projected, schemaVersion: "BasicAnalysisHandoff@9", roleEffectiveness: buildRoleEvidence(projected),
+    }) : legacy;
     const responseHash = "3".repeat(64);
     const apiSchemaSha256 = "4".repeat(64);
     const emptySource = freezeComboProcedureSnapshot({
@@ -297,7 +304,9 @@ describe("Module 2 V2 upgrades (S-21@6.0.0, D-13@2.1.0, S-23@4.0.0, S-24@4.0.0, 
 
     const cmdDef = basic.intrinsicCapabilities.cards.find((c) => c.oracleId === cmdId)!.abilities[0];
     const mkRef = () => ({ oracleId: cmdId, definitionId: cmdDef.definitionId, pointer: cmdDef.pointer });
+    if (roleAware) expect(() => validateAdvancedInputsV2({ basic, comboSource: emptySource })).toThrow();
     const registry = createAdvancedV2Registry({
+      roleAware,
       initialPlanImporter: () => ({
         schemaVersion: "InitialPlanResponse@2",
         phases: [
@@ -323,7 +332,7 @@ describe("Module 2 V2 upgrades (S-21@6.0.0, D-13@2.1.0, S-23@4.0.0, S-24@4.0.0, 
       }),
     });
 
-    const compiled = compileWorkflow(ADVANCED_WORKFLOW_V2, registry);
+    const compiled = compileWorkflow(roleAware ? ADVANCED_WORKFLOW_V3 : ADVANCED_WORKFLOW_V2, registry);
     const result = await executeWorkflow(
       compiled,
       { basic, comboSource: emptySource },

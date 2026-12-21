@@ -1,9 +1,19 @@
+import type {WorkflowNumericRoles} from './numeric-role-consumption';
+import{handFilteringBenefitOwnershipSchema}from './role-benefit-ownership';
+import {readinessValueEvaluationSchema} from "./readiness-value-contracts";
+import { sampledReadinessSchema, conditionalSupportReadinessSchema, conditionalSupportCoverageSchema } from "./d14-sampled-contracts";
+import { conditionalSupportWindowsSchema } from "./plan-window-state";
+import { playerArchetypeSummarySchema } from "./archetype-finalization";
+import { roleDeckSummarySchema, resourceAccessReferenceSchema } from "./role-effectiveness";
+import { roleContextEvaluationSchema } from "./role-context-contracts";
+import { roleModeAllocationSchema } from "./role-mode-contracts";
 import { z } from "zod";
+import { calculationCoverageSchema } from "./calculation-coverage";
 import {
   commanderBracketPolicySnapshotSchema,
   evidenceRefSchema,
 } from "@/lib/workflow/contracts";
-import { basicAnalysisHandoffV7Schema } from "../01-basic-analysis/basic-v2";
+import { basicAnalysisHandoffV7Schema, basicAnalysisHandoffV9Schema } from "../01-basic-analysis/basic-v2";
 import { advancedAnalysisHandoffV4Schema } from "../02-advanced-analysis/workflow-v2";
 import { comboPrerequisiteBucketSchema } from "../02-advanced-analysis/combos/combo-v2";
 import {
@@ -154,6 +164,7 @@ export const bracketRulePolicyV2Schema = z.strictObject({
 export type BracketRulePolicyV2 = z.infer<typeof bracketRulePolicyV2Schema>;
 
 export const evidenceConfidencePolicyV2Schema = z.strictObject({
+  calculationCoverage: z.strictObject({ policyVersion: z.literal("CalculationCoveragePolicy@1"), projectionAggregation: z.literal("minimum") }).optional(),
   schemaVersion: z.literal("EvidenceConfidencePolicy@2"),
   version: text,
   calibrationStatus: z.literal("uncalibrated"),
@@ -660,6 +671,10 @@ export type FinalLedgerV2 = z.infer<typeof finalLedgerV2Schema>;
 export const turnProbabilityPointSchema = z.strictObject({
   turn: positiveInt,
   acquisitionProbability: unitInterval,
+  acquisitionBounds: z.strictObject({
+    lower: unitInterval, upper: unitInterval,
+    estimateKind: z.literal("uncalibrated-readiness-interpolation"),
+  }).optional(),
   manaProbability: unitInterval,
   zoneTimingFactor: unitInterval,
   jointProbability: unitInterval,
@@ -728,9 +743,19 @@ export const routeFeasibilitySchema = z.strictObject({
 });
 export type RouteFeasibility = z.infer<typeof routeFeasibilitySchema>;
 
+const physicalAccessEventResultSchema = z.strictObject({
+  naturalSourceUnion: unitInterval, eligibleTutorSourceUnion: unitInterval,
+  visitedStates: nonNegInt, transitions: nonNegInt,
+});
 export const deckWinLineReachabilitySchema = z.strictObject({
   schemaVersion: z.literal("DeckWinLineReachability@1"),
-  evaluationMethod: z.literal("deduplicated-family-inclusion-exclusion-bounds"),
+  accessEventAnalysis: z.strictObject({
+    scope: z.literal("sampled-component-access"), policyVersion: z.literal("PhysicalAccessEventsPolicy@1"),
+    assumptions: z.array(text).min(1),
+    timeline: z.array(z.strictObject({ turn: positiveInt, draws: nonNegInt,
+      engine: physicalAccessEventResultSchema, winConverted: physicalAccessEventResultSchema })),
+  }).optional(),
+  evaluationMethod: z.enum(["deduplicated-family-inclusion-exclusion-bounds", "dependent-family-marginal-bounds"]),
   precisionNote: text,
   uniqueVerifiedRouteCount: nonNegInt,
   mergedFamilyCount: nonNegInt,
@@ -804,7 +829,14 @@ export type ManaScrewProfile = z.infer<typeof manaScrewProfileSchema>;
 
 export const jointFeasibilityReportSchema = z.strictObject({
   schemaVersion: z.literal("JointFeasibilityReport@1"),
-  nodeVersion: z.enum(["1.1.0", "1.2.0", "1.3.0"]),
+  supportWindowAnalysis: conditionalSupportWindowsSchema.optional(),
+  accessCoverage: z.strictObject({
+    slotPolicyVersion: z.literal("SlotAccessPolicy@1"),
+    tutorPolicyVersion: z.literal("TutorAccessPolicy@1"),
+    estimateKind: z.literal("uncalibrated-readiness-interpolation"),
+    excludedTutorOracleIds: z.array(text), assumptions: z.array(text),
+  }).optional(),
+  nodeVersion: z.enum(["1.1.0", "1.2.0", "1.3.0", "1.4.0", "1.5.0", "1.6.0","1.7.0","1.8.0","1.9.0","2.67.0"]),
   policyVersion: text,
   snapshotHash: sha256Schema,
   planSpeedTier: z.enum(["fast", "midrange", "late"]),
@@ -824,8 +856,9 @@ export const jointFeasibilityReportSchema = z.strictObject({
 export type JointFeasibilityReport = z.infer<typeof jointFeasibilityReportSchema>;
 
 export const contributionAttributionSchema = z.strictObject({
-  schemaVersion: z.literal("ContributionAttribution@1"),
+  schemaVersion: z.enum(["ContributionAttribution@1", "ContributionAttribution@2"]),
   policyVersion: text,
+  roleOwnedSynergyRelations: z.array(z.strictObject({ relationId: text, useKey: sha256Schema })).optional(),
   activeComboRoutes: z.array(z.strictObject({
     routeId: text,
     components: z.array(text).min(1),
@@ -849,6 +882,7 @@ export const contributionAttributionSchema = z.strictObject({
     totalRelations: positiveInt,
     activeRelations: nonNegInt,
     absorbedRelations: nonNegInt,
+    roleOwnedRelations: nonNegInt.optional(),
     saturatedMemberWeight: z.number().nonnegative(),
     reliabilityWeightedCredit: z.number().nonnegative(),
   })),
@@ -867,13 +901,32 @@ export const contributionAttributionSchema = z.strictObject({
     netSynergyScore: z.number().nonnegative(),
     effectiveComboContribution: z.number().nonnegative(),
   }),
+}).superRefine((value, context) => {
+  if (value.schemaVersion !== "ContributionAttribution@2") return;
+  const owners = value.roleOwnedSynergyRelations;
+  if (!owners || new Set(owners.map(owner => owner.relationId)).size !== owners.length
+    || owners.some(owner => value.absorbedSynergyRelations.some(row => row.relationId === owner.relationId))
+    || value.synergyGroupCredits.some(group => group.roleOwnedRelations === undefined
+      || group.activeRelations + group.absorbedRelations + group.roleOwnedRelations !== group.totalRelations)) {
+    context.addIssue({ code: "custom", message: "Contribution owners are incomplete, duplicated or overlap combo absorption" });
+  }
 });
 export type ContributionAttribution = z.infer<typeof contributionAttributionSchema>;
 
 export const deckFeatureVectorV2Schema = z.strictObject({
+  numericRoleEvaluation:z.custom<WorkflowNumericRoles>(v=>typeof v==='object'&&v!==null&&'workflowBindingHash'in v).optional(),
+  handFilteringBenefitOwnership:handFilteringBenefitOwnershipSchema.optional(),
   schemaVersion: z.literal("DeckFeatureVector@2"),
-  nodeVersion: z.enum(["2.1.0", "2.2.0", "2.3.0"]),
+  nodeVersion: z.enum(["2.1.0", "2.2.0", "2.3.0", "2.4.0", "2.5.0", "2.6.0", "2.7.0", "2.8.0", "2.9.0", "2.10.0", "2.11.0", "2.12.0", "2.13.0", "2.14.0", "2.15.0", "2.16.0", "2.17.0", "2.18.0", "2.19.0", "2.20.0", "2.21.0", "2.22.0", "2.23.0", "2.24.0", "2.25.0", "2.26.0", "2.27.0", "2.28.0", "2.29.0", "2.30.0", "2.31.0", "2.32.0","2.33.0","2.34.0","2.35.0","2.36.0","2.37.0","2.38.0","2.39.0","2.40.0","2.41.0","2.42.0","2.43.0"]),
   featureCatalogVersion: z.literal("FeatureCatalog@2"),
+  roleSummary: roleDeckSummarySchema.optional(),
+  contextualRoleSummary: roleDeckSummarySchema.optional(),
+  roleContextEvaluation: roleContextEvaluationSchema.optional(),
+  roleModeAllocation: roleModeAllocationSchema.optional(),
+  readinessConsumption:readinessValueEvaluationSchema.optional(),
+  sampledReadiness: sampledReadinessSchema.optional(),
+  supportReadiness: conditionalSupportReadinessSchema.optional(),
+  resourceAccessReference: resourceAccessReferenceSchema.optional(),
   snapshotHash: sha256Schema,
   attribution: contributionAttributionSchema,
   features: z.strictObject({
@@ -887,6 +940,26 @@ export const deckFeatureVectorV2Schema = z.strictObject({
     producerAccelerationDensity: unitInterval,
     drawRoleEntities: nonNegInt,
     repeatableDrawEntities: nonNegInt,
+    effectiveDrawEngineUnits: z.number().nonnegative().optional(),
+    effectiveTutorUnits: z.number().nonnegative().optional(),
+    graveyardRecoveryUnits: z.number().nonnegative().optional(),
+    handReplenishmentUnits: z.number().nonnegative().optional(),
+    filteringUnits: z.number().nonnegative().optional(),
+    filteringRolePolicyVersion: z.literal("RoleFilteringConsumptionPolicy@1").optional(),
+    ownedResourceAvailabilityScore:z.number().finite().min(0).max(1).optional(),
+    velocityFilteringScore: unitInterval.optional(),
+    resourceAccessUnits: z.number().nonnegative().optional(),
+    resourceRolePolicyVersion: z.enum(["RoleResourceAccessReferencePolicy@1", "RoleResourceAccessReferencePolicy@2"]).optional(),
+    resourceNetOpportunityUnits: z.number().nonnegative().optional(),
+    resourceVelocityOpportunityUnits: z.number().nonnegative().optional(),
+    resourceEngineOpportunityUnits: z.number().nonnegative().optional(),
+    combinedResourceAvailabilityScore: unitInterval.optional(),
+    combinedResourcePressureScore: unitInterval.optional(),
+    manaRolePolicyVersion: z.literal("RoleManaConsumptionPolicy@1").optional(),
+    sustainedRampDensity: unitInterval.optional(),
+    explosiveBurstDensity: unitInterval.optional(),
+    sustainedRampUnits: z.number().nonnegative().optional(),
+    burstRampUnits: z.number().nonnegative().optional(),
     drawEfficiencyScore: unitInterval,
     tutorRecursionEntities: nonNegInt,
     recoveryEfficiencyFactor: z.number().finite().min(0.35).max(1.5).optional(),
@@ -901,6 +974,7 @@ export const deckFeatureVectorV2Schema = z.strictObject({
     protectionCounterDensity: unitInterval,
     bestPlanTypicalTurn: positiveInt.nullable(),
     bestPlanTurn7JointProbability: unitInterval,
+    planAvailabilityReferenceScore:unitInterval.optional(),
     bestComboEarliestTurn: positiveInt.nullable(),
     bestComboTypicalTurn: positiveInt.nullable(),
     activeFeasibleComboCount: nonNegInt,
@@ -924,6 +998,51 @@ export const deckFeatureVectorV2Schema = z.strictObject({
     weightedAverage10: score10.nullable(),
     normalized01: unitInterval.nullable(),
   }),
+}).superRefine((value, context) => {
+  if((['2.42.0','2.43.0'].includes(value.nodeVersion))!==Boolean(value.numericRoleEvaluation))context.addIssue({code:'custom',message:'Numeric role channel and feature version disagree'});
+  if(((['2.40.0','2.41.0',"2.42.0"].includes(value.nodeVersion)))!==Boolean(value.handFilteringBenefitOwnership)||((['2.40.0','2.41.0',"2.42.0"].includes(value.nodeVersion)))!==(value.features.ownedResourceAvailabilityScore!==undefined))context.addIssue({code:'custom',message:'Ownership receipt, score and feature version disagree'});
+
+  if((["2.24.0","2.25.0","2.26.0","2.27.0","2.28.0", "2.29.0", "2.30.0", "2.31.0", "2.32.0","2.33.0","2.34.0","2.35.0","2.36.0","2.37.0","2.38.0","2.39.0","2.40.0","2.41.0","2.42.0"].includes(value.nodeVersion))!==Boolean(value.readinessConsumption)||(["2.24.0","2.25.0","2.26.0","2.27.0","2.28.0", "2.29.0", "2.30.0", "2.31.0", "2.32.0","2.33.0","2.34.0","2.35.0","2.36.0","2.37.0","2.38.0","2.39.0","2.40.0","2.41.0","2.42.0"].includes(value.nodeVersion))!==(value.features.planAvailabilityReferenceScore!==undefined)||value.readinessConsumption&&(value.readinessConsumption.source.snapshotHash!==value.snapshotHash||value.features.planAvailabilityReferenceScore!==value.readinessConsumption.planAvailabilityScore))context.addIssue({code:"custom",message:"Numeric readiness feature and source receipt disagree"});
+  if (!["2.20.0","2.21.0", "2.22.0", "2.23.0", "2.24.0", "2.25.0", "2.26.0", "2.27.0", "2.28.0", "2.29.0", "2.30.0", "2.31.0", "2.32.0","2.33.0","2.34.0","2.35.0","2.36.0","2.37.0","2.38.0","2.39.0","2.40.0","2.41.0","2.42.0"].includes(value.nodeVersion) && (["2.13.0","2.14.0", "2.15.0", "2.16.0", "2.17.0", "2.18.0", "2.19.0", "2.20.0", "2.21.0", "2.22.0", "2.23.0"].includes(value.nodeVersion)) !== Boolean(value.supportReadiness)) context.addIssue({ code: "custom", message: "Shared support result and feature consumer version disagree" });
+  if(value.supportReadiness && value.supportReadiness.schemaVersion !== (["2.41.0","2.42.0"].includes(value.nodeVersion)?"ConditionalSupportReadiness@18":["2.39.0","2.40.0","2.41.0","2.42.0"].includes(value.nodeVersion)?"ConditionalSupportReadiness@17":value.nodeVersion==="2.38.0"?"ConditionalSupportReadiness@16":["2.36.0","2.37.0","2.38.0","2.39.0","2.40.0","2.41.0","2.42.0"].includes(value.nodeVersion)?"ConditionalSupportReadiness@15":["2.34.0","2.35.0","2.36.0","2.37.0","2.38.0","2.39.0","2.40.0","2.41.0","2.42.0"].includes(value.nodeVersion)?"ConditionalSupportReadiness@14":["2.32.0","2.33.0","2.34.0","2.35.0","2.36.0","2.37.0","2.38.0","2.39.0","2.40.0","2.41.0","2.42.0"].includes(value.nodeVersion)?"ConditionalSupportReadiness@13":value.nodeVersion==="2.31.0"?"ConditionalSupportReadiness@12":value.nodeVersion==="2.30.0"?"ConditionalSupportReadiness@11":value.nodeVersion==="2.29.0"?"ConditionalSupportReadiness@10":value.nodeVersion==="2.28.0"?"ConditionalSupportReadiness@9":["2.20.0","2.21.0", "2.22.0", "2.23.0", "2.24.0", "2.25.0", "2.26.0", "2.27.0", "2.28.0", "2.29.0", "2.30.0", "2.31.0", "2.32.0","2.33.0","2.34.0","2.35.0","2.36.0","2.37.0","2.38.0","2.39.0","2.40.0","2.41.0","2.42.0"].includes(value.nodeVersion) ? "ConditionalSupportReadiness@8" : value.nodeVersion === "2.19.0" ? "ConditionalSupportReadiness@7" : value.nodeVersion === "2.18.0" ? "ConditionalSupportReadiness@6" : value.nodeVersion === "2.17.0" ? "ConditionalSupportReadiness@5" : value.nodeVersion === "2.16.0" ? "ConditionalSupportReadiness@4" : value.nodeVersion === "2.15.0" ? "ConditionalSupportReadiness@3" : value.nodeVersion === "2.14.0" ? "ConditionalSupportReadiness@2" : "ConditionalSupportReadiness@1")) context.addIssue({code:"custom",message:"Tutor support and feature consumer version disagree"});
+  const numericResource = ["2.11.0", "2.12.0", "2.13.0", "2.14.0", "2.15.0", "2.16.0", "2.17.0", "2.18.0", "2.19.0", "2.20.0", "2.21.0", "2.22.0", "2.23.0", "2.24.0", "2.25.0", "2.26.0", "2.27.0", "2.28.0", "2.29.0", "2.30.0", "2.31.0", "2.32.0","2.33.0","2.34.0","2.35.0","2.36.0","2.37.0","2.38.0","2.39.0","2.40.0","2.41.0","2.42.0"].includes(value.nodeVersion);
+  if ((["2.12.0", "2.13.0", "2.14.0", "2.15.0", "2.16.0", "2.17.0", "2.18.0", "2.19.0", "2.20.0", "2.21.0", "2.22.0", "2.23.0", "2.24.0", "2.25.0", "2.26.0", "2.27.0", "2.28.0", "2.29.0", "2.30.0", "2.31.0", "2.32.0","2.33.0","2.34.0","2.35.0","2.36.0","2.37.0","2.38.0","2.39.0","2.40.0","2.41.0","2.42.0"].includes(value.nodeVersion)) !== (value.resourceAccessReference?.schemaVersion === "ResourceAccessReferenceEvaluation@2")
+    || ["2.12.0", "2.13.0", "2.14.0", "2.15.0", "2.16.0", "2.17.0", "2.18.0", "2.19.0", "2.20.0", "2.21.0", "2.22.0", "2.23.0", "2.24.0", "2.25.0", "2.26.0", "2.27.0", "2.28.0", "2.29.0", "2.30.0", "2.31.0", "2.32.0","2.33.0","2.34.0","2.35.0","2.36.0","2.37.0","2.38.0","2.39.0","2.40.0","2.41.0","2.42.0"].includes(value.nodeVersion) && (value.roleSummary?.policyVersion !== "RoleAggregationPolicy@4" || value.contextualRoleSummary?.policyVersion !== "RoleAggregationPolicy@4")
+    || value.resourceAccessReference && value.features.resourceRolePolicyVersion !== value.resourceAccessReference.policyVersion) context.addIssue({ code: "custom", message: "Top-library source reference and feature consumer disagree" });
+  if (numericResource !== Boolean(value.resourceAccessReference) || numericResource !== Boolean(value.features.resourceRolePolicyVersion)
+    || numericResource !== Boolean(value.roleSummary?.resourceConsumption) || numericResource !== Boolean(value.contextualRoleSummary?.resourceConsumption)
+    || [value.features.resourceNetOpportunityUnits, value.features.resourceVelocityOpportunityUnits, value.features.resourceEngineOpportunityUnits,
+      value.features.combinedResourceAvailabilityScore, value.features.combinedResourcePressureScore].some(field => numericResource !== (field !== undefined)))
+    context.addIssue({ code: "custom", message: "Resource numeric channels and feature version disagree" });
+
+  if ((["2.8.0", "2.9.0", "2.10.0", "2.11.0", "2.12.0", "2.13.0", "2.14.0", "2.15.0", "2.16.0", "2.17.0", "2.18.0", "2.19.0", "2.20.0", "2.21.0", "2.22.0", "2.23.0", "2.24.0", "2.25.0", "2.26.0", "2.27.0", "2.28.0", "2.29.0", "2.30.0", "2.31.0", "2.32.0","2.33.0","2.34.0","2.35.0","2.36.0","2.37.0","2.38.0","2.39.0","2.40.0","2.41.0","2.42.0"].includes(value.nodeVersion)) !== Boolean(value.sampledReadiness)
+    || value.sampledReadiness && value.sampledReadiness.schemaVersion !== (["2.41.0","2.42.0"].includes(value.nodeVersion)?"JointFeasibilityReport@20":["2.39.0","2.40.0","2.41.0","2.42.0"].includes(value.nodeVersion)?"JointFeasibilityReport@19":value.nodeVersion==="2.38.0"?"JointFeasibilityReport@18":["2.36.0","2.37.0","2.38.0","2.39.0","2.40.0","2.41.0","2.42.0"].includes(value.nodeVersion)?"JointFeasibilityReport@17":["2.34.0","2.35.0","2.36.0","2.37.0","2.38.0","2.39.0","2.40.0","2.41.0","2.42.0"].includes(value.nodeVersion)?"JointFeasibilityReport@16":["2.32.0","2.33.0","2.34.0","2.35.0","2.36.0","2.37.0","2.38.0","2.39.0","2.40.0","2.41.0","2.42.0"].includes(value.nodeVersion)?"JointFeasibilityReport@15":value.nodeVersion==="2.31.0"?"JointFeasibilityReport@14":value.nodeVersion==="2.30.0"?"JointFeasibilityReport@13":value.nodeVersion==="2.29.0"?"JointFeasibilityReport@12":value.nodeVersion==="2.28.0"?"JointFeasibilityReport@11":["2.20.0","2.21.0", "2.22.0", "2.23.0", "2.24.0", "2.25.0", "2.26.0", "2.27.0", "2.28.0", "2.29.0", "2.30.0", "2.31.0", "2.32.0","2.33.0","2.34.0","2.35.0","2.36.0","2.37.0","2.38.0","2.39.0","2.40.0","2.41.0","2.42.0"].includes(value.nodeVersion) ? "JointFeasibilityReport@10" : ["2.17.0","2.18.0", "2.19.0", "2.20.0", "2.21.0", "2.22.0", "2.23.0", "2.24.0", "2.25.0", "2.26.0", "2.27.0", "2.28.0", "2.29.0", "2.30.0", "2.31.0", "2.32.0","2.33.0","2.34.0","2.35.0","2.36.0","2.37.0","2.38.0","2.39.0","2.40.0","2.41.0","2.42.0"].includes(value.nodeVersion) ? "JointFeasibilityReport@9" : value.nodeVersion === "2.16.0" ? "JointFeasibilityReport@8" : value.nodeVersion === "2.15.0" ? "JointFeasibilityReport@7" : value.nodeVersion === "2.14.0" ? "JointFeasibilityReport@6" : ["2.10.0", "2.11.0", "2.12.0", "2.13.0", "2.14.0", "2.15.0", "2.16.0", "2.17.0", "2.18.0", "2.19.0", "2.20.0", "2.21.0", "2.22.0", "2.23.0", "2.24.0", "2.25.0", "2.26.0", "2.27.0", "2.28.0", "2.29.0", "2.30.0", "2.31.0", "2.32.0","2.33.0","2.34.0","2.35.0","2.36.0","2.37.0","2.38.0","2.39.0","2.40.0","2.41.0","2.42.0"].includes(value.nodeVersion) ? "JointFeasibilityReport@5" : "JointFeasibilityReport@4")) context.addIssue({ code: "custom", message: "Sampled feature contract and version disagree" });
+  if ((["2.9.0", "2.10.0", "2.11.0", "2.12.0", "2.13.0", "2.14.0", "2.15.0", "2.16.0", "2.17.0", "2.18.0", "2.19.0", "2.20.0", "2.21.0", "2.22.0", "2.23.0", "2.24.0", "2.25.0", "2.26.0", "2.27.0", "2.28.0", "2.29.0", "2.30.0", "2.31.0", "2.32.0","2.33.0","2.34.0","2.35.0","2.36.0","2.37.0","2.38.0","2.39.0","2.40.0","2.41.0","2.42.0"].includes(value.nodeVersion)) !== Boolean(value.features.filteringRolePolicyVersion)
+    || Boolean(value.features.filteringRolePolicyVersion) !== (value.features.velocityFilteringScore !== undefined)) {
+    context.addIssue({ code: "custom", message: "Filtering numeric channel and feature version disagree" });
+  }
+  const contextual = ["2.5.0", "2.6.0", "2.7.0", "2.8.0", "2.9.0", "2.10.0", "2.11.0", "2.12.0", "2.13.0", "2.14.0", "2.15.0", "2.16.0", "2.17.0", "2.18.0", "2.19.0", "2.20.0", "2.21.0", "2.22.0", "2.23.0", "2.24.0", "2.25.0", "2.26.0", "2.27.0", "2.28.0", "2.29.0", "2.30.0", "2.31.0", "2.32.0","2.33.0","2.34.0","2.35.0","2.36.0","2.37.0","2.38.0","2.39.0","2.40.0","2.41.0","2.42.0"].includes(value.nodeVersion);
+  if ((["2.7.0", "2.8.0", "2.9.0", "2.10.0", "2.11.0", "2.12.0", "2.13.0", "2.14.0", "2.15.0", "2.16.0", "2.17.0", "2.18.0", "2.19.0", "2.20.0", "2.21.0", "2.22.0", "2.23.0", "2.24.0", "2.25.0", "2.26.0", "2.27.0", "2.28.0", "2.29.0", "2.30.0", "2.31.0", "2.32.0","2.33.0","2.34.0","2.35.0","2.36.0","2.37.0","2.38.0","2.39.0","2.40.0","2.41.0","2.42.0"].includes(value.nodeVersion)) !== Boolean(value.roleModeAllocation)) {
+    context.addIssue({ code: "custom", message: "Feature version and modal allocation contract do not match" });
+  }
+  if (value.roleModeAllocation && (value.roleContextEvaluation?.policyVersion !== (["2.12.0", "2.13.0", "2.14.0", "2.15.0", "2.16.0", "2.17.0", "2.18.0", "2.19.0", "2.20.0", "2.21.0", "2.22.0", "2.23.0", "2.24.0", "2.25.0", "2.26.0", "2.27.0", "2.28.0", "2.29.0", "2.30.0", "2.31.0", "2.32.0","2.33.0","2.34.0","2.35.0","2.36.0","2.37.0","2.38.0","2.39.0","2.40.0","2.41.0","2.42.0"].includes(value.nodeVersion) ? "RoleContextScorePolicy@5" : value.nodeVersion === "2.11.0" ? "RoleContextScorePolicy@4" : ["2.9.0", "2.10.0", "2.11.0", "2.12.0", "2.13.0", "2.14.0", "2.15.0", "2.16.0", "2.17.0", "2.18.0", "2.19.0", "2.20.0", "2.21.0", "2.22.0", "2.23.0", "2.24.0", "2.25.0", "2.26.0", "2.27.0", "2.28.0", "2.29.0", "2.30.0", "2.31.0", "2.32.0","2.33.0","2.34.0","2.35.0","2.36.0","2.37.0","2.38.0","2.39.0","2.40.0","2.41.0","2.42.0"].includes(value.nodeVersion) ? "RoleContextScorePolicy@3" : "RoleContextScorePolicy@2")
+    || value.roleContextEvaluation.credits.some(credit => !value.roleModeAllocation!.selectedUseKeys.includes(credit.useKey)))) {
+    context.addIssue({ code: "custom", message: "Context credits must belong to the selected legal mode bundle and policy" });
+  }
+  if (contextual && (!value.roleSummary || !value.contextualRoleSummary || !value.roleContextEvaluation
+    || value.attribution.schemaVersion !== "ContributionAttribution@2")
+    || !contextual && (value.contextualRoleSummary || value.roleContextEvaluation)) {
+    context.addIssue({ code: "custom", message: "Feature version and contextual role contracts do not match" });
+  }
+  if (value.roleContextEvaluation) {
+    if (["2.6.0", "2.7.0", "2.8.0", "2.9.0", "2.10.0", "2.11.0", "2.12.0", "2.13.0", "2.14.0", "2.15.0", "2.16.0", "2.17.0", "2.18.0", "2.19.0", "2.20.0", "2.21.0", "2.22.0", "2.23.0", "2.24.0", "2.25.0", "2.26.0", "2.27.0", "2.28.0", "2.29.0", "2.30.0", "2.31.0", "2.32.0","2.33.0","2.34.0","2.35.0","2.36.0","2.37.0","2.38.0","2.39.0","2.40.0","2.41.0","2.42.0"].includes(value.nodeVersion) !== (value.roleContextEvaluation.schemaVersion === "RoleContextEvaluation@2")) {
+      context.addIssue({ code: "custom", message: "Feature node and scoped context evidence versions do not match" });
+    }
+    const signatures = (owners: { relationId: string; useKey: string }[]) => owners.map(owner => JSON.stringify([owner.relationId, owner.useKey])).sort();
+    if (JSON.stringify(signatures(value.roleContextEvaluation.relationOwners)) !== JSON.stringify(signatures(value.attribution.roleOwnedSynergyRelations ?? []))) {
+      context.addIssue({ code: "custom", message: "Feature attribution does not match contextual role benefit owners" });
+    }
+  }
 });
 export type DeckFeatureVectorV2 = z.infer<typeof deckFeatureVectorV2Schema>;
 
@@ -981,7 +1100,7 @@ export type StructuralIntervalBreakdown = z.infer<typeof structuralIntervalBreak
 
 export const powerEstimateV2Schema = z.strictObject({
   schemaVersion: z.literal("PowerEstimateV2@1"),
-  nodeVersion: z.enum(["2.1.0", "2.2.0", "2.3.0", "2.4.0"]),
+  nodeVersion: z.enum(["2.1.0", "2.2.0", "2.3.0", "2.4.0", "2.5.0", "2.6.0", "2.7.0", "2.8.0", "2.9.0","2.10.0","2.11.0","2.12.0"]),
   policyVersion: text,
   calibrationStatus: z.literal("uncalibrated"),
   mode: z.enum(["structural-with-card-baseline", "structural-only-degraded"]),
@@ -1026,6 +1145,8 @@ export const bracketRuleHitSchema = z.strictObject({
     "game-changers-4-plus",
     "two-card-combo-early",
     "two-card-combo-late",
+    "two-card-combo-window-unquantified",
+    "two-card-combo-setup-early",
     "spellbook-combo-bracket-4",
     "spellbook-combo-bracket-3",
     "extra-turn",
@@ -1042,7 +1163,8 @@ export const bracketRuleHitSchema = z.strictObject({
 
 export const bracketAssessmentV2Schema = z.strictObject({
   schemaVersion: z.literal("BracketAssessmentV2@1"),
-  nodeVersion: z.enum(["2.1.0", "2.2.0", "2.3.0"]),
+  nodeVersion: z.enum(["2.1.0", "2.2.0", "2.3.0", "2.4.0"]),
+  bracketTimingEvidence:z.strictObject({policyVersion:z.literal("BracketReadinessEvidencePolicy@1"),readinessEvaluationHash:sha256Schema,ledgerHash:sha256Schema,scope:z.literal("conditional-setup-does-not-prove-execution"),conditionalSetupReferences:z.array(z.strictObject({routeId:text,turn:positiveInt})),unquantifiedRouteIds:z.array(text)}).optional(),
   policyVersion: text,
   policySnapshotId: text,
   independentFromPowerScore: z.literal(true),
@@ -1056,12 +1178,14 @@ export const bracketAssessmentV2Schema = z.strictObject({
   hits: z.array(bracketRuleHitSchema),
   playerIntent: playerIntentDeclarationSchema.nullable(),
   playerIntentNote: text.nullable(),
-});
+}).refine(value=>(value.nodeVersion==="2.4.0")===Boolean(value.bracketTimingEvidence)&&(!value.hits.some(hit=>(hit.rule==="two-card-combo-window-unquantified"||hit.rule==="two-card-combo-setup-early"))||value.nodeVersion==="2.4.0"),"Bracket timing evidence and node version disagree");
 export type BracketAssessmentV2 = z.infer<typeof bracketAssessmentV2Schema>;
 
 export const evidenceConfidenceAssessmentV2Schema = z.strictObject({
+  calculationCoverage: calculationCoverageSchema.optional(),
+  supportCoverage: conditionalSupportCoverageSchema.optional(),
   schemaVersion: z.literal("EvidenceConfidenceAssessmentV2@1"),
-  nodeVersion: z.enum(["2.1.0", "2.2.0", "2.3.0"]),
+  nodeVersion: z.enum(["2.1.0", "2.2.0", "2.3.0", "2.4.0", "2.5.0", "2.6.0", "2.7.0", "2.8.0", "2.9.0", "2.10.0", "2.11.0", "2.12.0", "2.13.0", "2.14.0", "2.15.0", "2.16.0", "2.17.0", "2.18.0", "2.19.0", "2.20.0", "2.21.0", "2.22.0", "2.23.0", "2.24.0", "2.25.0", "2.26.0", "2.27.0", "2.28.0", "2.29.0", "2.30.0", "2.31.0","2.32.0","2.33.0","2.34.0","2.35.0","2.36.0","2.37.0","2.38.0","2.39.0","2.40.0","2.41.0"]),
   policyVersion: text,
   calibrationStatus: z.literal("uncalibrated"),
   score: unitInterval,
@@ -1082,11 +1206,13 @@ export const evidenceConfidenceAssessmentV2Schema = z.strictObject({
   maxPowerShift: z.number().finite().nonnegative(),
   playerSummary: text.optional(),
   limitations: z.array(text),
-});
+}).refine(value => (["2.4.0", "2.5.0", "2.6.0", "2.7.0", "2.8.0", "2.9.0", "2.10.0", "2.11.0", "2.12.0", "2.13.0", "2.14.0", "2.15.0", "2.16.0", "2.17.0", "2.18.0", "2.19.0", "2.20.0", "2.21.0", "2.22.0", "2.23.0", "2.24.0", "2.25.0", "2.26.0", "2.27.0", "2.28.0", "2.29.0", "2.30.0", "2.31.0","2.32.0","2.33.0","2.34.0","2.35.0","2.36.0","2.37.0","2.38.0","2.39.0","2.40.0"].includes(value.nodeVersion)) === Boolean(value.calculationCoverage),
+  "Declared confidence version does not match required calculation coverage").refine(value => ["2.19.0","2.20.0", "2.21.0", "2.22.0", "2.23.0", "2.24.0", "2.25.0", "2.26.0", "2.27.0", "2.28.0", "2.29.0", "2.30.0", "2.31.0","2.32.0","2.33.0","2.34.0","2.35.0","2.36.0","2.37.0","2.38.0","2.39.0","2.40.0"].includes(value.nodeVersion) || (["2.12.0","2.13.0","2.14.0","2.15.0", "2.16.0", "2.17.0", "2.18.0"].includes(value.nodeVersion)) === Boolean(value.supportCoverage), "Shared support coverage and confidence version disagree");
 export type EvidenceConfidenceAssessmentV2 = z.infer<typeof evidenceConfidenceAssessmentV2Schema>;
 
 export const reviewEvaluationPublicSummarySchema = z.strictObject({
   schemaVersion: z.literal("ReviewEvaluationPublicSummary@1"),
+  archetype: playerArchetypeSummarySchema.optional(),
   visibility: z.literal("player-safe"),
   snapshotHash: sha256Schema,
   deckName: text,
@@ -1138,14 +1264,14 @@ export const reviewEvaluationPublicSummarySchema = z.strictObject({
     limitations: z.array(text),
   }),
   versions: z.strictObject({
-    workflowVersion: z.enum(["2.0.0", "2.1.0"]),
+    workflowVersion: z.enum(["2.0.0", "2.1.0", "3.0.0", "4.0.0", "5.0.0", "6.0.0", "7.0.0", "8.0.0", "9.0.0", "10.0.0", "11.0.0", "12.0.0", "13.0.0", "14.0.0", "15.0.0", "16.0.0", "17.0.0", "18.0.0", "19.0.0", "20.0.0", "21.0.0", "22.0.0", "23.0.0", "24.0.0", "25.0.0", "26.0.0", "27.0.0", "28.0.0", "29.0.0", "30.0.0", "31.0.0", "32.0.0","33.0.0","34.0.0","35.0.0","36.0.0","37.0.0","38.0.0","39.0.0","40.0.0","41.0.0","43.0.0","44.0.0"]),
     reviewNodeVersion: z.enum(["3.1.0", "3.2.0", "3.3.0", "3.4.0", "3.5.0"]),
     ledgerNodeVersion: z.enum(["4.1.0", "4.2.0", "4.3.0", "4.4.0"]),
-    feasibilityNodeVersion: z.enum(["1.1.0", "1.2.0", "1.3.0"]),
-    featureNodeVersion: z.enum(["2.1.0", "2.2.0", "2.3.0"]),
-    powerNodeVersion: z.enum(["2.1.0", "2.2.0", "2.3.0", "2.4.0"]),
-    bracketNodeVersion: z.enum(["2.1.0", "2.2.0", "2.3.0"]),
-    confidenceNodeVersion: z.enum(["2.1.0", "2.2.0", "2.3.0"]),
+    feasibilityNodeVersion: z.enum(["1.1.0", "1.2.0", "1.3.0", "1.4.0", "1.5.0", "1.6.0","1.7.0","1.8.0","1.9.0","2.67.0"]),
+    featureNodeVersion: z.enum(["2.1.0", "2.2.0", "2.3.0", "2.4.0", "2.5.0", "2.6.0", "2.7.0", "2.8.0", "2.9.0", "2.10.0", "2.11.0", "2.12.0", "2.13.0", "2.14.0", "2.15.0", "2.16.0", "2.17.0", "2.18.0", "2.19.0", "2.20.0", "2.21.0", "2.22.0", "2.23.0", "2.24.0", "2.25.0", "2.26.0", "2.27.0", "2.28.0", "2.29.0", "2.30.0", "2.31.0", "2.32.0","2.33.0","2.34.0","2.35.0","2.36.0","2.37.0","2.38.0","2.39.0","2.40.0","2.41.0","2.42.0","2.43.0"]),
+    powerNodeVersion: z.enum(["2.1.0", "2.2.0", "2.3.0", "2.4.0", "2.5.0", "2.6.0", "2.7.0", "2.8.0", "2.9.0","2.10.0","2.11.0","2.12.0"]),
+    bracketNodeVersion: z.enum(["2.1.0", "2.2.0", "2.3.0", "2.4.0"]),
+    confidenceNodeVersion: z.enum(["2.1.0", "2.2.0", "2.3.0", "2.4.0", "2.5.0", "2.6.0", "2.7.0", "2.8.0", "2.9.0", "2.10.0", "2.11.0", "2.12.0", "2.13.0", "2.14.0", "2.15.0", "2.16.0", "2.17.0", "2.18.0", "2.19.0", "2.20.0", "2.21.0", "2.22.0", "2.23.0", "2.24.0", "2.25.0", "2.26.0", "2.27.0", "2.28.0", "2.29.0", "2.30.0", "2.31.0","2.32.0","2.33.0","2.34.0","2.35.0","2.36.0","2.37.0","2.38.0","2.39.0","2.40.0","2.41.0"]),
     reviewExecutionKind: z.enum(["agent-simulated-review", "offline-fixture", "provider-api"]),
     productionPublished: z.boolean(),
   }),
@@ -1155,6 +1281,11 @@ export type ReviewEvaluationPublicSummary = z.infer<typeof reviewEvaluationPubli
 export const reviewEvaluationHandoffSchema = z.strictObject({
   schemaVersion: z.literal("ReviewEvaluationHandoff@1"),
   internal: z.strictObject({
+    archetypeEvidence: z.strictObject({
+      policyVersion: z.literal("FinalArchetypePolicy@1"),
+      acceptedDedicatedPathIds: z.array(text),
+      acceptedRouteFamilies: z.array(z.strictObject({ familyId: text, routeIds: z.array(text) })),
+    }).optional(),
     visibility: z.literal("internal"),
     snapshotHash: sha256Schema,
     basicHandoffHash: sha256Schema,
@@ -1172,7 +1303,7 @@ export const reviewEvaluationHandoffSchema = z.strictObject({
 });
 export type ReviewEvaluationHandoff = z.infer<typeof reviewEvaluationHandoffSchema>;
 
-export const module3AlignedInputSchema = z.strictObject({
+export const module3AlignedInputV1Schema = z.strictObject({
   schemaVersion: z.literal("Module3AlignedInput@1"),
   snapshotHash: sha256Schema,
   basicHandoffHash: sha256Schema,
@@ -1185,4 +1316,8 @@ export const module3AlignedInputSchema = z.strictObject({
   reviewPackage: onlineReviewPackageV2Schema.nullable(),
   playerIntent: playerIntentDeclarationSchema.nullable(),
 });
+export const module3AlignedInputV2Schema = module3AlignedInputV1Schema.extend({
+  schemaVersion: z.literal("Module3AlignedInput@2"), basic: basicAnalysisHandoffV9Schema,
+});
+export const module3AlignedInputSchema = z.union([module3AlignedInputV1Schema, module3AlignedInputV2Schema]);
 export type Module3AlignedInput = z.infer<typeof module3AlignedInputSchema>;

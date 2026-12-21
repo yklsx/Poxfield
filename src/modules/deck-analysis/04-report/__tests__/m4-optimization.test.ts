@@ -1,6 +1,10 @@
+import{REPORT_WORKFLOW_V30,REPORT_WORKFLOW_V31}from '../workflow-v2';
 import { describe, expect, it } from "vitest";
 import { createWorkflowContentHash as hash } from "@/lib/workflow/content-hash";
 import { runReviewEvaluationWorkflowV2 } from "../../03-review-and-evaluation";
+import { runCurrentReviewEvaluationWorkflow } from "../../03-review-and-evaluation";
+import { createReviewedContextFixture } from "../../03-review-and-evaluation/__tests__/review-context-fixtures";
+import { basicAnalysisHandoffV7Schema } from "../../01-basic-analysis/basic-v2";
 import { buildValidReviewPackage, createModule3Fixture } from "../../03-review-and-evaluation/__tests__/test-fixtures";
 import {
   REPORT_POLICY_V2,
@@ -9,6 +13,7 @@ import {
   composePlayerReportV2,
   renderReportMarkdownV2,
   runReportAndAssistantPackageWorkflowV2,
+  runCurrentReportAndAssistantPackageWorkflow,
 } from "../index";
 
 describe("Module 4 V2 Node Optimizations (A2-b, H1-a, B3/B4-a, E1/E2-a, D1/D3, H2/H3/H4/H5, Zero-Jargon Gate)", () => {
@@ -182,3 +187,60 @@ describe("Module 4 V2 Node Optimizations (A2-b, H1-a, B3/B4-a, E1/E2-a, D1/D3, H
     ).not.toThrow();
   });
 });
+
+it("routes BasicHandoff@7 provisional role values through the current review and report entry", async () => {
+  const fixture = createReviewedContextFixture({ withTriggeredDrawRole: "Sylvan Library", withTutorRole: "Chord of Calling" });
+  const legacyCandidate = structuredClone(fixture.basic) as unknown as Record<string, any>;
+  delete legacyCandidate.roleEffectiveness;
+  legacyCandidate.schemaVersion = "BasicAnalysisHandoff@7";
+  legacyCandidate.capabilityFeatures.schemaVersion = "BasicCapabilityFeatures@2";
+  legacyCandidate.capabilityFeatures.rolePolicyVersion = "BasicRolePolicy@2";
+  legacyCandidate.staticSearchPools = legacyCandidate.staticSearchPools.map(({ searchBinding: _binding, ...pool }: Record<string, unknown>) => pool);
+  const basic = basicAnalysisHandoffV7Schema.parse(legacyCandidate);
+  const advanced = { ...structuredClone(fixture.advanced), basicHandoffHash: hash(basic) };
+  const reviewPackage = buildValidReviewPackage(basic, advanced);
+  const legacyReview = await runReviewEvaluationWorkflowV2({ basic, advanced, reviewPackage });
+  const review = await runCurrentReviewEvaluationWorkflow({ basic, advanced, reviewPackage });
+
+  expect(review.handoff.publicSummary.versions.workflowVersion).toBe("44.0.0");
+  expect(legacyReview.handoff.internal.jointFeasibility.nodeVersion).not.toBe("2.67.0");
+  expect(review.handoff.internal.jointFeasibility.nodeVersion).toBe("2.67.0");
+  expect(review.handoff.internal.powerEstimate.nodeVersion).toBe("2.12.0");
+  expect(review.handoff.internal.evidenceConfidence.nodeVersion).toBe("2.41.0");
+  expect(review.handoff.internal.evidenceConfidence.playerSummary).toContain("provisional text-based references");
+  expect(hash(review.handoff.internal.jointFeasibility.diagnostics.filter(row => row.category === "role-adequacy")))
+    .not.toBe(hash(legacyReview.handoff.internal.jointFeasibility.diagnostics.filter(row => row.category === "role-adequacy")));
+  const numeric = review.handoff.internal.featureVector.numericRoleEvaluation;
+  expect(numeric?.workflowBindingHash).toBeTruthy();
+  expect(numeric?.coverage.requested).toBeGreaterThan(0);
+  expect(numeric?.coverage.provisional).toBeGreaterThan(0);
+  expect(review.handoff.internal.featureVector.roleSummary?.contributions.some(contribution =>
+    numeric?.scores.some(score => score.oracleId === contribution.oracleId && score.channel === contribution.channel))).toBe(true);
+  expect(review.executionOrder).toContain("R-40");
+
+  const report = await runCurrentReportAndAssistantPackageWorkflow({ basic, advanced, reviewHandoff: review.handoff });
+  expect(report.executionOrder).toEqual(expect.arrayContaining(["M4-INPUT", "P-51", "P-52", "M4-HANDOFF"]));
+  expect(report.handoff.privacyVerifiedZeroLeaks).toBe(true);
+  expect(report.handoff.assistantPack.versions.workflowVersion).toBe("44.0.0");
+});
+
+it("prefers the reviewed final archetype over the module-two candidate", async () => {
+  const { basic, advanced } = createModule3Fixture({ includeCombo: true });
+  basic.cardFacts[0].keywords = ["Storm"];
+  basic.cardFacts[1].keywords = ["Storm"];
+  advanced.basicHandoffHash = hash(basic);
+  const { handoff: reviewHandoff } = await runReviewEvaluationWorkflowV2({
+    basic, advanced, reviewPackage: buildValidReviewPackage(basic, advanced),
+  });
+  Object.assign(reviewHandoff.publicSummary, { archetype: {
+    primaryStyle: "Combo", primaryTheme: "combo", primaryLabel: "Combo",
+    secondaryThemes: [{ style: "Engine", theme: "enchantress", label: "Enchantress" }],
+  } });
+  const report = composePlayerReportV2({ basic, advanced, reviewHandoff, policy: REPORT_POLICY_V2 });
+  expect(report.archetypeProfile.primaryArchetype).toBe("Combo");
+  expect(report.archetypeProfile.primaryStyle).toBe("Combo");
+  expect(report.archetypeProfile.themeTags.some(tag => /storm/i.test(tag))).toBe(false);
+  expect(report.archetypeProfile.secondaryArchetypes).toContain("Enchantress");
+});
+
+it('keeps the equipment report declaration distinct from the scheduled-source predecessor',()=>{expect(REPORT_WORKFLOW_V31.version).not.toBe(REPORT_WORKFLOW_V30.version);});

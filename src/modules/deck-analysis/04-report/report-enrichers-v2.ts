@@ -1,5 +1,5 @@
 import { hypergeometricAtLeast } from "@/lib/tier0/mana";
-import type { BasicAnalysisHandoffV7 } from "../01-basic-analysis/basic-v2";
+import type { RoleAwareBasicHandoff as BasicAnalysisHandoffV7 } from "../01-basic-analysis/basic-v2";
 import { getCurveDisplayCost, isAlwaysTappedLandCard } from "../01-basic-analysis/mana-v2";
 import type { AdvancedAnalysisHandoffV4 } from "../02-advanced-analysis/workflow-v2";
 import type { ReviewEvaluationHandoff } from "../03-review-and-evaluation/contracts";
@@ -195,7 +195,10 @@ export function buildArchetypeProfile(params: {
     }
   }
   const ritualBurstCount = manaBase.accelerationProfile.ritualBurstCount;
-  const isStormShell = stormCardCount >= 2 || (instSorcCount >= 32 && ritualBurstCount >= 4);
+  const reviewedArchetype = reviewHandoff.publicSummary.archetype;
+  const isStormShell = reviewedArchetype
+    ? reviewedArchetype.primaryTheme === "storm" || reviewedArchetype.secondaryThemes.some(theme => theme.theme === "storm")
+    : stormCardCount >= 2 || (instSorcCount >= 32 && ritualBurstCount >= 4);
 
   const scores: Array<{ label: string; score: number }> = [];
   if (isCedh) {
@@ -257,9 +260,10 @@ export function buildArchetypeProfile(params: {
   scores.sort((a, b) => b.score - a.score || a.label.localeCompare(b.label));
 
   // Prefer Module 2 ArchetypeClassification@2 (Option A: concrete theme pair without generic "Midrange" label).
+  const finalArchetype = reviewHandoff.publicSummary.archetype;
   const archV2 = advanced.archetypeClassification;
-  const primaryArchetype = archV2 ? archV2.primaryLabel : scores[0].label;
-  const secondaryArchetypes = archV2
+  const primaryArchetype = finalArchetype?.primaryLabel ?? (archV2 ? archV2.primaryLabel : scores[0].label);
+  const secondaryArchetypes = finalArchetype ? finalArchetype.secondaryThemes.map(t => t.label) : archV2
     ? [...new Set(
         archV2.topThemes
           .map((t) => t.label)
@@ -292,7 +296,7 @@ export function buildArchetypeProfile(params: {
 
   return archetypeProfileSchema.parse({
     primaryArchetype,
-    ...(archV2
+    ...(finalArchetype ? { primaryStyle: finalArchetype.primaryStyle } : archV2
       ? {
           primaryStyle: archV2.primaryStyle,
           clarity: archV2.clarity,
@@ -1044,7 +1048,7 @@ export function buildCardDirectoryAndHighlights(params: {
       for (const id of hit.oracleIds) addFlag(id, "extra-turn");
     } else if (hit.rule === "mass-land-denial") {
       for (const id of hit.oracleIds) addFlag(id, "mass-land-denial");
-    } else if (hit.rule === "two-card-combo-early" || hit.rule === "two-card-combo-late") {
+    } else if (hit.rule === "two-card-combo-early" || hit.rule === "two-card-combo-late" || hit.rule === "two-card-combo-window-unquantified" || hit.rule === "two-card-combo-setup-early") {
       for (const id of hit.oracleIds) addFlag(id, "active-two-card-combo");
     }
   }

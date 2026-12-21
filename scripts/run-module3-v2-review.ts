@@ -24,7 +24,7 @@ import {
   assertPlayerSafeProjection,
   buildA31ReviewRequestPacket,
   onlineReviewPackageV2Schema,
-  runReviewEvaluationWorkflowV2,
+  runCurrentReviewEvaluationWorkflow,
 } from "@/modules/deck-analysis/03-review-and-evaluation";
 
 type CaseConfig = {
@@ -295,7 +295,7 @@ async function main() {
     const reviewPkgPath = resolve(args[2]);
     const outPath = args[3] ? resolve(args[3]) : null;
     const reviewPackage = onlineReviewPackageV2Schema.parse(JSON.parse(readFileSync(reviewPkgPath, "utf8")));
-    const { handoff, executionOrder } = await runReviewEvaluationWorkflowV2({
+    const { handoff, executionOrder } = await runCurrentReviewEvaluationWorkflow({
       basic,
       advanced,
       reviewPackage,

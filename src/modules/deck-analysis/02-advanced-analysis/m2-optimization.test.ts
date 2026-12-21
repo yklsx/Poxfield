@@ -3,7 +3,7 @@ import { createSemanticArtifactHash as hash } from "@/lib/workflow/semantic-cach
 import type { CommanderPolicy, ResolvedDeckCard, ResolvedDeckDraft, ResolvedDeckSnapshot } from "@/lib/workflow/contracts";
 import { collectIntrinsicFacts } from "@/lib/analysis-v2/intrinsic-semantics/contracts";
 import { extractCardFactsV2 } from "@/modules/data-foundation/card-facts-v2";
-import { buildBasicAnalysisV2, type BasicAnalysisHandoffV7 } from "../01-basic-analysis/basic-v2";
+import { buildBasicAnalysisV2, type RoleAwareBasicHandoff as BasicAnalysisHandoffV7 } from "../01-basic-analysis/basic-v2";
 import { buildMechanismsV2 } from "./synergies/mechanism-engine-v2";
 import {
   classifyComboPrerequisiteBucket,
@@ -12,7 +12,7 @@ import {
   valueComboAssessmentV2,
 } from "./combos/combo-v2";
 import { projectInitialPlanInputV2 } from "./initial-plan/plan-v2";
-import { classifyDeckArchetypeV2 } from "./archetype-classifier-v2";
+import { classifyDeckArchetypeV2, classifyDeckArchetypeV3 } from "./archetype-classifier-v2";
 
 function card(overrides: Partial<ResolvedDeckCard> & { oracleId: string; name: string }): ResolvedDeckCard {
   const faceData = overrides.faceData ?? [{
@@ -690,5 +690,45 @@ describe("Module 2 V2 Node Optimizations (D1, D2, E1, G3, F1-a, S-24)", () => {
     expect(valued.prerequisiteBucket).toBe("standard-resource-setup");
     expect(valued.outletKinds).toContain("game-end");
     expect(valued.conditionalBaseValue).toBe(4);
+  });
+});
+
+describe("role-aware archetype policy", () => {
+  function shell() {
+    const commander = card({ oracleId: "00000000-0000-4000-8000-000000009001", name: "Test Commander",
+      typeLine: "Legendary Creature", oracleText: "", manaValue: 7, manaCost: "{5}{U}{R}" });
+    const spells = card({ oracleId: "00000000-0000-4000-8000-000000009002", name: "Test Filter",
+      quantity: 35, typeLine: "Instant", oracleText: "Draw a card.", manaValue: 1, manaCost: "{U}" });
+    const rituals = card({ oracleId: "00000000-0000-4000-8000-000000009003", name: "Test Ritual",
+      quantity: 5, typeLine: "Instant", oracleText: "Add {R}{R}{R}.", manaValue: 1, manaCost: "{R}" });
+    const land = card({ oracleId: "00000000-0000-4000-8000-000000009004", name: "Island",
+      quantity: 59, typeLine: "Basic Land — Island", oracleText: "", manaValue: 0, manaCost: null });
+    const basic = buildTestBasic({ name: "Spell shell without storm payoff", commanders: [commander], mainboard: [
+      ...Array.from({ length: 35 }, (_, i) => ({ ...spells, quantity: 1, oracleId: "00000000-0000-4000-8000-" + String(9200 + i).padStart(12, "0") })),
+      ...Array.from({ length: 5 }, (_, i) => ({ ...rituals, quantity: 1, oracleId: "00000000-0000-4000-8000-" + String(9300 + i).padStart(12, "0") })),
+      land,
+    ] });
+    basic.capabilityFeatures.fineRoles = basic.cardFacts.filter(f => f.faces[0].cardTypes.includes("Instant")).map(f => ({
+      entryId: hash(f.oracleId), oracleId: f.oracleId, zone: f.zone, quantity: f.quantity,
+      majorCategory: f.name === "Test Ritual" ? "mana-acceleration" : "draw-selection",
+      fineRole: f.name === "Test Ritual" ? "ritual-burst" : "cantrip",
+      repeatable: false, efficiencyHint: "active", evidenceSource: "rule-pattern",
+    }));
+    return basic;
+  }
+  it("requires a storm payoff in addition to a cheap-spell shell", () => {
+    const basic = shell();
+    const old = classifyDeckArchetypeV2({ basic });
+    expect(old.topThemes.some(t => t.theme === "storm")).toBe(true);
+    const next = classifyDeckArchetypeV3({ basic });
+    expect(next.topThemes.some(t => t.theme === "storm")).toBe(false);
+    expect(next.schemaVersion).toBe("ArchetypeClassification@3");
+  });
+  it("is invariant under duplicate descriptions of the same component route", () => {
+    const basic = shell();
+    const route = { components: basic.cardFacts.slice(0, 2).map(f => f.oracleId), maxConditionalValue: 4 };
+    const once = classifyDeckArchetypeV3({ basic, comboRoutes: [route] });
+    const many = classifyDeckArchetypeV3({ basic, comboRoutes: [route, route, route] });
+    expect(many).toEqual(once);
   });
 });

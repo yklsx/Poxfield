@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { BasicAnalysisHandoffV7 } from "../01-basic-analysis/basic-v2";
+import type { RoleAwareBasicHandoff as BasicAnalysisHandoffV7 } from "../01-basic-analysis/basic-v2";
 import { getCurveDisplayCost } from "../01-basic-analysis/mana-v2";
 import type { FineRole } from "../01-basic-analysis/role-taxonomy-v3";
 
@@ -92,13 +92,13 @@ const THEME_BY_ID = new Map(THEME_SPECS.map((t) => [t.id, t]));
  * - Enforces density thresholds (Kindred >=11, Superfriends >=5, Stax >=8, Enchantress/Rooms/Lands Matter >=10).
  * - Feeds both A-31 (read-only context) and Module 4 P-51/P-52 for consistent archetype labeling.
  */
-export function classifyDeckArchetypeV2(params: {
+function classifyArchetype(params: {
   basic: BasicAnalysisHandoffV7;
   comboRoutes?: ReadonlyArray<{
     components: readonly string[];
     maxConditionalValue: number | null;
   }>;
-}): ArchetypeClassificationV2 {
+}, roleAware = false): ArchetypeClassificationV2 {
   const { basic, comboRoutes = [] } = params;
   const commanderIds = new Set(basic.snapshot.commanders.map((c) => c.oracleId));
   const fineRolesByOracle = new Map<string, Set<FineRole>>();
@@ -319,7 +319,10 @@ export function classifyDeckArchetypeV2(params: {
   if (!dominantCreatureType) votes.delete("kindred");
   if (groupHugCopies < 4) votes.delete("group-hug");
   // Prevent turbo-ramp creature decks with rituals (e.g. cEDH Etali) from being misclassified as Storm / Spellslinger.
-  if (stormKeywordCopies < 2 && (instantSorceryCopies < 28 || cheapDrawCopies < 8)) {
+  if (roleAware
+    ? stormKeywordCopies < 1 || cheapDrawCopies < ARCHETYPE_POLICY_V3.minimumCheapDrawCopies
+      || fastManaCopies < ARCHETYPE_POLICY_V3.minimumBurstCopies
+    : stormKeywordCopies < 2 && (instantSorceryCopies < 28 || cheapDrawCopies < 8)) {
     votes.delete("storm");
   }
   if (instantSorceryCopies < 28 || (spellslingerPayoffCopies < 3 && stormKeywordCopies < 2 && instantSorceryCopies < 34)) {
@@ -412,5 +415,35 @@ export function classifyDeckArchetypeV2(params: {
     styleShares,
     dominantCreatureType,
     topThemes: scoredThemes.slice(0, 6),
+  });
+}
+
+export const ARCHETYPE_POLICY_V3 = {
+  version: "ArchetypePolicy@3",
+  minimumCheapDrawCopies: 8,
+  minimumBurstCopies: 3,
+} as const;
+
+export const archetypeClassificationV3Schema = archetypeClassificationV2Schema.extend({
+  schemaVersion: z.literal("ArchetypeClassification@3"),
+  policyVersion: z.literal(ARCHETYPE_POLICY_V3.version),
+});
+export type ArchetypeClassificationV3 = z.infer<typeof archetypeClassificationV3Schema>;
+
+export function classifyDeckArchetypeV2(params: Parameters<typeof classifyArchetype>[0]) {
+  return classifyArchetype(params);
+}
+
+export function classifyDeckArchetypeV3(params: Parameters<typeof classifyArchetype>[0]) {
+  const byComponents = new Map<string, NonNullable<typeof params.comboRoutes>[number]>();
+  for (const route of params.comboRoutes ?? []) {
+    const key = [...new Set(route.components)].sort().join("|");
+    const previous = byComponents.get(key);
+    if (!previous || (route.maxConditionalValue ?? 0) > (previous.maxConditionalValue ?? 0)) byComponents.set(key, route);
+  }
+  const candidate = classifyArchetype({ ...params, comboRoutes: [...byComponents.values()].sort((a, b) =>
+    [...a.components].sort().join("|").localeCompare([...b.components].sort().join("|"))) }, true);
+  return archetypeClassificationV3Schema.parse({
+    ...candidate, schemaVersion: "ArchetypeClassification@3", policyVersion: ARCHETYPE_POLICY_V3.version,
   });
 }

@@ -1,3 +1,9 @@
+import libraryFixture from "./library-prerequisite-fixture.json";
+import { projectTutorAccessMode, deriveComboRouteRequirements } from "../joint-feasibility";
+import tutorAccessFixture from "./tutor-access-fixture.json";
+import { buildRoleEvidence } from "../../01-basic-analysis/role-evidence";
+import type { RoleAwareBasicHandoff } from "../../01-basic-analysis/basic-v2";
+import { calculateSlotAccess, calculateSlotAccessBounds, tutorReadinessDiscount, boundDependentAccessUnion, boundAccessEventUnion, calculateSlotAccessEvents } from "../slot-acquisition";
 import { describe, expect, it } from "vitest";
 import { FEASIBILITY_POLICY_V1 } from "../policies";
 import { validateOnlineReviewV2 } from "../review-audit";
@@ -183,4 +189,173 @@ describe("Module 3: D-14@1.0.0 100-card joint feasibility engine & structural di
     const feasAntiRej = analyzeJointFeasibility(antiFx.basic, antiFx.advanced, ledgerAntiRej, FEASIBILITY_POLICY_V1);
     expect(feasAntiRej.diagnostics.some((d) => d.category === "anti-synergy-exposure")).toBe(false);
   });
+});
+
+describe("physical-card slot acquisition", () => {
+  it("uses a shared tutor once and integrates sampling without replacement", () => {
+    const result = calculateSlotAccess({ librarySize: 4, draws: 2, slotCount: 2, cards: [
+      { oracleId: "a", copies: 1, slotMask: 1 },
+      { oracleId: "b", copies: 1, slotMask: 2 },
+      { oracleId: "t", copies: 1, slotMask: 3 },
+    ] });
+    expect(result.probability).toBeCloseTo(0.5, 12);
+    expect(calculateSlotAccess({ librarySize: 4, draws: 1, slotCount: 2, cards: [
+      { oracleId: "t", copies: 1, slotMask: 3 },
+    ] }).probability).toBe(0);
+  });
+  it("respects a Hall bottleneck among differently targeted shared tutors", () => {
+    expect(calculateSlotAccess({ librarySize: 4, draws: 4, slotCount: 4, cards: [
+      { oracleId: "ab", copies: 3, slotMask: 3 },
+      { oracleId: "cd", copies: 1, slotMask: 12 },
+    ] }).probability).toBe(0);
+  });
+  it("matches a finite enumeration of a small overlapping population", () => {
+    const masks = [1, 2, 4, 3, 6, 7, 0];
+    function satisfies(hand: number[]) {
+      let reachable = new Set([0]);
+      for (const index of hand) {
+        const next = new Set(reachable);
+        for (const occupied of reachable) {
+          for (let bit = 1; bit <= 4; bit <<= 1) {
+            if ((masks[index] & bit) && !(occupied & bit)) next.add(occupied | bit);
+          }
+        }
+        reachable = next;
+      }
+      return reachable.has(7);
+    }
+    for (let draws = 0; draws <= 7; draws++) {
+      let successes = 0, total = 0;
+      for (let mask = 0; mask < 128; mask++) {
+        const hand = masks.flatMap((_, index) => mask & (1 << index) ? [index] : []);
+        if (hand.length !== draws) continue;
+        total++;
+        if (satisfies(hand)) successes++;
+      }
+      const result = calculateSlotAccess({ librarySize: 7, draws, slotCount: 3,
+        cards: masks.flatMap((slotMask, i) => slotMask ? [{ oracleId: "card" + i, copies: 1, slotMask }] : []),
+      });
+      expect(result.probability).toBeCloseTo(successes / total, 12);
+    }
+  });
+  it("fails explicitly on invalid populations, repeated identities and exhausted budgets", () => {
+    const input = { librarySize: 4, draws: 2, slotCount: 2, cards: [{ oracleId: "a", copies: 1, slotMask: 1 }] };
+    expect(() => calculateSlotAccess({ ...input, cards: [...input.cards, ...input.cards] })).toThrow(/identity/i);
+    expect(() => calculateSlotAccess({ ...input, librarySize: 0 })).toThrow();
+    expect(() => calculateSlotAccess({ ...input, maximumStates: 1 })).toThrow(/budget/i);
+  });
+});
+
+it("keeps natural acquisition and eligible-tutor upper bounds separate from readiness policy", () => {
+  const result = calculateSlotAccessBounds({ librarySize: 4, draws: 2, slotCount: 2,
+    directCards: [{ oracleId: "a", copies: 1, slotMask: 1 }, { oracleId: "b", copies: 1, slotMask: 2 }],
+    tutors: [{ oracleId: "t", copies: 1, slotMask: 3 }], readinessDiscount: 0.72,
+  });
+  expect(result.lowerBound).toBeCloseTo(1 / 6);
+  expect(result.upperBound).toBeCloseTo(0.5);
+  expect(result.estimate).toBeCloseTo(1 / 6 + 0.72 / 3);
+  expect(result.estimateKind).toBe("uncalibrated-readiness-interpolation");
+  expect(() => calculateSlotAccessBounds({ librarySize: 4, draws: 2, slotCount: 2,
+    directCards: [], tutors: [], readinessDiscount: 1.1,
+  })).toThrow();
+});
+
+it("keeps tutor readiness within the declared range and accounts for cost and destination", () => {
+  const hand = tutorReadinessDiscount({ mana: 2, destination: "hand", instant: false, repeatable: false });
+  const top = tutorReadinessDiscount({ mana: 2, destination: "library-top", instant: false, repeatable: false });
+  const costly = tutorReadinessDiscount({ mana: 6, destination: "hand", instant: false, repeatable: false });
+  expect(hand).toBeGreaterThan(top);
+  expect(hand).toBeGreaterThan(costly);
+  expect(costly).toBeGreaterThanOrEqual(0.5);
+  expect(tutorReadinessDiscount({ mana: 0, destination: "hand", instant: true, repeatable: false })).toBeLessThanOrEqual(0.88);
+});
+
+it("binds hand and top tutors to their real costs and excludes a graveyard destination from hand access", () => {
+  const input = tutorAccessFixture as unknown as Parameters<typeof buildRoleEvidence>[0];
+  const basic = { ...input, schemaVersion: "BasicAnalysisHandoff@9", roleEffectiveness: buildRoleEvidence(input) } as unknown as RoleAwareBasicHandoff;
+  const id = (name: string) => input.cardFacts.find(f => f.name === name)!.oracleId;
+  expect(projectTutorAccessMode(basic, id("Demonic Tutor"))).toMatchObject({ mana: 2, destination: "hand" });
+  expect(projectTutorAccessMode(basic, id("Vampiric Tutor"))).toMatchObject({ mana: 1, destination: "library-top" });
+  expect(projectTutorAccessMode(basic, id("Entomb"))).toBeNull();
+});
+
+it("uses overlap bounds for access alternatives sharing the same library", () => {
+  expect(boundDependentAccessUnion(0.4, 0.4)).toEqual({ lower: 0.4, estimate: 0.4, upper: 0.8 });
+  expect(boundDependentAccessUnion(0.4, 0.4, 0.4)).toEqual({ lower: 0.4, estimate: 0.4, upper: 0.4 });
+  expect(boundDependentAccessUnion(0.4, 0.3, 0)).toEqual({ lower: 0.7, estimate: 0.7, upper: 0.7 });
+  expect(() => boundDependentAccessUnion(0.9, 0.9, 0)).toThrow();
+});
+
+it("retains declared combo components when low creature density has no accepted correction", () => {
+  type Args = Parameters<typeof deriveComboRouteRequirements>;
+  const route = libraryFixture.route as unknown as Args[0];
+  const advanced = { knownCombos: { retrieval: { candidates: libraryFixture.candidates } } } as unknown as Args[1];
+  const facts = new Map((libraryFixture.cardFacts as unknown as RoleAwareBasicHandoff["cardFacts"]).map(f => [f.oracleId, f]));
+  const legacy = deriveComboRouteRequirements(route, advanced, facts, true);
+  expect(legacy.optionalLibraryStackerOracleIds.length).toBeGreaterThan(0);
+  const guarded = deriveComboRouteRequirements(route, advanced, facts, false);
+  expect(guarded.libraryZoneOracleIds).toHaveLength(0);
+  expect(guarded.optionalLibraryStackerOracleIds).toHaveLength(0);
+  expect(guarded.fullDeploymentMana).toBeGreaterThan(legacy.fullDeploymentMana);
+});
+
+it("keeps multiple family estimates within dependency bounds without inventing intersections", () => {
+  const bound = boundAccessEventUnion([0.4, 0.3, 0.2]);
+  expect(bound.lower).toBe(0.4); expect(bound.estimate).toBe(0.4); expect(bound.upper).toBeCloseTo(0.9, 12);
+  expect(boundAccessEventUnion([0.8, 0.7])).toEqual({ lower: 0.8, estimate: 0.8, upper: 1 });
+  expect(boundAccessEventUnion([])).toEqual({ lower: 0, estimate: 0, upper: 0 });
+  expect(() => boundAccessEventUnion([1.01])).toThrow();
+});
+
+describe("physical access events for overlapping alternative routes", () => {
+  const input = { librarySize: 4, draws: 2, events: [
+    { eventId: "first", slotCount: 2, cards: [
+      { oracleId: "a", copies: 1, slotMask: 1 }, { oracleId: "b", copies: 1, slotMask: 1 },
+      { oracleId: "c", copies: 1, slotMask: 2 },
+    ] },
+    { eventId: "second", slotCount: 2, cards: [
+      { oracleId: "a", copies: 1, slotMask: 1 }, { oracleId: "d", copies: 1, slotMask: 1 },
+      { oracleId: "c", copies: 1, slotMask: 2 },
+    ] },
+  ] };
+  it("allows a shared alternative to witness separate route events while each physical card fills one slot per route", () => {
+    expect(calculateSlotAccessEvents({ ...input, combination: "any" }).probability).toBeCloseTo(3 / 6, 12);
+    expect(calculateSlotAccessEvents({ ...input, combination: "all" }).probability).toBeCloseTo(1 / 6, 12);
+    expect(calculateSlotAccessEvents({ librarySize: 4, draws: 1, combination: "any", events: [
+      { eventId: "needs-two", slotCount: 2, cards: [{ oracleId: "tutor", copies: 1, slotMask: 3 }] },
+    ] }).probability).toBe(0);
+  });
+  it("agrees with enumeration for every draw size and both event combinations", () => {
+    const eventMasks = [[1, 1, 2, 0], [1, 0, 2, 1]];
+    for (let draws = 0; draws <= 4; draws++) {
+      for (const combination of ["any", "all"] as const) {
+        let successes = 0, total = 0;
+        for (let hand = 0; hand < 16; hand++) {
+          const cards = [0, 1, 2, 3].filter(i => hand & (1 << i));
+          if (cards.length !== draws) continue;
+          const satisfied = eventMasks.map(masks => cards.some(i => masks[i] === 1) && cards.some(i => masks[i] === 2));
+          if (combination === "any" ? satisfied.some(Boolean) : satisfied.every(Boolean)) successes++;
+          total++;
+        }
+        expect(calculateSlotAccessEvents({ ...input, draws, combination }).probability).toBeCloseTo(successes / total, 12);
+      }
+    }
+  });
+  it("rejects conflicting physical counts, repeated event IDs and exhausted work budgets", () => {
+    const conflicting = structuredClone(input); conflicting.events[1].cards[0].copies = 2;
+    expect(() => calculateSlotAccessEvents({ ...conflicting, combination: "any" })).toThrow(/quantity/i);
+    expect(() => calculateSlotAccessEvents({ ...input, events: [input.events[0], input.events[0]], combination: "any" })).toThrow(/event identity/i);
+    expect(() => calculateSlotAccessEvents({ ...input, combination: "any", maximumStates: 1 })).toThrow(/budget/i);
+  });
+});
+
+
+it("never borrows a tutor ability's payment and destination for another search reference", () => {
+  const input = tutorAccessFixture as unknown as Parameters<typeof buildRoleEvidence>[0];
+  const basic = { ...input, schemaVersion: "BasicAnalysisHandoff@9", roleEffectiveness: buildRoleEvidence(input) } as unknown as RoleAwareBasicHandoff;
+  const id = input.cardFacts.find(card => card.name === "Demonic Tutor")!.oracleId;
+  const role = basic.schemaVersion === "BasicAnalysisHandoff@9" ? basic.roleEffectiveness.roles.find(role => role.oracleId === id)! : null!;
+  expect(projectTutorAccessMode(basic, id, { definitionId: role.definitionId, locator: role.locator })).toMatchObject({ mana: 2, destination: "hand" });
+  expect(projectTutorAccessMode(basic, id, { definitionId: role.definitionId, locator: "/abilities/99/instructions/0" })).toBeNull();
+  expect(projectTutorAccessMode(basic, id, { definitionId: "foreign", locator: role.locator })).toBeNull();
 });

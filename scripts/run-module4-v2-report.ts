@@ -21,10 +21,11 @@ import {
 } from "@/modules/deck-analysis/02-advanced-analysis/workflow-v2";
 import {
   onlineReviewPackageV2Schema,
-  runReviewEvaluationWorkflowV2,
+  runCurrentReviewEvaluationWorkflow,
 } from "@/modules/deck-analysis/03-review-and-evaluation";
 import {
   runReportAndAssistantPackageWorkflowV2,
+  runCurrentReportAndAssistantPackageWorkflow,
   verifyAssistantPackUnlock,
 } from "@/modules/deck-analysis/04-report";
 
@@ -277,7 +278,7 @@ async function main() {
     basic = upstream.basic;
     advanced = upstream.advanced;
     const reviewPackage = onlineReviewPackageV2Schema.parse(JSON.parse(readFileSync(resolve(reviewPackagePath), "utf8")));
-    reviewHandoff = (await runReviewEvaluationWorkflowV2({ basic, advanced, reviewPackage })).handoff;
+    reviewHandoff = (await runCurrentReviewEvaluationWorkflow({ basic, advanced, reviewPackage })).handoff;
   } else if (mode === "--from-files") {
     const basicPath = args[1];
     const advancedPath = args[2];
@@ -295,7 +296,9 @@ async function main() {
     throw new Error("Unknown mode. Use --case or --from-files.");
   }
 
-  const { handoff, executionOrder } = await runReportAndAssistantPackageWorkflowV2({
+  const reportWorkflow = ["43.0.0", "44.0.0"].includes(reviewHandoff.publicSummary.versions.workflowVersion)
+    ? runCurrentReportAndAssistantPackageWorkflow : runReportAndAssistantPackageWorkflowV2;
+  const { handoff, executionOrder } = await reportWorkflow({
     basic,
     advanced,
     reviewHandoff,

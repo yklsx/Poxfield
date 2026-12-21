@@ -1,3 +1,8 @@
+import benefitFixture from './benefit-consumption-fixture.json';
+import { classifyFinalDeckArchetype } from "../archetype-finalization";
+import { summarizeRoleEffectiveness } from "../role-effectiveness";
+import { buildRoleEvidence } from "../../01-basic-analysis/role-evidence";
+import roleCostFixture from "../../01-basic-analysis/role-cost-fixture.json";
 import { describe, expect, it } from "vitest";
 import { COMMANDER_BRACKET_POLICY_SNAPSHOT } from "@/lib/workflow/phase5-policy";
 import {
@@ -11,8 +16,8 @@ import {
 import { validateOnlineReviewV2 } from "../review-audit";
 import { buildFinalLedgerV2 } from "../final-ledger-v2";
 import { analyzeJointFeasibility } from "../joint-feasibility";
-import { aggregateDeckFeaturesV2 } from "../feature-aggregate-v2";
-import { estimatePowerV2 } from "../power-estimate-v2";
+import { aggregateDeckFeaturesV2, computeContributionAttribution } from "../feature-aggregate-v2";
+import { estimatePowerV2, computePointEstimateV2 } from "../power-estimate-v2";
 import { assessBracketV2 } from "../bracket-policy-v2";
 import { assessEvidenceConfidenceV2 } from "../evidence-confidence-v2";
 import { FORBIDDEN_PUBLIC_SUMMARY_KEYS, assertPlayerSafeProjection, buildReviewEvaluationHandoff } from "../handoff";
@@ -20,6 +25,16 @@ import { alignModule3Inputs } from "../workflow-v2";
 import { buildValidReviewPackage, createModule3Fixture } from "./test-fixtures";
 
 describe("Module 3: R-40 deduplication, R-41 card-score baseline, R-42 independent Bracket, R-43 confidence, and M3-HANDOFF privacy", () => {
+  it("counts only explicitly accepted self-conflicts in the lifecycle consumer and keeps the prior mode", () => {
+    const {basic,advanced}=createModule3Fixture({includeAntiSynergy:true});
+    const ledger=buildFinalLedgerV2(advanced,validateOnlineReviewV2(basic,advanced,buildValidReviewPackage(basic,advanced)));
+    const feasibility=analyzeJointFeasibility(basic,advanced,ledger,FEASIBILITY_POLICY_V1);
+    const evaluate=(selected:typeof ledger,strict=true)=>computeContributionAttribution(advanced,selected,feasibility,ATTRIBUTION_POLICY_V1,0,undefined,strict).antiSynergyDeductions.filter(row=>row.family==="stax-self-conflict");
+    const accepted=structuredClone(ledger);for(const entry of accepted.entries)if(entry.kind==="anti-synergy-cluster")entry.finalVerdict="accepted";
+    expect(evaluate(accepted)).toHaveLength(1);
+    for(const verdict of ["rejected","unresolved"] as const){const changed=structuredClone(accepted);for(const entry of changed.entries)if(entry.kind==="anti-synergy-cluster")entry.finalVerdict=verdict;expect(evaluate(changed)).toHaveLength(0);}
+    const missing=structuredClone(accepted);missing.entries=missing.entries.filter(entry=>entry.kind!=="anti-synergy-cluster");expect(evaluate(missing)).toHaveLength(0);expect(evaluate(missing,false)).toHaveLength(1);
+  });
   it("absorbs synergy edges covered by active combo routes (zero double-counting) and applies log2 saturation + anti-synergy deduction", () => {
     const { basic, advanced } = createModule3Fixture({ includeCombo: true, includeAntiSynergy: true });
     const ledger = buildFinalLedgerV2(
@@ -620,3 +635,266 @@ describe("Module 3: R-40 deduplication, R-41 card-score baseline, R-42 independe
     expect(handoff.publicSummary.synergyThemes.every((t) => t.activeSupportCount > 0)).toBe(true);
   });
 });
+
+describe("role effectiveness player projection", () => {
+  it.each([
+    "castingPaymentPolicyVersion", "permissionPaymentPolicyHash", "withoutManaCost", "spendAsAnyColor", "effectiveCostExpressions", "additionalManaCosts",
+    "minimumPermissionUses", "useOrder", "knownTopCount", "maximumReplayCalls", "maximumActions", "actionHorizonReached",
+    "chanceEquivalence",
+    "permissionWindows", "permissionUseCounts", "permissionSources", "permissionModel", "consumedPhysicalIds", "expiresTurn",
+    "resourceAccessGrants", "resourcePermissionSequence", "permissionGrantId", "sourceModeReceipt", "manaSpendingPermission", "permissionDeadline", "grantedPhysicalIds", "exiledPhysicalIds", "sourceBeforeHash", "stateAfterHash", "projectionPolicyHash", "nominalExileCount", "nominalGrantCount", "usedPhysicalIds", "permissionUseTrace", "sourcePhysicalId",
+    "filteringRolePolicyVersion",
+    "sampledReadiness", "sourceModelHash", "projectionHash", "coverageScope", "perWindowMaximumTransitions", "perWindowMaximumCompilerOperations",
+    "seedIdentity", "completedSamples", "confidenceLevel", "intervalMethod", "intervalNumericalPadding", "maximumSamplingError", "optimizationGap", "modelSimplificationGap", "chanceSteps", "decisionSteps", "counterDraws", "compilerStatistics", "peakAllocatedStates", "peakExpandedStates", "totalCompilerOperations", "maximumTotalCompilerOperations", "maximumTransitions", "sampleCount", "sourcePolicy", "manaSourcePolicy", "successes",
+    "referenceWindowSources", "windowContextHash", "topLibraryConsumption", "tailIntervals", "usesAtLeast", "meanInterval", "topLibraryAccessModes", "accessPattern", "maximumUsesPerResolution", "lookLocators", "paymentQuantityRefs", "topLibraryStatus", "topLibraryReasons", "resourceAccessReference", "resourceConsumption", "resourceRolePolicyVersion", "resourceNetOpportunityUnits", "resourceVelocityOpportunityUnits", "resourceEngineOpportunityUnits", "combinedResourceAvailabilityScore", "combinedResourcePressureScore", "netUnits", "velocityUnits", "engineUnits", "meanUses", "referenceTurn", "quantifiedUses", "unquantifiedUses", "referenceBounds", "lowerMeanUses", "upperMeanUses", "omittedTargetOracleIds", "referenceFactor", "sharedExpenseFactor", "referenceDraws", "referencePlayers", "netFactor", "velocityFactor", "engineFactor",
+    "resourceAccessModes", "nominalCardsExiled", "nominalAccessibleCards", "cardinalityStatus", "perPlayerMaximum", "playerScope",
+    "castingPayment", "paymentLocators", "selectionLocators", "sourceLocators", "quantityRefs", "selectorRefs", "timingPermission",
+    "runtimePrerequisites", "conditionStatements", "conditionRefs", "costRefs", "eventRefs", "permissionStatement", "functionScope",
+    "roleModeAllocation", "potentialUseKeys", "selectedUseKeys", "inactiveUseKeys", "unquantifiedUses", "contributionsHash",
+    "headerEvidenceId", "optionLines", "selectedOptionLines", "conditionalExpansion", "consumedChannels", "numericConsumptionPolicy", "modeAllocationPolicy", "basisHash", "policyHash",
+    "readinessPrograms", "knownComboInputHash", "eventFamilies", "auxiliaryEventIds", "memberEventIds", "requirementHashes",
+    "stageAllocations", "allocatedStates", "completedStates", "completedEdges",
+    "resourceClosureCache", "sourceZones", "storedShapes",
+    "activationPartialOrder", "actionEligibility", "paymentPrecheck", "slotMatchingCache", "resourceFrontier", "totalManaAcquisitionBound", "pendingObservationPrune",
+    "reviewedJointWindows", "reviewedContext", "reviewedContextHash", "ledgerBodyHash", "ledgerContentHash", "verifierPolicyHash", "readinessCalculation",
+    "roleContextEvidence", "contextEvidenceHash", "pendingSourceIds", "contributionOwner",
+    "contextualRoleSummary", "roleContextEvaluation", "incrementPerCopy", "intrinsicBaseEffectiveness", "contextualBaseEffectiveness",
+    "commanderAffinity", "planAlignment", "commanderRelationIds", "contextPlanClaimIds", "relationOwners", "roleOwnedSynergyRelations",
+    "roleOwnedRelations", "useKey", "commanderWeight", "planWeight", "multiplierCap",
+    "unquantifiedContexts", "pendingContextSourceIds", "contextReasonCodes",
+    "roleAbilityScopes", "roleScopeRefinements", "abilityScopePolicyHash", "scopeRefinements", "scopeId", "abilityPointer",
+    "abilityHash", "roleModeInputHash", "instructionPointers", "eligibleForRefinement", "lineEvidenceIds", "originalPointer", "resolvedPointer",
+    "startupPayment", "sourceZoneCodes", "commanderRequired", "zoneStates", "statementHash", "sourceProcedure", "manaEquivalence",
+    "cacheDependencies", "contentDependencies", "contentHashes", "beneficiaryQualifier",
+    "physicalId", "physicalIds", "knownPhysicalIds", "newDistinctObservations", "handNet",
+    "profileHash", "semanticKey", "programHash", "programHashes", "compilerInputHash",
+    "graphHash", "compilerVersion", "compilerOperations", "cardClasses", "unobservedByClass",
+    "objectiveProbability", "routeProbabilities", "remainingMana", "actionDetails",
+    "manaPrograms", "manaBehavior", "permanentResources", "landsPlayedThisTurn", "controllerSinceTurn", "enteredTurn",
+    "pendingNaturalDraws", "discardedClasses", "factRefs", "excludedAlternatives", "sourceClass",
+    "deploymentCost", "costStrings", "production", "manaCosts", "manaSources", "turnWindow", "drawRule",
+    "readyToTap", "permanents", "sourceKind", "modeId", "factHash", "selectedRulesHash", "sourceSha256",
+    "jointWindows", "actionCatalog", "modeledEventIds", "sharedTimeline", "rulesVerdict", "requirementHash", "declaredBudget",
+    "executionProbability", "executionStatus", "selectedForExecution",
+    "calculationResults",
+    "alternativePaymentRefs", "activationPayments", "protectionModes", "coveredThreats", "requiredContext", "setupAssumptions", "canBeUsedInResponse", "protectsWhilePresent", "transferMana", "transferTiming", "transferDefinitionId", "expiresAt", "inhibitsControllerTargeting", "linkedReturnRefs", "usesSourceCard", "selectionDepth", "selectionStatement", "additionalCostCardsFromHand", "resolutionCardsFromHand", "minimumOtherHandCards", "handExpenseRefs", "handAccountingStatus", "handAccountingReasons", "postDrawSelectionDepth", "manaRolePolicyVersion", "productionKind", "producedColors", "grossMana", "activationMana", "deploymentMana", "netPerUse", "effectiveTutorContributions", "searchBinding", "queryPointer", "paymentDefinitionId", "paymentAbilityPointer", "alternativeDefinitionId", "declaredZones", "scenarioLabel", "calculationCoverage", "roleCoverage", "quantificationCoverage", "expectedUseCount", "quantifiedUseCount", "unquantifiedUseCount", "expectedProbeCount", "unsupportedProbeCount", "roleEffectiveness", "archetypeEvidence", "accessCoverage", "readinessDiscount", "slotPolicyVersion", "tutorPolicyVersion", "acquisitionBounds", "supportWindowAnalysis", "declaredMana", "declaredLife", "accessEventAnalysis", "naturalSourceUnion", "eligibleTutorSourceUnion", "interactionModes", "paymentEvidenceIds", "scopeFactor", "qualityFactor", "drawAccessModes", "deploymentCardsFromHand", "activationCardsFromHand", "firstResolutionHandNet", "perResolutionHandNet", "roleSummary", "effectiveDrawEngineUnits", "handReplenishmentUnits", "filteringUnits", "resourceAccessUnits", "sustainedRampUnits", "burstRampUnits", "graveyardRecoveryUnits", "repeatableDrawUnits", "interactionUnits", "tutorRecoveryWeight", "baseEffectiveness", "contextualEffectiveness", "effectiveRoleUnits",
+    "handReplenishmentAdequacy", "velocityFilteringScore", "effectiveTutorUnits",
+    "sustainedRampDensity", "explosiveBurstDensity", "roleUseFactors", "additionalRoleFacts",
+    "fixedManaModes", "tutorCoverage", "netOnDeployment", "nextTurnMainPhase", "paybackTurns", "conditionalContributions", "drawScaling", "costReductionCoverage",
+  ])("rejects nested %s", (key) => {
+    expect(() => assertPlayerSafeProjection({ cards: [{ analysis: { [key]: 0 } }] }))
+      .toThrow(/privacy boundary violation/i);
+  });
+});
+
+describe("module-three role units", () => {
+  it("uses each tutor ability's own breadth and selects the best realized alternative", () => {
+    // Runtime-only aggregation counterfactual; never persisted as an intrinsic or Gate artifact.
+    const input = roleCostFixture.CEDH01 as unknown as Parameters<typeof buildRoleEvidence>[0];
+    const evidence = buildRoleEvidence(input);
+    const seed = evidence.contributions[0];
+    const narrow = { ...seed, channel: "tutor" as const, definitionId: "narrow", locator: "/abilities/0/instructions/0", baseEffectiveness: 2 };
+    const wide = { ...seed, channel: "tutor" as const, definitionId: "wide", locator: "/abilities/1/instructions/0", baseEffectiveness: 1 };
+    const coverage = [
+      { oracleId: seed.oracleId, zone: "main" as const, definitionId: narrow.definitionId, locator: narrow.locator,
+        complete: true, candidateOracleIds: ["a"], copies: 1, breadth: 0.1 },
+      { oracleId: seed.oracleId, zone: "main" as const, definitionId: wide.definitionId, locator: wide.locator,
+        complete: true, candidateOracleIds: ["a", "b"], copies: 2, breadth: 0.8 },
+    ];
+    const calculate = (rows: typeof coverage) => summarizeRoleEffectiveness({ cardFacts: input.cardFacts,
+      roleEffectiveness: { ...evidence, contributions: [narrow, wide], conditionalContributions: [], tutorCoverage: rows } });
+    expect(calculate(coverage).effectiveTutorUnits).toBeCloseTo(0.8);
+    expect(calculate([...coverage].reverse()).effectiveTutorUnits).toBeCloseTo(0.8);
+    expect(calculate(coverage.filter(row => row.definitionId === "wide")).effectiveTutorUnits).toBeCloseTo(0.8);
+    expect(calculate([]).effectiveTutorUnits).toBe(0);
+    expect(calculate(coverage).effectiveTutorContributions).toEqual([
+      expect.objectContaining({ definitionId: "wide", locator: wide.locator, breadth: 0.8, effectiveUnits: 0.8 }),
+    ]);
+  });
+  it("counts copies, separates channels and never grants a conditional free mode automatically", () => {
+    const input = roleCostFixture.CEDH01 as unknown as Parameters<typeof buildRoleEvidence>[0];
+    const roleEffectiveness = buildRoleEvidence(input);
+    const first = summarizeRoleEffectiveness({ cardFacts: input.cardFacts, roleEffectiveness });
+    expect(first.units.counterspell).toBeCloseTo(roleEffectiveness.contributions.reduce((sum, c) => sum + c.baseEffectiveness, 0));
+    expect(first.excludedConditionalModes).toBe(2);
+    const changed = structuredClone(input.cardFacts);
+    changed[0].quantity += 1;
+    const extra = summarizeRoleEffectiveness({ cardFacts: changed, roleEffectiveness });
+    expect(extra.units.counterspell).toBeGreaterThan(first.units.counterspell);
+    expect(first.units["hand-replenishment"]).toBe(0);
+    expect(first.units.filtering).toBe(0);
+  });
+  it("deduplicates the same benefit and keeps distinct channels as separate evidence", () => {
+    const input = roleCostFixture.CEDH01 as unknown as Parameters<typeof buildRoleEvidence>[0];
+    const evidence = buildRoleEvidence(input);
+    const first = summarizeRoleEffectiveness({ cardFacts: input.cardFacts, roleEffectiveness: evidence });
+    evidence.contributions.push(...structuredClone(evidence.contributions));
+    expect(summarizeRoleEffectiveness({ cardFacts: input.cardFacts, roleEffectiveness: evidence }).units).toEqual(first.units);
+  });
+});
+
+describe("accepted-plan archetype finalization", () => {
+  function fixture() {
+    const { basic, advanced } = createModule3Fixture({ includeCombo: true });
+    const ledger = buildFinalLedgerV2(advanced, validateOnlineReviewV2(basic, advanced, buildValidReviewPackage(basic, advanced)));
+    const feasibility = analyzeJointFeasibility(basic, advanced, ledger, FEASIBILITY_POLICY_V1);
+    const route = advanced.knownCombos.routeGroups.routes[0];
+    for (const path of ledger.finalPlan.paths) {
+      path.verdict = "accepted";
+      path.linkedComboRouteIds = [route.routeId];
+      path.keySlotOracleIds = [...route.components];
+    }
+    return { basic, advanced, ledger, feasibility, route };
+  }
+  it("allows an accepted dedicated combo plan to stay primary at a slow clock", () => {
+    const { basic, advanced, ledger, feasibility } = fixture();
+    for (const row of feasibility.comboFeasibilities) {
+      row.typicalViableTurn = 10;
+      row.turn7JointProbability = 0.01;
+    }
+    const result = classifyFinalDeckArchetype(basic, advanced, ledger, feasibility);
+    expect(result.classification.primaryStyle).toBe("Combo");
+    expect(result.basis.acceptedDedicatedPathIds.length).toBeGreaterThan(0);
+  });
+  it("recognizes accepted component coverage even when the plan omitted a route link", () => {
+    const { basic, advanced, ledger, feasibility } = fixture();
+    for (const path of ledger.finalPlan.paths) path.linkedComboRouteIds = [];
+    const result = classifyFinalDeckArchetype(basic, advanced, ledger, feasibility);
+    expect(result.classification.primaryStyle).toBe("Combo");
+  });
+  it("keeps a rejected combo out of the final main and secondary combo labels", () => {
+    const { basic, advanced, ledger, feasibility } = fixture();
+    for (const status of ledger.comboStatuses) status.finalVerdict = "rejected";
+    const result = classifyFinalDeckArchetype(basic, advanced, ledger, feasibility);
+    expect(result.classification.primaryTheme).not.toBe("combo");
+    expect(result.acceptedRouteFamilies).toHaveLength(0);
+  });
+  it("treats a route without an accepted dedicated path as a secondary line", () => {
+    const { basic, advanced, ledger, feasibility } = fixture();
+    for (const path of ledger.finalPlan.paths) {
+      path.linkedComboRouteIds = [];
+      path.keySlotOracleIds = [];
+    }
+    const result = classifyFinalDeckArchetype(basic, advanced, ledger, feasibility);
+    expect(result.classification.primaryTheme).not.toBe("combo");
+    expect(result.secondaryThemes.some(theme => theme.theme === "combo")).toBe(true);
+  });
+});
+
+
+describe("explicit consumption of role-aware mana channels", () => {
+  it("separates ongoing capacity from a one-shot burst and replaces the old ramp count", () => {
+    const { basic, advanced } = createModule3Fixture();
+    const ledger = buildFinalLedgerV2(advanced, validateOnlineReviewV2(basic, advanced, buildValidReviewPackage(basic, advanced)));
+    const feasibility = analyzeJointFeasibility(basic, advanced, ledger, FEASIBILITY_POLICY_V1);
+    const vector = aggregateDeckFeaturesV2(basic, advanced, ledger, feasibility, ATTRIBUTION_POLICY_V1);
+    const point = (sustained: number, burst: number, oldCount = 0) => computePointEstimateV2({
+      ...vector, features: { ...vector.features, manaRolePolicyVersion: "RoleManaConsumptionPolicy@1",
+        sustainedRampUnits: sustained, burstRampUnits: burst,
+        sustainedRampDensity: sustained / 10, explosiveBurstDensity: burst / 10, earlyRampDensity: oldCount },
+    }, HEURISTIC_POWER_POLICY_V2);
+    const zero = point(0, 0);
+    const ritual = point(0, 5);
+    const permanent = point(5, 0);
+    expect(ritual.dimensions.speed).toBeGreaterThan(zero.dimensions.speed);
+    expect(ritual.dimensions.resourcePressure).toBe(zero.dimensions.resourcePressure);
+    expect(permanent.dimensions.resourcePressure).toBeGreaterThan(zero.dimensions.resourcePressure);
+    expect(permanent.dimensions.speed).toBeGreaterThan(zero.dimensions.speed);
+    expect(point(5, 0, 1)).toEqual(permanent);
+    const malformed = { ...vector, features: { ...vector.features, manaRolePolicyVersion: "RoleManaConsumptionPolicy@1" as const } };
+    expect(() => computePointEstimateV2(malformed, HEURISTIC_POWER_POLICY_V2)).toThrow(/mana.*channel/i);
+    const legacyLow = computePointEstimateV2({ ...vector, features: { ...vector.features, earlyRampDensity: 0 } }, HEURISTIC_POWER_POLICY_V2);
+    const legacyHigh = computePointEstimateV2({ ...vector, features: { ...vector.features, earlyRampDensity: 1 } }, HEURISTIC_POWER_POLICY_V2);
+    expect(legacyHigh.dimensions.speed).toBeGreaterThan(legacyLow.dimensions.speed);
+  });
+});
+
+describe("serialized internal calculation privacy", () => {
+  it.each([
+    { summary: JSON.stringify({ completedSamples: 8 }) },
+    { markdown: '```json\n{"resourceAccessModes": []}\n```' },
+    { text: "Internal SourceBoundTurnPolicyEstimate@1" },
+    { nested: [{ text: "SeededPolicyEstimate@1" }] },
+    { nested: [{ text: "ResourcePermissionPolicyWitness@1" }] },
+    { nested: [{ text: "SourceTurnDecisionWitness@1" }] },
+    { nested: [{ text: "SourceBoundPermissionTurnPolicy@1" }] },
+    { nested: [{ text: "D14SampledReadinessPolicy@2" }] },
+    { nested: [{ text: "ResourceAccessReferenceEvaluation@1" }] },
+    { nested: [{ text: "BoundTutorProgram@1" }] },
+    { nested: [{ text: "BoundTutorResolution@1" }] },
+    { nested: [{ text: "BoundTutorStatePolicy@1" }] },
+    { nested: [{ text: "D14TutorProjectionPolicy@1" }] },
+    { nested: [{ text: "D14TutorSupportReadinessPolicy@1" }] },
+    { nested: [{ text: "JointFeasibilityReport@6" }] },
+    { text: JSON.stringify({ tutorModel: "synthetic-private-method" }) },
+    { text: JSON.stringify({ tutorGrammarV2: true }) },
+    { text: JSON.stringify({ physicalRecoveryWindows: true, recoveryModel: "physical-bound-restoration@1" }) },
+    { text: JSON.stringify({ physicalRecoveryBindings: [], restartFrameHash: "private", startupPaymentHash: "private" }) },
+    { nested: [{ text: "BoundPhysicalRecoveryWindow@1" }] },
+    { text: JSON.stringify({ sharedSupportModel: "physical-cost-objects@1", physicalSupportWindows: true }) },
+    { text: JSON.stringify({ physicalSupportBindings: [], physicalSupportPolicy: "private", remainingFramePolicy: "private", inspectionPolicyHash: "private" }) },
+    { nested: [{ text: "BoundPhysicalSupportWindow@1" }] },
+    { nested: [{ text: "BoundPhysicalSupportPolicy@1" }] },
+    { nested: [{ text: "ComboRemainingFramePolicy@1" }] },
+    { nested: [{ text: "SourceBoundTurnAccessPhysicalSupportKernel@1" }] },
+    { nested: [{ text: "D14PhysicalResponseSupportPolicy@1" }] },
+    { text: JSON.stringify({ componentSources: [], componentModel: "source-bound-inactive-bodies@1" }) },
+    { text: JSON.stringify({ componentPolicy: "private", inactiveAbilityDefinitionIds: [] }) },
+    { nested: [{ text: "BoundComponentProgram@1" }] },
+    { text: JSON.stringify({ stackInteractionModes: [] }) },
+    { nested: [{ text: "StackInteractionMode@1" }] },
+    { nested: [{ text: "RoleUseCoverage@2" }] },
+    { text: JSON.stringify({ conditionalRemovalReference: {} }) },
+    { text: JSON.stringify({ quantityBindings: [], lifeAfterPayment: "private" }) },
+    { text: JSON.stringify({ targetPoolBindings: [], queryPointer: "private" }) },
+    { nested: [{ text: "ConditionalRemovalReference@1" }] },
+    { nested: [{ text: "LifecycleRoleMode@2" }] },
+    { nested: [{ text: "RoleEvidence@5" }] },
+    { text: JSON.stringify({ resolutionReplacements: [] }) },
+    { nested: [{ text: "RoleEffectivenessPolicy@2" }] },
+    { text: JSON.stringify({ componentSupportModel: "source-bound-components-with-physical-support@1" }) },
+    { nested: [{ text: "BoundComponentExecutionPolicy@1" }] },
+    { nested: [{ text: "D14ComponentSupportPolicy@1" }] },
+    { nested: [{ text: "BoundComponentDeployment@1" }] },
+    { nested: [{ text: "BoundComponentDeploymentPolicy@1" }] },
+    { nested: [{ text: "SourceBoundTurnAccessComponentKernel@1" }] },
+    { nested: [{ text: "BoundPhysicalRecoveryPolicy@1" }] },
+    { nested: [{ text: "BoundSupportOperationPolicy@3" }] },
+    { nested: [{ text: "SourceBoundTurnAccessPhysicalRecoveryKernel@1" }] },
+    { text: JSON.stringify({ startingFrameClassPolicy: "source-predicate-classes@1" }) },
+    { text: JSON.stringify({ startingFrames: [], startingFrameBindings: [] }) },
+    { nested: [{ text: "ComboStartingFrameResolution@1" }] },
+    { nested: [{ text: "ComboStartingFramePolicy@1" }] },
+    { nested: [{ text: "SourceBoundTurnAccessStartingFrameKernel@1" }] },
+    { text: JSON.stringify({ permanentTutorWindows: true }) },
+    { text: JSON.stringify({ permanentTutorSources: [], commanderCasts: {} }) },
+    { nested: [{ text: "BoundPermanentTutorProgram@1" }] },
+    { nested: [{ text: "BoundPermanentTutorResolution@1" }] },
+    { nested: [{ text: "BoundPermanentTutorPolicy@1" }] },
+    { text: JSON.stringify({ tutorSources: [] }) },
+    { nested: [{ text: "ConditionalSupportReadiness@1" }] },
+    { nested: [{ text: "D14SupportSelection@1" }] },
+    { nested: [{ text: "SharedSupportTransitionPolicy@1" }] },
+    { nested: { supportReadiness: { value: 1 } } },
+    ...["sourceInputHash", "selectionHash", "scenarioKinds", "windowCount", "eventCount", "opponentFrequency", "routeExecution"].map(key => ({ text: JSON.stringify({ [key]: "internal-placeholder" }) })),
+    { markdown: JSON.stringify({ supportScenarios: [] }) },
+    { nested: { sourcePhysicalId: "synthetic-source", familyEventId: "synthetic-event" } },
+    { nested: [{ text: "OrderedLibraryBudgetReference@1" }] },
+    { nested: [{ text: "OrderedLibraryCostPolicy@1" }] },
+    { nested: [{ text: "TopLibraryAccessMode@1" }] },
+    { nested: [{ text: "TopLibraryAccessProjectionPolicy@1" }] },
+    { nested: [{ text: "RoleEvidence@2" }] },
+    { nested: [{ text: "FiniteAccessBudgetExpectation@1" }] },
+    { nested: [{ text: "RoleResourceAccessReferencePolicy@1" }] },
+  ])("rejects serialized calculation data through a string field", value => {
+    expect(() => assertPlayerSafeProjection(value)).toThrow(/privacy boundary violation/i);
+  });
+  it("allows an ordinary evidence-based description", () => {
+    expect(() => assertPlayerSafeProjection({ assessmentSummary: { confidenceLevel: "medium" } })).not.toThrow();
+    expect(() => assertPlayerSafeProjection({ summary: "Card selection is available, while sustained draw depends on your commander." })).not.toThrow();
+  });
+});
+
+it('consumes owned independent hand and filtering availability in consistency without raising pressure or speed',()=>{const{basic,advanced}=createModule3Fixture({includeCombo:false}),ledger=buildFinalLedgerV2(advanced,validateOnlineReviewV2(basic,advanced,buildValidReviewPackage(basic,advanced))),feasibility=analyzeJointFeasibility(basic,advanced,ledger,FEASIBILITY_POLICY_V1),old=aggregateDeckFeaturesV2(basic,advanced,ledger,feasibility,ATTRIBUTION_POLICY_V1);old.features.drawEfficiencyScore=0;const next=structuredClone(old) as any;next.nodeVersion='2.40.0';next.features.ownedResourceAvailabilityScore=1;const before=computePointEstimateV2(old,HEURISTIC_POWER_POLICY_V2),after=computePointEstimateV2(next,HEURISTIC_POWER_POLICY_V2);expect(after.dimensions.consistency).toBeGreaterThan(before.dimensions.consistency);for(const dimension of ['speed','resourcePressure','interaction','resilience','winConditionQuality'] as const)expect(after.dimensions[dimension]).toBe(before.dimensions[dimension]);});
+
+it('includes independently owned filtering availability in the declared confidence stress group',()=>{const vector=structuredClone(benefitFixture.featureVector) as any,ledger=benefitFixture.ledger as any,feasibility=benefitFixture.feasibility as any,policies=createDefaultModule3PolicyBundle(true),power=estimatePowerV2(vector,ledger,policies.power),result=assessEvidenceConfidenceV2({featureVector:vector,ledger,feasibility,powerEstimate:power,confidencePolicy:policies.confidence,powerPolicy:policies.power});expect(result.perturbationDeltas.some(r=>r.featureKey==='group:offhand-resource-and-owned-filtering')).toBe(true);});
