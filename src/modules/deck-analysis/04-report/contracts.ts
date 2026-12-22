@@ -12,6 +12,10 @@ import {
   reviewEvaluationPublicSummarySchema,
   structuralDiagnosticSchema,
 } from "../03-review-and-evaluation/contracts";
+import {
+  discoveredEngineKindSchema,
+  engineOutletKindSchema,
+} from "../02-advanced-analysis/engine-discovery/engine-discovery-v1";
 import { comboPrerequisiteBucketSchema } from "../02-advanced-analysis/combos/combo-v2";
 import { mechanismFamilyV2, synergyAnchorSchema } from "../02-advanced-analysis/synergies/mechanism-engine-v2";
 
@@ -98,6 +102,7 @@ export const bracketAdjustmentLeverSchema = z.strictObject({
   leverId: nonEmptyText,
   category: z.enum([
     "game-changers",
+    "permanent-fast-mana",
     "early-two-card-combos",
     "late-two-card-combos",
     "bracket-4-combos",
@@ -638,6 +643,7 @@ export const openingHandProfileSchema = z.strictObject({
     card: resolvedCardRefSchema,
     manaCost: z.string().nullable(),
     targetTurn: positiveInt,
+    byTurnMinus1Probability: unitInterval.nullable().optional(),
     onCurveProbability: unitInterval,
     byTurnPlus1Probability: unitInterval,
     byTurnPlus2Probability: unitInterval,
@@ -752,10 +758,25 @@ function measurementScopeMatches(rows:Array<{earliestViableTurn:number|null;typi
  });
 }
 
+export const reportDiscoveredEngineSchema = z.strictObject({
+  engineId: nonEmptyText,
+  title: nonEmptyText,
+  engineKind: discoveredEngineKindSchema,
+  members: z.array(resolvedCardRefSchema).min(2).max(8),
+  enablingConditions: z.array(nonEmptyText).min(1).max(8),
+  payoffSummary: nonEmptyText,
+  outletKind: engineOutletKindSchema,
+  requiresSeparateWinOutlet: z.boolean(),
+  interruptionPoints: z.array(nonEmptyText).min(1).max(8),
+  reachabilitySummary: nonEmptyText,
+  conditionalCaveat: nonEmptyText,
+});
+export type ReportDiscoveredEngine = z.infer<typeof reportDiscoveredEngineSchema>;
+
 export const playerAnalysisReportV2Schema = z.strictObject({
   schemaVersion: z.literal("PlayerAnalysisReportV2@1"),
-  nodeVersion: z.enum(["2.1.0", "2.2.0", "2.3.0", "2.4.0", "2.5.0"]),
-  reportVersion: z.enum(["2.2.0", "2.3.0", "2.4.0", "2.5.0"]),
+  nodeVersion: z.enum(["2.1.0", "2.2.0", "2.3.0", "2.4.0", "2.5.0", "2.6.0"]),
+  reportVersion: z.enum(["2.2.0", "2.3.0", "2.4.0", "2.5.0", "2.6.0"]),
   visibility: z.literal("player-safe"),
   locale: z.literal("en-US"),
   deckOverview: z.strictObject({
@@ -898,6 +919,7 @@ export const playerAnalysisReportV2Schema = z.strictObject({
   })),
   cardDirectory: z.array(cardDirectoryEntrySchema).min(1),
   highlightGroups: z.array(reportHighlightGroupSchema),
+  discoveredEngines: z.array(reportDiscoveredEngineSchema).optional(),
   evidenceIndex: z.strictObject({
     deckOracleIds: z.array(nonEmptyText).min(1),
     confirmedComboRouteIds: z.array(nonEmptyText),
@@ -953,7 +975,14 @@ export const assistantRosterCardSchema = z.strictObject({
 export type AssistantRosterCard = z.infer<typeof assistantRosterCardSchema>;
 
 export const assistantExcludedDiagnosticSchema = z.strictObject({
-  kind: z.enum(["rejected-combo", "infeasible-combo", "unverified-candidate-loop", "rejected-anti-synergy"]),
+  kind: z.enum([
+    "rejected-combo",
+    "infeasible-combo",
+    "unverified-candidate-loop",
+    "rejected-anti-synergy",
+    "rejected-discovered-engine",
+    "unresolved-discovered-engine",
+  ]),
   sourceId: nonEmptyText,
   usableAsActiveFact: z.literal(false),
   cards: z.array(resolvedCardRefSchema),
@@ -972,7 +1001,7 @@ export type AssistantGoalTarget = z.infer<typeof assistantGoalTargetSchema>;
 
 export const assistantAnalysisPackSchema = z.strictObject({
   schemaVersion: z.literal("AssistantAnalysisPack@1"),
-  nodeVersion: z.enum(["1.1.0", "1.2.0", "1.3.0", "1.4.0", "1.5.0", "1.6.0", "1.7.0", "1.8.0", "1.9.0", "1.10.0", "1.11.0", "1.12.0", "1.13.0", "1.14.0", "1.15.0", "1.16.0", "1.17.0", "1.18.0", "1.19.0", "1.20.0", "1.21.0", "1.22.0", "1.23.0", "1.24.0", "1.25.0","1.26.0","1.27.0","1.28.0","1.29.0","1.30.0","1.31.0","1.32.0","1.33.0","1.34.0","1.35.0"]),
+  nodeVersion: z.enum(["1.1.0", "1.2.0", "1.3.0", "1.4.0", "1.5.0", "1.6.0", "1.7.0", "1.8.0", "1.9.0", "1.10.0", "1.11.0", "1.12.0", "1.13.0", "1.14.0", "1.15.0", "1.16.0", "1.17.0", "1.18.0", "1.19.0", "1.20.0", "1.21.0", "1.22.0", "1.23.0", "1.24.0", "1.25.0","1.26.0","1.27.0","1.28.0","1.29.0","1.30.0","1.31.0","1.32.0","1.33.0","1.34.0","1.35.0","1.36.0","1.37.0"]),
   visibility: z.literal("player-safe"),
   unlockGuard: z.strictObject({
     snapshotId: nonEmptyText,
@@ -1035,6 +1064,7 @@ export const assistantAnalysisPackSchema = z.strictObject({
       sharedBottleneckCards: z.array(resolvedCardRefSchema),
     })),
     antiSynergyClusters: z.array(reportAntiSynergyHighlightSchema),
+    discoveredEngines: z.array(reportDiscoveredEngineSchema).optional(),
     excludedOrUnverifiedDiagnostics: z.array(assistantExcludedDiagnosticSchema),
   }),
   feasibilityProfile: z.strictObject({
@@ -1113,7 +1143,7 @@ export type DeckVersionDiffV2 = z.infer<typeof deckVersionDiffV2Schema>;
 
 export const module4HandoffSchema = z.strictObject({
   schemaVersion: z.literal("Module4Handoff@1"),
-  nodeVersion: z.enum(["1.1.0", "1.2.0", "1.3.0", "1.4.0", "1.5.0", "1.6.0", "1.7.0", "1.8.0", "1.9.0", "1.10.0", "1.11.0", "1.12.0", "1.13.0", "1.14.0", "1.15.0", "1.16.0", "1.17.0", "1.18.0", "1.19.0", "1.20.0", "1.21.0", "1.22.0", "1.23.0", "1.24.0","1.25.0","1.26.0","1.27.0","1.28.0","1.29.0","1.30.0","1.31.0","1.32.0","1.33.0","1.34.0","1.35.0"]),
+  nodeVersion: z.enum(["1.1.0", "1.2.0", "1.3.0", "1.4.0", "1.5.0", "1.6.0", "1.7.0", "1.8.0", "1.9.0", "1.10.0", "1.11.0", "1.12.0", "1.13.0", "1.14.0", "1.15.0", "1.16.0", "1.17.0", "1.18.0", "1.19.0", "1.20.0", "1.21.0", "1.22.0", "1.23.0", "1.24.0","1.25.0","1.26.0","1.27.0","1.28.0","1.29.0","1.30.0","1.31.0","1.32.0","1.33.0","1.34.0","1.35.0","1.36.0"]),
   visibility: z.literal("player-safe"),
   snapshotId: nonEmptyText,
   snapshotHash: sha256Schema,

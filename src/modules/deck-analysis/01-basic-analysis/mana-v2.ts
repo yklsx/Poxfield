@@ -1005,6 +1005,7 @@ export type SelfCostReductionSpec = {
   scope: SituationalCostProfile["scope"];
   reductionPerUnit: number;
   fixedReduction?: number;
+  canReduceColoredPips?: boolean;
   ruleSnippet: string;
 };
 
@@ -1018,7 +1019,11 @@ function stripManaReminder(text: string): string {
   return out.replace(/\s+/g, " ").trim();
 }
 
-function formatReducedManaCost(printedCost: string | null, genericReduction: number): string {
+function formatReducedManaCost(
+  printedCost: string | null,
+  reduction: number,
+  canReduceColoredPips = false,
+): string {
   if (!printedCost) return "{0}";
   const symbols = printedCost.match(/\{([^}]+)\}/g) ?? [];
   let generic = 0;
@@ -1031,9 +1036,12 @@ function formatReducedManaCost(printedCost: string | null, genericReduction: num
       coloredParts.push(wrapped);
     }
   }
-  const remainingGeneric = Math.max(0, generic - Math.max(0, genericReduction));
-  if (remainingGeneric === 0 && coloredParts.length === 0) return "{0}";
-  return `${remainingGeneric > 0 ? `{${remainingGeneric}}` : ""}${coloredParts.join("")}`;
+  const applied = Math.max(0, reduction);
+  const remainingGeneric = Math.max(0, generic - applied);
+  const leftoverForColored = canReduceColoredPips ? Math.max(0, applied - generic) : 0;
+  const remainingColored = leftoverForColored > 0 ? coloredParts.slice(leftoverForColored) : coloredParts;
+  if (remainingGeneric === 0 && remainingColored.length === 0) return "{0}";
+  return `${remainingGeneric > 0 ? `{${remainingGeneric}}` : ""}${remainingColored.join("")}`;
 }
 
 /**
@@ -1048,7 +1056,8 @@ export function detectSelfCostReduction(card: SnapshotCard): SelfCostReductionSp
   const effectiveCast = getEffectiveCastableCost(card);
   const cost = effectiveCast.manaCost ?? card.faceData[0]?.manaCost ?? card.manaCost;
   const { effectiveGeneric } = parseManaCostV2(cost);
-  if (effectiveGeneric < 2) return null;
+  const hasConvokeText = card.keywords.some((k) => k.toLowerCase() === "convoke") || /(?:^|\n|\.)\s*(?:[a-z][a-z\s'-]+,\s*)*convoke(?:\s*$|\s*[\n.,(])/im.test(rawText);
+  if (effectiveGeneric < 2 && !(hasConvokeText && effectiveCast.manaValue >= 2)) return null;
 
   // 1. Explicit "This spell costs {N} less to cast for each ..."
   const forEachMatch = /\bthis\s+spell\s+costs?\s+\{(\d+)\}\s+less\s+to\s+cast\s+for\s+each\s+([^.\n]+)/i.exec(cleaned);
@@ -1128,7 +1137,13 @@ export function detectSelfCostReduction(card: SnapshotCard): SelfCostReductionSp
     return { kind: "controller-permanents", scope: "controller", reductionPerUnit: 1, ruleSnippet: `Affinity for ${aff} (your permanents only)` };
   }
   if (hasOwnReductionKeyword("convoke")) {
-    return { kind: "controller-permanents", scope: "controller", reductionPerUnit: 1, ruleSnippet: "Convoke (your creatures can help pay)" };
+    return {
+      kind: "controller-permanents",
+      scope: "controller",
+      reductionPerUnit: 1,
+      canReduceColoredPips: true,
+      ruleSnippet: "Convoke (your creatures can pay generic or matching colored mana)",
+    };
   }
   if (hasOwnReductionKeyword("improvise")) {
     return { kind: "controller-permanents", scope: "controller", reductionPerUnit: 1, ruleSnippet: "Improvise (your artifacts can help pay generic mana)" };
@@ -2010,15 +2025,18 @@ export function analyzeManaV2(
     let situationalCost: SituationalCostProfile | undefined;
     if (selfCostRed) {
       const { effectiveGeneric, pipOptions: parsedPips } = parseManaCostV2(cost);
-      const minColoredMana = parsedPips.reduce(
+      const rawMinColoredMana = parsedPips.reduce(
         (minPips, opt) => Math.min(minPips, opt.pips.length),
         parsedPips.length > 0 ? parsedPips[0].pips.length : 0,
       );
+      const canReduceColored = Boolean(selfCostRed.canReduceColoredPips);
+      const minColoredMana = canReduceColored ? 0 : rawMinColoredMana;
       const printedMv = Math.max(0, Math.round(castableMv));
-      const maxGenericRed = Math.max(0, Math.min(effectiveGeneric, printedMv - minColoredMana));
+      const maxGenericRed = Math.max(0, Math.min(effectiveGeneric, printedMv - rawMinColoredMana));
+      const maxTotalRed = canReduceColored ? printedMv : maxGenericRed;
 
       const evalConditionalScenario = (label: string, assumedUnits: number) => {
-        const appliedRed = Math.min(maxGenericRed, assumedUnits * selfCostRed.reductionPerUnit);
+        const appliedRed = Math.min(maxTotalRed, assumedUnits * selfCostRed.reductionPerUnit);
         const effMv = Math.max(minColoredMana, printedMv - appliedRed);
         // Opponents exist from Turn 1 in a 4-player pod (Undaunted: Curtains' Call {2}{B} -> T3, Coastal Breach {3}{U} -> T4).
         // Board/graveyard scaling reaches moderate/high counts in mid-game turns.
@@ -2035,8 +2053,10 @@ export function analyzeManaV2(
         const scenTargetTurn = Math.max(realisticBoardTurn, Math.min(timelineLength - 1, Math.ceil(effMv)));
         const scenDrawCount = (isCommander ? 7 : 6) + scenTargetTurn;
         const effTap = effectiveTappedShareAtTurn(scenTargetTurn, pop, card.oracleId);
-        // Evaluate exact colored pips + reduced generic mana (never reducing colored pips!).
-        const scenProb = appliedRed === 0
+        // Evaluate exact colored pips + reduced generic mana (and allow Convoke to pay colored pips down to {0}).
+        const scenProb = effMv === 0
+          ? 1
+          : appliedRed === 0
           ? (producerAwareTimeline[Math.min(printedTargetTurn, producerAwareTimeline.length - 1)] ?? 0)
           : (() => {
               let scenBonusDist: number[] = [1, 0, 0, 0, 0, 0, 0];
@@ -2058,6 +2078,7 @@ export function analyzeManaV2(
                 if (pm !== 0) scenColored.push({ mask: pm, pReady });
               }
               const topMasks = scenColored.sort((a, b) => b.pReady - a.pReady).map((c) => c.mask);
+              const genericDiscountToApply = canReduceColored ? Math.min(effectiveGeneric, appliedRed) : appliedRed;
               let blended = 0;
               for (let k = 0; k < scenBonusDist.length; k += 1) {
                 const w = scenBonusDist[k];
@@ -2065,13 +2086,17 @@ export function analyzeManaV2(
                 blended += w * evalWithTappedBlend(scenDrawCount, scenTargetTurn, effTap, {
                   reliableProdMasks: topMasks.slice(0, k),
                   extraGenericMana: k,
-                  genericDiscount: appliedRed,
+                  genericDiscount: genericDiscountToApply,
                 });
               }
+              const reducedFloorProb = canReduceColored && appliedRed > effectiveGeneric
+                ? hypergeometricAtLeast(pop, totalLandSources, scenDrawCount, Math.max(1, effMv))
+                : 0;
               return Math.min(
                 1,
                 Math.max(
                   blended,
+                  reducedFloorProb,
                   producerAwareTimeline[Math.min(scenTargetTurn, producerAwareTimeline.length - 1)] ?? 0,
                 ),
               );
@@ -2080,13 +2105,13 @@ export function analyzeManaV2(
           label,
           assumedUnits,
           effectiveManaValue: effMv,
-          effectiveManaCostLabel: formatReducedManaCost(cost, appliedRed),
+          effectiveManaCostLabel: formatReducedManaCost(cost, appliedRed, canReduceColored),
           targetTurn: scenTargetTurn,
           producerAwareProbability: Math.round(Math.max(0, Math.min(1, scenProb)) * 10_000) / 10_000,
         };
       };
 
-      const theoreticalFullUnits = Math.max(1, Math.ceil(maxGenericRed / selfCostRed.reductionPerUnit));
+      const theoreticalFullUnits = Math.max(1, Math.ceil(maxTotalRed / selfCostRed.reductionPerUnit));
       // Cap controller-only scaling by physical MTG limits & actual deck composition
       // (e.g. Domain in a 2-color WU deck caps at 2 basic land types -> Draco floor {12}, NOT {0};
       // Affinity for artifacts in a 12-artifact deck caps realistically by mid-game instead of assuming 12 artifacts on T5).
@@ -2135,7 +2160,8 @@ export function analyzeManaV2(
         if (midUnits > 0 && midUnits < fullUnits) {
           examples.push(evalConditionalScenario(`Moderate own setup (${midUnits} ${pluralUnit(midUnits, unitSg, unitPl)})`, midUnits));
         }
-        const cappedSuffix = fullUnits < theoreticalFullUnits ? " — deck cap" : " — colored floor";
+        const floorTag = minColoredMana === 0 ? "free floor" : "colored floor";
+        const cappedSuffix = fullUnits < theoreticalFullUnits ? " — deck cap" : ` — ${floorTag}`;
         examples.push(evalConditionalScenario(`Realistic own setup (${fullUnits} ${pluralUnit(fullUnits, unitSg, unitPl)}${cappedSuffix})`, fullUnits));
       }
 

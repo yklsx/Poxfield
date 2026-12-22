@@ -18,7 +18,7 @@ The three components share one data foundation and one workflow engine, and work
 
 ## Analysis pipeline
 
-An analysis is made up of four modules that run in a fixed order. The three branches in module two run in parallel and do not depend on each other:
+An analysis is made up of four modules that run in a fixed order. In module two, the initial game plan, known combos, and synergy/mechanics branches run in parallel, followed by a deterministic-context engine discovery branch (`S-25`) that identifies multi-card engines and combo prerequisite gaps before handing off to module three:
 
 ```mermaid
 flowchart TD
@@ -26,22 +26,25 @@ flowchart TD
     M1 --> P["Module 2A<br/>Initial<br/>game plan"]
     M1 --> C["Module 2B<br/>Combos"]
     M1 --> S["Module 2C<br/>Synergy and<br/>mechanics"]
+    C --> E["Module 2D<br/>Engine discovery<br/>(S-25)"]
+    S --> E
     P --> M3["Module 3<br/>Review and<br/>evaluation"]
     C --> M3
     S --> M3
+    E --> M3
     M3 --> M4["Module 4<br/>Report and<br/>analysis pack"]
-    M4 -.-> A["Assistant<br/>(not built yet)"]
+    M4 -.-> A["Assistant<br/>(next phase)"]
 ```
 
-Solid lines are implemented. The dashed line from module four to the Assistant marks a planned connection that has not been built.
+Solid lines are implemented. The dashed line from module four to the Assistant marks the planned handoff for the next development phase.
 
 | Module | Responsibility | Status | Entry point |
 |---|---|---|---|
-| 1 Basic analysis | Identifies cards, checks deck legality, and computes facts that can be confirmed directly, such as the mana curve, color production and base contribution | Implemented | [`01-basic-analysis/`](src/modules/deck-analysis/01-basic-analysis/) |
-| 2 Advanced analysis | Three parallel branches: the initial game plan (candidates proposed by an LLM), combos, and synergy and mechanics. The last two do not call an LLM online | Implemented | [`02-advanced-analysis/`](src/modules/deck-analysis/02-advanced-analysis/) |
-| 3 Review and evaluation | Merges the three branches, resolves overlap and conflicts, jointly checks whether conditions such as cost and timing are feasible, and produces a structural diagnosis and an evaluation | Implemented | [`03-review-and-evaluation/`](src/modules/deck-analysis/03-review-and-evaluation/) |
-| 4 Report and analysis pack | Assembles the player-facing report and the analysis pack consumed by the Assistant. Writing introduces no new conclusion that has not been reviewed | Implemented | [`04-report/`](src/modules/deck-analysis/04-report/) |
-| Assistant | Reads the analysis pack and proposes changes to the deck | Not complete, see [Implementation status](#implementation-status) | Not started |
+| 1 Basic analysis | Identifies cards, checks deck legality, and computes facts that can be confirmed directly, such as the mana curve, Convoke/self-reduction floors, color production, search pools, and role evidence (`BasicAnalysisHandoff@9`) | Implemented | [`01-basic-analysis/`](src/modules/deck-analysis/01-basic-analysis/) |
+| 2 Advanced analysis | Three parallel branches — initial game plan (`S-24`, LLM), deterministic combos (`S-23`, zero online LLM), and deterministic synergy/mechanics (`S-21`, zero online LLM) — plus multi-card engine discovery (`S-25`, LLM with structured `slotGroups`) (`AdvancedAnalysisHandoff@6`) | Implemented | [`02-advanced-analysis/`](src/modules/deck-analysis/02-advanced-analysis/) |
+| 3 Review and evaluation | Runs deterministic-budget batched independent rules audit (`A-31@3.6.0`), adjudicates accepted mechanisms and discovered engines (`A-32@4.5.0`), models joint feasibility (`D-14`), aggregates features (`R-40`), and evaluates heuristic power (`R-41`), official Commander Bracket rules (`R-42`, updated to the `2026-12-14` Beta policy snapshot), and evidence confidence (`R-43`) | Implemented | [`03-review-and-evaluation/`](src/modules/deck-analysis/03-review-and-evaluation/) |
+| 4 Report and analysis pack | Assembles the player-facing report (`P-51`, including commander pre-curve/on-curve castability, core discovered engines, and zero-leak prose) and the machine-consumable `AssistantAnalysisPack@1` (`P-52`) locked to the exact deck snapshot | Implemented | [`04-report/`](src/modules/deck-analysis/04-report/) |
+| Assistant | Reads `AssistantAnalysisPack@1` and proposes constraint-checked deck edits | Planned (next phase) | Not started |
 
 Each module's entry point is the `workflow-v2.ts` file in its directory. All of these workflows are built on one workflow engine: the engine lives in [`src/lib/workflow/engine.ts`](src/lib/workflow/engine.ts) and uses LangGraph.js to compile node declarations into an executable directed graph. Individual nodes are implemented under [`src/lib/workflow/nodes/`](src/lib/workflow/nodes/).
 
@@ -52,10 +55,10 @@ This table shows how far each part of the project has progressed. "Implemented" 
 | Part | Status | Details |
 |---|---|---|
 | Deck management | Complete | Imports deck lists from several sources, and supports editing, viewing, saving and exporting. Accepted after UI regression testing. |
-| Four analysis modules | Implemented | Run end to end in a fixed order in a development environment and produce a report. |
+| Four analysis modules | Implemented (paused for Assistant handoff) | Run end to end (`Basic@9 -> Advanced@6 -> Review V46 -> Report V37`, including `S-25` engine discovery, batched `A-31` rules audit, and the `2026-12-14` Commander Bracket policy snapshot) in a development environment and produce both the player report and `AssistantAnalysisPack@1`. |
 | Analysis report UI | Implemented | The report view component [`AnalysisReportView.tsx`](src/modules/deck-analysis/04-report/components/AnalysisReportView.tsx) can display results. |
-| Analysis entry point in the player UI | **Not connected** | The `Analyze deck` button on the workbench is disabled, and the Analysis tab reads "Deck analysis is not available yet". Scheduling of background analysis jobs has not been implemented either. Today an analysis can be started only through development scripts, not from the player UI. |
-| Assistant | **Not complete** | One piece exists: the analysis pack produced by module four. None of the following exist yet: the Assistant tab in the workbench (currently locked), letting players set a goal for the adjustment, generating and validating change candidates, and applying a confirmed change to the deck. |
+| Analysis entry point in the player UI | **Not connected** | The `Analyze deck` button on the workbench is disabled, and the Analysis tab reads "Deck analysis is not available yet". Scheduling of background analysis jobs has not been implemented either. Today an analysis can be started only through development scripts (such as [`scripts/run-phase2-full-chain.ts`](scripts/run-phase2-full-chain.ts)), not from the player UI. |
+| Assistant | **Not complete (next phase)** | Module four now outputs the snapshot-locked `AssistantAnalysisPack@1` handoff (roster roles, Bracket flags, discovered engines, vulnerabilities, and adjustment levers). Next up: the Assistant tab in the workbench, goal-driven edit candidate generation, deterministic constraint validation, and confirmed apply + diff flow. |
 | Production certification of live model services | **Not complete** | The pipeline has been exercised against live model services during development, but the quality, cost and failure testing required for production use has not been done. |
 | Validation on a larger set of decks | **Not complete** | The power estimate has so far been checked against 13 fixed decks only. A broader check has not been carried out, so the power estimate remains an uncalibrated heuristic. |
 

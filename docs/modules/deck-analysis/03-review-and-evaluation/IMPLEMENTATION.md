@@ -56,6 +56,9 @@
 | [src/lib/workflow/phase5-policy.ts](../../../../src/lib/workflow/phase5-policy.ts) | 实现 | 保留原路径及源码身份 |
 | [src/modules/deck-analysis/03-review-and-evaluation/__tests__/m3-optimization.test.ts](../../../../src/modules/deck-analysis/03-review-and-evaluation/__tests__/m3-optimization.test.ts) | 测试 | 模块三优化回归（`R-41@2.3.0` 刻度、`R-42@2.2.0` 实战 Bracket、`D-14` 清理与终结器泛化） |
 | [src/modules/deck-analysis/03-review-and-evaluation/__tests__/pilot-fixes-regression.test.ts](../../../../src/modules/deck-analysis/03-review-and-evaluation/__tests__/pilot-fixes-regression.test.ts) | 测试 | Hard-10 试点盲评 7 处通用 Bug 修复与正反例回归 |
+| [src/modules/deck-analysis/03-review-and-evaluation/discovered-engine-audit.ts](../../../../src/modules/deck-analysis/03-review-and-evaluation/discovered-engine-audit.ts) | 实现 | Phase 2 `A-31@3.6.0` 确定性分批审计、跨批义务闭合与 `A-32@4.5.0` 引擎裁决台账 |
+| [src/modules/deck-analysis/03-review-and-evaluation/discovered-engine-evaluation.ts](../../../../src/modules/deck-analysis/03-review-and-evaluation/discovered-engine-evaluation.ts) | 实现 | Phase 2 `D-14@2.68.0` 条件可达与前提修正、`R-40@2.44.0` 去重上限归属、`R-42@2.5.0` 分档前提联动、`R-43@2.42.0` 差异归因 |
+| [src/modules/deck-analysis/03-review-and-evaluation/__tests__/phase2-engine-discovery.test.ts](../../../../src/modules/deck-analysis/03-review-and-evaluation/__tests__/phase2-engine-discovery.test.ts) | 测试 | Phase 2 Gate 1–3 离线契约、单节点/分批审计、13 类失败样本与 M2→M3→M4 隐私零泄露回归 |
 
 详细算法和子节点流程继续在本目录维护；移动来源对照及兼容说明见项目结构文档。
 

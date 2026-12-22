@@ -14,7 +14,16 @@ import {
   evidenceRefSchema,
 } from "@/lib/workflow/contracts";
 import { basicAnalysisHandoffV7Schema, basicAnalysisHandoffV9Schema } from "../01-basic-analysis/basic-v2";
-import { advancedAnalysisHandoffV4Schema } from "../02-advanced-analysis/workflow-v2";
+import { advancedAnalysisHandoffV4Schema, advancedAnalysisHandoffV6Schema } from "../02-advanced-analysis/workflow-v2";
+import {
+  discoveredEngineKindSchema,
+  engineOutletKindSchema,
+  enginePerTurnLimitKindSchema,
+  s25PrerequisiteCorrectionSchema,
+  s25RuleReferenceSchema,
+  s25SlotGroupSchema,
+  s25ZoneSchema,
+} from "../02-advanced-analysis/engine-discovery/engine-discovery-v1";
 import { comboPrerequisiteBucketSchema } from "../02-advanced-analysis/combos/combo-v2";
 import {
   helperTriggerKindSchema,
@@ -135,6 +144,11 @@ export const bracketRulePolicyV2Schema = z.strictObject({
   minimumBrackets: z.strictObject({
     oneToThreeGameChangers: bracketNumber,
     fourOrMoreGameChangers: bracketNumber,
+    fourToSixGameChangers: bracketNumber.optional(),
+    sevenOrMoreGameChangers: bracketNumber.optional(),
+    permanentFastManaOneToThree: bracketNumber.optional(),
+    permanentFastManaFourOrMore: bracketNumber.optional(),
+    anyTwoCardCombo: bracketNumber.optional(),
     lateTwoCardCombo: bracketNumber,
     earlyTwoCardCombo: bracketNumber,
     extraTurn: bracketNumber,
@@ -208,6 +222,7 @@ export const reviewItemKindSchema = z.enum([
   "anti-synergy-cluster",
   "candidate-loop",
   "combo-overlap",
+  "discovered-engine",
 ]);
 export type ReviewItemKind = z.infer<typeof reviewItemKindSchema>;
 
@@ -216,13 +231,16 @@ export const reviewObligationSchema = z.enum([
   "cross-branch-consistency",
   "zone-resource-sanity",
   "plan-alignment",
+  "target-and-timing-legality",
+  "payment-and-cap-verification",
+  "outlet-and-rule-verification",
 ]);
 export type ReviewObligation = z.infer<typeof reviewObligationSchema>;
 
 export const onlineReviewCatalogItemV2Schema = z.strictObject({
   itemId: text,
   kind: reviewItemKindSchema,
-  sourceNodeId: z.enum(["S-24", "S-23", "S-21"]),
+  sourceNodeId: z.enum(["S-24", "S-23", "S-21", "S-25"]),
   sourceId: text,
   statementHash: sha256Schema,
   summary: text.max(1500),
@@ -282,7 +300,7 @@ export type OnlineReviewCatalogV2 = z.infer<typeof onlineReviewCatalogV2Schema>;
 export const a31ReviewRequestPacketSchema = z.strictObject({
   schemaVersion: z.literal("A31ReviewRequestPacket@1"),
   nodeId: z.literal("A-31"),
-  nodeVersion: z.enum(["3.1.0", "3.2.0", "3.3.0", "3.4.0", "3.5.0"]),
+  nodeVersion: z.enum(["3.1.0", "3.2.0", "3.3.0", "3.4.0", "3.5.0", "3.6.0"]),
   requestPacketHash: sha256Schema,
   deckName: text,
   commanders: z.array(z.strictObject({ oracleId: text, name: text })).min(1).max(2),
@@ -531,9 +549,41 @@ export const a31ModelDraftV2Schema = z.strictObject({
 });
 export type A31ModelDraftV2 = z.infer<typeof a31ModelDraftV2Schema>;
 
+export const a31BatchAuditSummarySchema = z.strictObject({
+  schemaVersion: z.literal("A31BatchAuditSummary@1"),
+  batchPlanHash: sha256Schema,
+  batchCount: positiveInt,
+  crossBatchObligationsTotal: nonNegInt,
+  crossBatchObligationsFulfilled: nonNegInt,
+  crossBatchObligationsConflicted: nonNegInt,
+  crossBatchObligationsUnresolved: nonNegInt,
+  crossBatchResolutions: z.array(z.strictObject({
+    obligationId: text,
+    sourceItemId: text,
+    targetItemId: text,
+    relationKind: z.enum([
+      "dependency-edge",
+      "shared-combo-route",
+      "shared-card-conflict-check",
+      "plan-vs-engine-consistency",
+    ]),
+    status: z.enum(["satisfied", "conflict", "unresolved"]),
+    resolutionNote: text.max(800),
+  })),
+  batches: z.array(z.strictObject({
+    batchId: text,
+    itemIds: z.array(text).min(1),
+    estimatedInputTokens: positiveInt,
+    rawResponseSha256: sha256Schema,
+    modelLabel: text,
+    tokenUsage: z.strictObject({ input: nonNegInt, output: nonNegInt }).optional(),
+    durationMs: z.number().nonnegative().optional(),
+  })).min(1),
+});
+
 export const onlineReviewResultV2Schema = z.strictObject({
   schemaVersion: z.literal("OnlineReviewResultV2@1"),
-  nodeVersion: z.enum(["3.1.0", "3.2.0", "3.3.0", "3.4.0", "3.5.0"]),
+  nodeVersion: z.enum(["3.1.0", "3.2.0", "3.3.0", "3.4.0", "3.5.0", "3.6.0"]),
   requestPacketHash: sha256Schema,
   catalogHash: sha256Schema,
   auditHash: sha256Schema,
@@ -546,6 +596,7 @@ export const onlineReviewResultV2Schema = z.strictObject({
   deckPlaystyleSummary: text.max(1000).optional(),
   actionableWatchouts: z.array(actionableWatchoutSchema).max(4).optional(),
   crossBranchNotes: a31ReviewResponseV2Schema.shape.crossBranchNotes,
+  batchAuditSummary: a31BatchAuditSummarySchema.optional(),
   summary: z.strictObject({
     totalItems: positiveInt,
     accepted: nonNegInt,
@@ -566,7 +617,7 @@ export const finalPlanPhaseSchema = z.strictObject({
 
 export const finalPlanPathSchema = z.strictObject({
   claimId: text,
-  source: z.enum(["s24-initial", "a31-supplemental"]).optional(),
+  source: z.enum(["s24-initial", "a31-supplemental", "s25-discovered-engine"]).optional(),
   description: text,
   verdict: z.enum(["accepted", "rejected", "unresolved"]),
   commanderDependence: z.enum(["required", "helps", "independent"]),
@@ -615,7 +666,7 @@ export type FinalGamePlan = z.infer<typeof finalGamePlanSchema>;
 export const ledgerClaimEntrySchema = z.strictObject({
   itemId: text,
   kind: reviewItemKindSchema,
-  sourceNodeId: z.enum(["S-24", "S-23", "S-21"]),
+  sourceNodeId: z.enum(["S-24", "S-23", "S-21", "S-25"]),
   sourceId: text,
   statementHash: sha256Schema,
   priorVerdict: onlineReviewCatalogItemV2Schema.shape.priorVerdict,
@@ -628,9 +679,65 @@ export const ledgerClaimEntrySchema = z.strictObject({
 });
 export type LedgerClaimEntry = z.infer<typeof ledgerClaimEntrySchema>;
 
+export const acceptedDiscoveredEngineRecordSchema = z.strictObject({
+  engineId: text,
+  itemId: text,
+  engineKind: discoveredEngineKindSchema,
+  title: text,
+  summary: text,
+  memberOracleIds: z.array(text).min(2).max(8),
+  resourcesAndZones: z.strictObject({
+    requiredZones: z.array(s25ZoneSchema).min(1).max(8),
+    resourceInputs: z.array(text).min(1).max(8),
+    resourceOutputs: z.array(text).min(1).max(8),
+  }),
+  startupConditions: z.array(text).min(1).max(8),
+  sustainedConditions: z.array(text).max(8),
+  payments: z.strictObject({
+    startupManaText: text.nullable(),
+    perCycleManaText: text.nullable(),
+    nonManaPayments: z.array(text).max(8),
+  }),
+  perTurnLimit: z.strictObject({
+    kind: enginePerTurnLimitKindSchema,
+    detail: text,
+    maxPerTurn: positiveInt.optional(),
+  }),
+  outlet: z.strictObject({
+    kind: engineOutletKindSchema,
+    detail: text,
+    requiresSeparateWinOutlet: z.boolean(),
+  }),
+  commanderDependence: z.enum(["required", "helps", "independent"]),
+  candidateTurnWindow: z.strictObject({
+    earliestTurn: z.number().int().min(1).max(20),
+    typicalTurn: z.number().int().min(1).max(20),
+    status: z.literal("candidate-unverified-by-d14"),
+  }),
+  interruptionPoints: z.array(text).min(1).max(8),
+  relationToS21: z.strictObject({
+    status: z.enum(["unmapped-by-s21", "partially-covered", "extends-s21-hub"]),
+    overlappingFamilies: z.array(text),
+    relatedRelationIds: z.array(text),
+    noveltyClaim: text,
+  }),
+  relationToS23: z.strictObject({
+    status: z.enum(["distinct-from-s23", "prerequisite-correction", "overlaps-s23-route"]),
+    linkedComboRouteIds: z.array(text),
+    correctionNote: text.optional(),
+  }),
+  ruleReferences: z.array(s25RuleReferenceSchema),
+  evidenceOracleIds: z.array(text).min(2),
+  auditStatementHash: sha256Schema,
+  auditRationale: text,
+  slotGroups: z.array(s25SlotGroupSchema).max(6).optional(),
+  prerequisiteCorrection: s25PrerequisiteCorrectionSchema.optional(),
+});
+export type AcceptedDiscoveredEngineRecord = z.infer<typeof acceptedDiscoveredEngineRecordSchema>;
+
 export const finalLedgerV2Schema = z.strictObject({
   schemaVersion: z.literal("FinalLedgerV2@1"),
-  nodeVersion: z.enum(["4.1.0", "4.2.0", "4.3.0", "4.4.0"]),
+  nodeVersion: z.enum(["4.1.0", "4.2.0", "4.3.0", "4.4.0", "4.5.0"]),
   snapshotHash: sha256Schema,
   catalogHash: sha256Schema,
   auditHash: sha256Schema,
@@ -665,6 +772,27 @@ export const finalLedgerV2Schema = z.strictObject({
     summary: text,
     participatingOracleIds: z.array(text).min(1),
   })),
+  acceptedDiscoveredEngines: z.array(acceptedDiscoveredEngineRecordSchema).optional(),
+  discoveredEngineAuditTrail: z.array(z.strictObject({
+    engineId: text,
+    itemId: text,
+    engineKind: discoveredEngineKindSchema,
+    title: text,
+    finalVerdict: z.enum(["accepted", "rejected", "unresolved"]),
+    dependencyBlocked: z.boolean(),
+    blockingItemIds: z.array(text),
+    unclosedObligations: z.array(text),
+    rationale: text,
+  })).optional(),
+  comboPrerequisiteCorrections: z.array(z.strictObject({
+    engineId: text,
+    targetRouteId: text,
+    missingRequirementKind: s25PrerequisiteCorrectionSchema.shape.missingRequirementKind,
+    missingSlotOracleIds: z.array(text),
+    correctedOutletKind: engineOutletKindSchema,
+    correctionRationale: text,
+    boundEvaluationSnapshotHash: sha256Schema,
+  })).optional(),
 });
 export type FinalLedgerV2 = z.infer<typeof finalLedgerV2Schema>;
 
@@ -827,6 +955,43 @@ export const manaScrewProfileSchema = z.strictObject({
 });
 export type ManaScrewProfile = z.infer<typeof manaScrewProfileSchema>;
 
+export const discoveredEngineFeasibilitySchema = z.strictObject({
+  schemaVersion: z.literal("DiscoveredEngineFeasibility@1"),
+  engineId: text,
+  title: text,
+  engineKind: discoveredEngineKindSchema,
+  outletKind: engineOutletKindSchema,
+  requiresSeparateWinOutlet: z.boolean(),
+  evaluationMethod: z.enum([
+    "exact-finite",
+    "analytical-hypergeometric",
+    "bounded-monte-carlo",
+    "qualitative-unmodeled",
+  ]),
+  methodPolicyVersion: z.literal("DiscoveredEngineFeasibilityPolicy@1"),
+  reproducibleSeed: text.nullable(),
+  inputHash: sha256Schema,
+  requiredSlotCount: nonNegInt,
+  interchangeableSlotPools: z.array(z.strictObject({
+    slotLabel: text,
+    candidateOracleIds: z.array(text),
+    requiredDistinctCards: positiveInt,
+  })),
+  sharedPhysicalCardConstraints: z.array(text),
+  commandZoneSlots: nonNegInt,
+  startupManaEstimate: nonNegInt.nullable(),
+  perCycleManaEstimate: nonNegInt.nullable(),
+  turn5ConditionalReachability: unitInterval.nullable(),
+  turn7ConditionalReachability: unitInterval.nullable(),
+  turn10ConditionalReachability: unitInterval.nullable(),
+  samplingErrorMargin: unitInterval.nullable(),
+  modelSimplificationCaveats: z.array(text),
+  unsupportedMechanics: z.array(text),
+  qualitativeSummary: text,
+  conditionalStatement: text,
+});
+export type DiscoveredEngineFeasibility = z.infer<typeof discoveredEngineFeasibilitySchema>;
+
 export const jointFeasibilityReportSchema = z.strictObject({
   schemaVersion: z.literal("JointFeasibilityReport@1"),
   supportWindowAnalysis: conditionalSupportWindowsSchema.optional(),
@@ -836,12 +1001,21 @@ export const jointFeasibilityReportSchema = z.strictObject({
     estimateKind: z.literal("uncalibrated-readiness-interpolation"),
     excludedTutorOracleIds: z.array(text), assumptions: z.array(text),
   }).optional(),
-  nodeVersion: z.enum(["1.1.0", "1.2.0", "1.3.0", "1.4.0", "1.5.0", "1.6.0","1.7.0","1.8.0","1.9.0","2.67.0"]),
+  nodeVersion: z.enum(["1.1.0", "1.2.0", "1.3.0", "1.4.0", "1.5.0", "1.6.0","1.7.0","1.8.0","1.9.0","2.67.0","2.68.0"]),
   policyVersion: text,
   snapshotHash: sha256Schema,
   planSpeedTier: z.enum(["fast", "midrange", "late"]),
   pathFeasibilities: z.array(routeFeasibilitySchema),
   comboFeasibilities: z.array(routeFeasibilitySchema),
+  discoveredEngineFeasibilities: z.array(discoveredEngineFeasibilitySchema).optional(),
+  appliedPrerequisiteCorrections: z.array(z.strictObject({
+    engineId: text,
+    targetRouteId: text,
+    addedSlotCount: nonNegInt,
+    previousOutletCategory: comboOutletCategorySchema.optional(),
+    correctedOutletCategory: comboOutletCategorySchema,
+    note: text,
+  })).optional(),
   boardTemplates: z.strictObject({
     conservative: z.strictObject({ lands: z.number().nonnegative(), creatures: z.number().nonnegative(), enchantments: z.number().nonnegative(), artifacts: z.number().nonnegative(), nonlandPermanents: z.number().nonnegative() }),
     median: z.strictObject({ lands: z.number().nonnegative(), creatures: z.number().nonnegative(), enchantments: z.number().nonnegative(), artifacts: z.number().nonnegative(), nonlandPermanents: z.number().nonnegative() }),
@@ -913,11 +1087,37 @@ export const contributionAttributionSchema = z.strictObject({
 });
 export type ContributionAttribution = z.infer<typeof contributionAttributionSchema>;
 
+export const discoveredEngineAttributionSchema = z.strictObject({
+  schemaVersion: z.literal("DiscoveredEngineAttribution@1"),
+  policyVersion: z.literal("DiscoveredEngineContributionPolicy@1"),
+  perEngineCap: unitInterval,
+  deckTotalCap: unitInterval,
+  commanderShareCap: unitInterval,
+  entries: z.array(z.strictObject({
+    engineId: text,
+    title: text,
+    engineKind: discoveredEngineKindSchema,
+    comparisonStatus: z.enum(["incremental-new", "partially-overlapping-s21-s23", "fully-covered-no-increment", "prerequisite-correction-only"]),
+    comparedS21Families: z.array(text),
+    comparedS23RouteIds: z.array(text),
+    distinctMechanismEvidence: text,
+    sharedResourceDeduction: unitInterval,
+    rawIncrementalCredit: unitInterval,
+    cappedSynergyCoreDelta: unitInterval,
+    cappedCommanderShareDelta: unitInterval,
+    uniqueOwnerKey: text,
+  })),
+  totalSynergyCoreDelta: unitInterval,
+  totalCommanderShareDelta: unitInterval,
+});
+export type DiscoveredEngineAttribution = z.infer<typeof discoveredEngineAttributionSchema>;
+
 export const deckFeatureVectorV2Schema = z.strictObject({
   numericRoleEvaluation:z.custom<WorkflowNumericRoles>(v=>typeof v==='object'&&v!==null&&'workflowBindingHash'in v).optional(),
   handFilteringBenefitOwnership:handFilteringBenefitOwnershipSchema.optional(),
+  discoveredEngineAttribution: discoveredEngineAttributionSchema.optional(),
   schemaVersion: z.literal("DeckFeatureVector@2"),
-  nodeVersion: z.enum(["2.1.0", "2.2.0", "2.3.0", "2.4.0", "2.5.0", "2.6.0", "2.7.0", "2.8.0", "2.9.0", "2.10.0", "2.11.0", "2.12.0", "2.13.0", "2.14.0", "2.15.0", "2.16.0", "2.17.0", "2.18.0", "2.19.0", "2.20.0", "2.21.0", "2.22.0", "2.23.0", "2.24.0", "2.25.0", "2.26.0", "2.27.0", "2.28.0", "2.29.0", "2.30.0", "2.31.0", "2.32.0","2.33.0","2.34.0","2.35.0","2.36.0","2.37.0","2.38.0","2.39.0","2.40.0","2.41.0","2.42.0","2.43.0"]),
+  nodeVersion: z.enum(["2.1.0", "2.2.0", "2.3.0", "2.4.0", "2.5.0", "2.6.0", "2.7.0", "2.8.0", "2.9.0", "2.10.0", "2.11.0", "2.12.0", "2.13.0", "2.14.0", "2.15.0", "2.16.0", "2.17.0", "2.18.0", "2.19.0", "2.20.0", "2.21.0", "2.22.0", "2.23.0", "2.24.0", "2.25.0", "2.26.0", "2.27.0", "2.28.0", "2.29.0", "2.30.0", "2.31.0", "2.32.0","2.33.0","2.34.0","2.35.0","2.36.0","2.37.0","2.38.0","2.39.0","2.40.0","2.41.0","2.42.0","2.43.0","2.44.0"]),
   featureCatalogVersion: z.literal("FeatureCatalog@2"),
   roleSummary: roleDeckSummarySchema.optional(),
   contextualRoleSummary: roleDeckSummarySchema.optional(),
@@ -999,7 +1199,8 @@ export const deckFeatureVectorV2Schema = z.strictObject({
     normalized01: unitInterval.nullable(),
   }),
 }).superRefine((value, context) => {
-  if((['2.42.0','2.43.0'].includes(value.nodeVersion))!==Boolean(value.numericRoleEvaluation))context.addIssue({code:'custom',message:'Numeric role channel and feature version disagree'});
+  if(value.nodeVersion!=='2.44.0'&&(['2.42.0','2.43.0'].includes(value.nodeVersion))!==Boolean(value.numericRoleEvaluation))context.addIssue({code:'custom',message:'Numeric role channel and feature version disagree'});
+  if((value.nodeVersion==='2.44.0')!==Boolean(value.discoveredEngineAttribution))context.addIssue({code:'custom',message:'Discovered engine attribution and feature version disagree'});
   if(((['2.40.0','2.41.0',"2.42.0"].includes(value.nodeVersion)))!==Boolean(value.handFilteringBenefitOwnership)||((['2.40.0','2.41.0',"2.42.0"].includes(value.nodeVersion)))!==(value.features.ownedResourceAvailabilityScore!==undefined))context.addIssue({code:'custom',message:'Ownership receipt, score and feature version disagree'});
 
   if((["2.24.0","2.25.0","2.26.0","2.27.0","2.28.0", "2.29.0", "2.30.0", "2.31.0", "2.32.0","2.33.0","2.34.0","2.35.0","2.36.0","2.37.0","2.38.0","2.39.0","2.40.0","2.41.0","2.42.0"].includes(value.nodeVersion))!==Boolean(value.readinessConsumption)||(["2.24.0","2.25.0","2.26.0","2.27.0","2.28.0", "2.29.0", "2.30.0", "2.31.0", "2.32.0","2.33.0","2.34.0","2.35.0","2.36.0","2.37.0","2.38.0","2.39.0","2.40.0","2.41.0","2.42.0"].includes(value.nodeVersion))!==(value.features.planAvailabilityReferenceScore!==undefined)||value.readinessConsumption&&(value.readinessConsumption.source.snapshotHash!==value.snapshotHash||value.features.planAvailabilityReferenceScore!==value.readinessConsumption.planAvailabilityScore))context.addIssue({code:"custom",message:"Numeric readiness feature and source receipt disagree"});
@@ -1100,7 +1301,7 @@ export type StructuralIntervalBreakdown = z.infer<typeof structuralIntervalBreak
 
 export const powerEstimateV2Schema = z.strictObject({
   schemaVersion: z.literal("PowerEstimateV2@1"),
-  nodeVersion: z.enum(["2.1.0", "2.2.0", "2.3.0", "2.4.0", "2.5.0", "2.6.0", "2.7.0", "2.8.0", "2.9.0","2.10.0","2.11.0","2.12.0"]),
+  nodeVersion: z.enum(["2.1.0", "2.2.0", "2.3.0", "2.4.0", "2.5.0", "2.6.0", "2.7.0", "2.8.0", "2.9.0","2.10.0","2.11.0","2.12.0","2.13.0"]),
   policyVersion: text,
   calibrationStatus: z.literal("uncalibrated"),
   mode: z.enum(["structural-with-card-baseline", "structural-only-degraded"]),
@@ -1143,6 +1344,11 @@ export const bracketRuleHitSchema = z.strictObject({
   rule: z.enum([
     "game-changers-1-to-3",
     "game-changers-4-plus",
+    "game-changers-4-to-6",
+    "game-changers-7-plus",
+    "permanent-fast-mana-1-to-3",
+    "permanent-fast-mana-4-plus",
+    "two-card-combo",
     "two-card-combo-early",
     "two-card-combo-late",
     "two-card-combo-window-unquantified",
@@ -1163,7 +1369,7 @@ export const bracketRuleHitSchema = z.strictObject({
 
 export const bracketAssessmentV2Schema = z.strictObject({
   schemaVersion: z.literal("BracketAssessmentV2@1"),
-  nodeVersion: z.enum(["2.1.0", "2.2.0", "2.3.0", "2.4.0"]),
+  nodeVersion: z.enum(["2.1.0", "2.2.0", "2.3.0", "2.4.0", "2.5.0"]),
   bracketTimingEvidence:z.strictObject({policyVersion:z.literal("BracketReadinessEvidencePolicy@1"),readinessEvaluationHash:sha256Schema,ledgerHash:sha256Schema,scope:z.literal("conditional-setup-does-not-prove-execution"),conditionalSetupReferences:z.array(z.strictObject({routeId:text,turn:positiveInt})),unquantifiedRouteIds:z.array(text)}).optional(),
   policyVersion: text,
   policySnapshotId: text,
@@ -1174,6 +1380,8 @@ export const bracketAssessmentV2Schema = z.strictObject({
   ruleFloorMismatchNote: z.string().nullable().optional(),
   gameChangerCount: nonNegInt,
   gameChangerOracleIds: z.array(text),
+  permanentFastManaGameChangerCount: nonNegInt.optional(),
+  permanentFastManaGameChangerOracleIds: z.array(text).optional(),
   activeTwoCardComboCount: nonNegInt,
   hits: z.array(bracketRuleHitSchema),
   playerIntent: playerIntentDeclarationSchema.nullable(),
@@ -1184,8 +1392,14 @@ export type BracketAssessmentV2 = z.infer<typeof bracketAssessmentV2Schema>;
 export const evidenceConfidenceAssessmentV2Schema = z.strictObject({
   calculationCoverage: calculationCoverageSchema.optional(),
   supportCoverage: conditionalSupportCoverageSchema.optional(),
+  discoveredEngineDeltaNotes: z.array(z.strictObject({
+    engineId: text,
+    sourceKind: z.enum(["accepted-engine", "source-fact", "conditional-reachability", "deduplication", "policy-cap", "prerequisite-correction"]),
+    explanation: text,
+    evaluationSnapshotHash: sha256Schema,
+  })).optional(),
   schemaVersion: z.literal("EvidenceConfidenceAssessmentV2@1"),
-  nodeVersion: z.enum(["2.1.0", "2.2.0", "2.3.0", "2.4.0", "2.5.0", "2.6.0", "2.7.0", "2.8.0", "2.9.0", "2.10.0", "2.11.0", "2.12.0", "2.13.0", "2.14.0", "2.15.0", "2.16.0", "2.17.0", "2.18.0", "2.19.0", "2.20.0", "2.21.0", "2.22.0", "2.23.0", "2.24.0", "2.25.0", "2.26.0", "2.27.0", "2.28.0", "2.29.0", "2.30.0", "2.31.0","2.32.0","2.33.0","2.34.0","2.35.0","2.36.0","2.37.0","2.38.0","2.39.0","2.40.0","2.41.0"]),
+  nodeVersion: z.enum(["2.1.0", "2.2.0", "2.3.0", "2.4.0", "2.5.0", "2.6.0", "2.7.0", "2.8.0", "2.9.0", "2.10.0", "2.11.0", "2.12.0", "2.13.0", "2.14.0", "2.15.0", "2.16.0", "2.17.0", "2.18.0", "2.19.0", "2.20.0", "2.21.0", "2.22.0", "2.23.0", "2.24.0", "2.25.0", "2.26.0", "2.27.0", "2.28.0", "2.29.0", "2.30.0", "2.31.0","2.32.0","2.33.0","2.34.0","2.35.0","2.36.0","2.37.0","2.38.0","2.39.0","2.40.0","2.41.0","2.42.0"]),
   policyVersion: text,
   calibrationStatus: z.literal("uncalibrated"),
   score: unitInterval,
@@ -1206,9 +1420,24 @@ export const evidenceConfidenceAssessmentV2Schema = z.strictObject({
   maxPowerShift: z.number().finite().nonnegative(),
   playerSummary: text.optional(),
   limitations: z.array(text),
-}).refine(value => (["2.4.0", "2.5.0", "2.6.0", "2.7.0", "2.8.0", "2.9.0", "2.10.0", "2.11.0", "2.12.0", "2.13.0", "2.14.0", "2.15.0", "2.16.0", "2.17.0", "2.18.0", "2.19.0", "2.20.0", "2.21.0", "2.22.0", "2.23.0", "2.24.0", "2.25.0", "2.26.0", "2.27.0", "2.28.0", "2.29.0", "2.30.0", "2.31.0","2.32.0","2.33.0","2.34.0","2.35.0","2.36.0","2.37.0","2.38.0","2.39.0","2.40.0"].includes(value.nodeVersion)) === Boolean(value.calculationCoverage),
+}).refine(value => ["2.41.0", "2.42.0"].includes(value.nodeVersion) || (["2.4.0", "2.5.0", "2.6.0", "2.7.0", "2.8.0", "2.9.0", "2.10.0", "2.11.0", "2.12.0", "2.13.0", "2.14.0", "2.15.0", "2.16.0", "2.17.0", "2.18.0", "2.19.0", "2.20.0", "2.21.0", "2.22.0", "2.23.0", "2.24.0", "2.25.0", "2.26.0", "2.27.0", "2.28.0", "2.29.0", "2.30.0", "2.31.0","2.32.0","2.33.0","2.34.0","2.35.0","2.36.0","2.37.0","2.38.0","2.39.0","2.40.0"].includes(value.nodeVersion)) === Boolean(value.calculationCoverage),
   "Declared confidence version does not match required calculation coverage").refine(value => ["2.19.0","2.20.0", "2.21.0", "2.22.0", "2.23.0", "2.24.0", "2.25.0", "2.26.0", "2.27.0", "2.28.0", "2.29.0", "2.30.0", "2.31.0","2.32.0","2.33.0","2.34.0","2.35.0","2.36.0","2.37.0","2.38.0","2.39.0","2.40.0"].includes(value.nodeVersion) || (["2.12.0","2.13.0","2.14.0","2.15.0", "2.16.0", "2.17.0", "2.18.0"].includes(value.nodeVersion)) === Boolean(value.supportCoverage), "Shared support coverage and confidence version disagree");
 export type EvidenceConfidenceAssessmentV2 = z.infer<typeof evidenceConfidenceAssessmentV2Schema>;
+
+export const playerSafeDiscoveredEngineSummarySchema = z.strictObject({
+  engineId: text,
+  title: text,
+  engineKind: discoveredEngineKindSchema,
+  memberOracleIds: z.array(text).min(2).max(8),
+  enablingConditions: z.array(text).min(1).max(8),
+  payoffSummary: text,
+  outletKind: engineOutletKindSchema,
+  requiresSeparateWinOutlet: z.boolean(),
+  interruptionPoints: z.array(text).min(1).max(8),
+  reachabilitySummary: text,
+  conditionalCaveat: text,
+});
+export type PlayerSafeDiscoveredEngineSummary = z.infer<typeof playerSafeDiscoveredEngineSummarySchema>;
 
 export const reviewEvaluationPublicSummarySchema = z.strictObject({
   schemaVersion: z.literal("ReviewEvaluationPublicSummary@1"),
@@ -1219,6 +1448,7 @@ export const reviewEvaluationPublicSummarySchema = z.strictObject({
   commanders: z.array(z.strictObject({ oracleId: text, name: text })).min(1).max(2),
   calibrationStatus: z.literal("uncalibrated"),
   finalPlan: finalGamePlanSchema,
+  acceptedDiscoveredEngines: z.array(playerSafeDiscoveredEngineSummarySchema).optional(),
   confirmedCombos: z.array(z.strictObject({
     routeId: text,
     components: z.array(text).min(1),
@@ -1264,14 +1494,14 @@ export const reviewEvaluationPublicSummarySchema = z.strictObject({
     limitations: z.array(text),
   }),
   versions: z.strictObject({
-    workflowVersion: z.enum(["2.0.0", "2.1.0", "3.0.0", "4.0.0", "5.0.0", "6.0.0", "7.0.0", "8.0.0", "9.0.0", "10.0.0", "11.0.0", "12.0.0", "13.0.0", "14.0.0", "15.0.0", "16.0.0", "17.0.0", "18.0.0", "19.0.0", "20.0.0", "21.0.0", "22.0.0", "23.0.0", "24.0.0", "25.0.0", "26.0.0", "27.0.0", "28.0.0", "29.0.0", "30.0.0", "31.0.0", "32.0.0","33.0.0","34.0.0","35.0.0","36.0.0","37.0.0","38.0.0","39.0.0","40.0.0","41.0.0","43.0.0","44.0.0"]),
-    reviewNodeVersion: z.enum(["3.1.0", "3.2.0", "3.3.0", "3.4.0", "3.5.0"]),
-    ledgerNodeVersion: z.enum(["4.1.0", "4.2.0", "4.3.0", "4.4.0"]),
-    feasibilityNodeVersion: z.enum(["1.1.0", "1.2.0", "1.3.0", "1.4.0", "1.5.0", "1.6.0","1.7.0","1.8.0","1.9.0","2.67.0"]),
-    featureNodeVersion: z.enum(["2.1.0", "2.2.0", "2.3.0", "2.4.0", "2.5.0", "2.6.0", "2.7.0", "2.8.0", "2.9.0", "2.10.0", "2.11.0", "2.12.0", "2.13.0", "2.14.0", "2.15.0", "2.16.0", "2.17.0", "2.18.0", "2.19.0", "2.20.0", "2.21.0", "2.22.0", "2.23.0", "2.24.0", "2.25.0", "2.26.0", "2.27.0", "2.28.0", "2.29.0", "2.30.0", "2.31.0", "2.32.0","2.33.0","2.34.0","2.35.0","2.36.0","2.37.0","2.38.0","2.39.0","2.40.0","2.41.0","2.42.0","2.43.0"]),
-    powerNodeVersion: z.enum(["2.1.0", "2.2.0", "2.3.0", "2.4.0", "2.5.0", "2.6.0", "2.7.0", "2.8.0", "2.9.0","2.10.0","2.11.0","2.12.0"]),
-    bracketNodeVersion: z.enum(["2.1.0", "2.2.0", "2.3.0", "2.4.0"]),
-    confidenceNodeVersion: z.enum(["2.1.0", "2.2.0", "2.3.0", "2.4.0", "2.5.0", "2.6.0", "2.7.0", "2.8.0", "2.9.0", "2.10.0", "2.11.0", "2.12.0", "2.13.0", "2.14.0", "2.15.0", "2.16.0", "2.17.0", "2.18.0", "2.19.0", "2.20.0", "2.21.0", "2.22.0", "2.23.0", "2.24.0", "2.25.0", "2.26.0", "2.27.0", "2.28.0", "2.29.0", "2.30.0", "2.31.0","2.32.0","2.33.0","2.34.0","2.35.0","2.36.0","2.37.0","2.38.0","2.39.0","2.40.0","2.41.0"]),
+    workflowVersion: z.enum(["2.0.0", "2.1.0", "3.0.0", "4.0.0", "5.0.0", "6.0.0", "7.0.0", "8.0.0", "9.0.0", "10.0.0", "11.0.0", "12.0.0", "13.0.0", "14.0.0", "15.0.0", "16.0.0", "17.0.0", "18.0.0", "19.0.0", "20.0.0", "21.0.0", "22.0.0", "23.0.0", "24.0.0", "25.0.0", "26.0.0", "27.0.0", "28.0.0", "29.0.0", "30.0.0", "31.0.0", "32.0.0","33.0.0","34.0.0","35.0.0","36.0.0","37.0.0","38.0.0","39.0.0","40.0.0","41.0.0","43.0.0","44.0.0","45.0.0","46.0.0"]),
+    reviewNodeVersion: z.enum(["3.1.0", "3.2.0", "3.3.0", "3.4.0", "3.5.0", "3.6.0"]),
+    ledgerNodeVersion: z.enum(["4.1.0", "4.2.0", "4.3.0", "4.4.0", "4.5.0"]),
+    feasibilityNodeVersion: z.enum(["1.1.0", "1.2.0", "1.3.0", "1.4.0", "1.5.0", "1.6.0","1.7.0","1.8.0","1.9.0","2.67.0","2.68.0"]),
+    featureNodeVersion: z.enum(["2.1.0", "2.2.0", "2.3.0", "2.4.0", "2.5.0", "2.6.0", "2.7.0", "2.8.0", "2.9.0", "2.10.0", "2.11.0", "2.12.0", "2.13.0", "2.14.0", "2.15.0", "2.16.0", "2.17.0", "2.18.0", "2.19.0", "2.20.0", "2.21.0", "2.22.0", "2.23.0", "2.24.0", "2.25.0", "2.26.0", "2.27.0", "2.28.0", "2.29.0", "2.30.0", "2.31.0", "2.32.0","2.33.0","2.34.0","2.35.0","2.36.0","2.37.0","2.38.0","2.39.0","2.40.0","2.41.0","2.42.0","2.43.0","2.44.0"]),
+    powerNodeVersion: z.enum(["2.1.0", "2.2.0", "2.3.0", "2.4.0", "2.5.0", "2.6.0", "2.7.0", "2.8.0", "2.9.0","2.10.0","2.11.0","2.12.0","2.13.0"]),
+    bracketNodeVersion: z.enum(["2.1.0", "2.2.0", "2.3.0", "2.4.0", "2.5.0"]),
+    confidenceNodeVersion: z.enum(["2.1.0", "2.2.0", "2.3.0", "2.4.0", "2.5.0", "2.6.0", "2.7.0", "2.8.0", "2.9.0", "2.10.0", "2.11.0", "2.12.0", "2.13.0", "2.14.0", "2.15.0", "2.16.0", "2.17.0", "2.18.0", "2.19.0", "2.20.0", "2.21.0", "2.22.0", "2.23.0", "2.24.0", "2.25.0", "2.26.0", "2.27.0", "2.28.0", "2.29.0", "2.30.0", "2.31.0","2.32.0","2.33.0","2.34.0","2.35.0","2.36.0","2.37.0","2.38.0","2.39.0","2.40.0","2.41.0","2.42.0"]),
     reviewExecutionKind: z.enum(["agent-simulated-review", "offline-fixture", "provider-api"]),
     productionPublished: z.boolean(),
   }),
@@ -1319,5 +1549,10 @@ export const module3AlignedInputV1Schema = z.strictObject({
 export const module3AlignedInputV2Schema = module3AlignedInputV1Schema.extend({
   schemaVersion: z.literal("Module3AlignedInput@2"), basic: basicAnalysisHandoffV9Schema,
 });
-export const module3AlignedInputSchema = z.union([module3AlignedInputV1Schema, module3AlignedInputV2Schema]);
+export const module3AlignedInputV3Schema = module3AlignedInputV1Schema.extend({
+  schemaVersion: z.literal("Module3AlignedInput@3"),
+  basic: z.union([basicAnalysisHandoffV7Schema, basicAnalysisHandoffV9Schema]),
+  advanced: advancedAnalysisHandoffV6Schema,
+});
+export const module3AlignedInputSchema = z.union([module3AlignedInputV1Schema, module3AlignedInputV2Schema, module3AlignedInputV3Schema]);
 export type Module3AlignedInput = z.infer<typeof module3AlignedInputSchema>;

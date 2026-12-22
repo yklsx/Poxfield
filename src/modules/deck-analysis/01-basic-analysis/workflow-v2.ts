@@ -362,3 +362,7 @@ export function createBasicV9DrawChoiceRegistry():NodeRegistry{return createBasi
 
 export const BASIC_WORKFLOW_V9_EQUIPMENT_PROTECTION:WorkflowDefinition={...BASIC_WORKFLOW_V9_DRAW_CHOICES,version:'2.16.0',nodes:BASIC_WORKFLOW_V9_DRAW_CHOICES.nodes.map(node=>['B-01','B-02'].includes(node.nodeId)?{...node,version:'2.17.0'}:node)};
 export function createBasicV9EquipmentProtectionRegistry():NodeRegistry{return createBasicRegistry(true,true,true,true,true,true,true,true,true,true,true,true,true);}
+
+/** Unified current Module 1 workflow producing BasicAnalysisHandoff@9 with full Phase 1 role/mana/equipment/tutor facts. */
+export const CURRENT_BASIC_WORKFLOW: WorkflowDefinition = BASIC_WORKFLOW_V9_EQUIPMENT_PROTECTION;
+export const createCurrentBasicRegistry = createBasicV9EquipmentProtectionRegistry;

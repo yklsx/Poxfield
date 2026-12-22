@@ -568,6 +568,7 @@ function estimateManaPaymentProbability(
   manaThreshold: number,
   turn: number,
   openingHandSize = 7,
+  strictCapacity = false,
 ): number {
   if (manaThreshold <= 0) return 1;
   const cardByOracle = new Map(basic.manaAnalysis.cards.map((c) => [c.oracleId, c]));
@@ -579,7 +580,11 @@ function estimateManaPaymentProbability(
   // 1. Total mana capacity smoothness around `effectiveThreshold` using exact tail-sum lands + fast mana.
   const expectedMana = expectedManaAtTurn(basic, turn, openingHandSize);
   const manaRatio = expectedMana / effectiveThreshold;
-  const capacityProb = clamp01(1 / (1 + Math.exp(-3.0 * (manaRatio - 0.88))));
+  const capacityProb = strictCapacity
+    ? (manaRatio < 0.50
+      ? clamp01(0.03 * (manaRatio / 0.50))
+      : clamp01(1 / (1 + Math.exp(-6.0 * (manaRatio - 0.92)))))
+    : clamp01(1 / (1 + Math.exp(-3.0 * (manaRatio - 0.88))));
 
   // 2. Color castability across slot cards at turn `turn`, using producerAwareTimeline (with capacity floor for fast-mana decks).
   let colorBottleneck = 1;
@@ -588,6 +593,12 @@ function estimateManaPaymentProbability(
     if (!manaCard || manaCard.producerAwareTimeline.length === 0) continue;
     const idx = Math.min(turn - 1, manaCard.producerAwareTimeline.length - 1);
     colorBottleneck = Math.min(colorBottleneck, manaCard.producerAwareTimeline[idx]);
+  }
+  if (strictCapacity) {
+    // Color availability for a cheap/0-MV piece (e.g. Maze's End or Vorpal Sword) can never raise mana probability
+    // above total mana capacity needed to pay the full threshold.
+    const colorAdjusted = Math.min(capacityProb, colorBottleneck);
+    return clamp01(0.55 * capacityProb + 0.45 * colorAdjusted);
   }
   const colorAdjusted = Math.max(colorBottleneck, Math.min(capacityProb, colorBottleneck + 0.25 * (capacityProb - colorBottleneck)));
 
@@ -669,15 +680,27 @@ function buildSlotsForRoute(
   // For non-combo plan paths, evidence cards are representative examples of an engine/payoff role.
   // Expand each mainboard slot ONLY to functionally equivalent peers sharing the same enabler role
   // (g.memberOracleIds among themselves — NEVER mixing target payoff g.to into its enabler peer pool!).
-  const roleByOracle = new Map<string, Set<string>>();
-  for (const r of basic.capabilityFeatures.roles) {
-    const set = roleByOracle.get(r.oracleId) ?? new Set<string>();
-    set.add(r.role);
-    roleByOracle.set(r.oracleId, set);
-  }
+  // Only narrow mechanical enabler equivalence families represent genuinely interchangeable peers for plan-path slots.
+  // Broad hub families (etb-trigger, board-scaling, cast-trigger, graveyard-supply) lump unrelated cards together
+  // (e.g., treating all 8 Equipment in a Puresteel Paladin deck as copies of Thornbite Staff).
+  const NARROW_PLAN_PEER_FAMILIES = new Set([
+    "trigger-multiplier",
+    "cost-reduction",
+    "untap-ramp",
+    "copy-etb",
+    "flicker-blink",
+    "untapped-land-entry",
+  ]);
+  const UNIQUE_WINCON_FINE_ROLES = new Set(["alt-wincon", "overrun", "extra-turns"]);
+  const uniqueWinconOracles = new Set<string>(
+    (basic.capabilityFeatures.fineRoles ?? [])
+      .filter((fr) => UNIQUE_WINCON_FINE_ROLES.has(fr.fineRole))
+      .map((fr) => fr.oracleId),
+  );
   const peerGroupsByOracle = new Map<string, Set<string>>();
   for (const g of advanced.mechanisms.equivalenceGroups) {
     if (g.polarity !== "synergy") continue;
+    if (!NARROW_PLAN_PEER_FAMILIES.has(g.family)) continue;
     for (const id of g.memberOracleIds) {
       const peers = peerGroupsByOracle.get(id) ?? new Set<string>();
       for (const other of g.memberOracleIds) peers.add(other);
@@ -719,27 +742,19 @@ function buildSlotsForRoute(
     const inCommandZone = commanderIds.has(oracleId);
     let poolOracleIds = [oracleId];
 
-    if (!inCommandZone && targetKind === "plan-path") {
+    if (!inCommandZone && targetKind === "plan-path" && !uniqueWinconOracles.has(oracleId)) {
       const expanded = new Set<string>([oracleId]);
       const synergyPeers = peerGroupsByOracle.get(oracleId);
+      const sourceTypes = new Set(factByOracle.get(oracleId)?.faces[0]?.cardTypes ?? []);
       if (synergyPeers && synergyPeers.size > 1) {
         for (const peerId of synergyPeers) {
           if (commanderIds.has(peerId) || (peerId !== oracleId && claimedMainboardOracles.has(peerId))) continue;
+          if (uniqueWinconOracles.has(peerId)) continue;
+          const peerTypes = factByOracle.get(peerId)?.faces[0]?.cardTypes ?? [];
+          if (sourceTypes.size > 0 && !peerTypes.some((t) => sourceTypes.has(t))) continue;
           expanded.add(peerId);
           claimedMainboardOracles.add(peerId);
-          if (expanded.size >= 8) break;
-        }
-      } else {
-        const roles = roleByOracle.get(oracleId);
-        if (roles && roles.size > 0) {
-          for (const [otherId, otherRoles] of roleByOracle.entries()) {
-            if (commanderIds.has(otherId) || (otherId !== oracleId && claimedMainboardOracles.has(otherId))) continue;
-            if ([...roles].some((r) => otherRoles.has(r))) {
-              expanded.add(otherId);
-              claimedMainboardOracles.add(otherId);
-            }
-            if (expanded.size >= 6) break;
-          }
+          if (expanded.size >= 3) break;
         }
       }
       poolOracleIds = [...expanded];
@@ -2245,6 +2260,7 @@ function evaluateSingleRoute(params: {
   helperPayoffTier?: "win-payoff" | "value-payoff" | "minor-payoff" | "none";
   requiredZones: string[];
   commanderDependence: "required" | "helps" | "independent";
+  declaredEarliestTurn?: number | null;
   extraDrawPerTurn: number;
   graveyardSupplied: boolean;
   pileTutors?: readonly PileTutorProfile[];
@@ -2276,6 +2292,7 @@ function evaluateSingleRoute(params: {
     helperPayoffTier,
     requiredZones,
     commanderDependence,
+    declaredEarliestTurn = null,
     extraDrawPerTurn,
     graveyardSupplied,
     pileTutors = [],
@@ -2391,9 +2408,22 @@ function evaluateSingleRoute(params: {
       : 0;
     const acquisitionProbability = clamp01(rawAcquisition * libStayFactor);
     const manaProbability = shouldEvaluateTimeline
-      ? estimateManaPaymentProbability(basic, castableColorSlots, manaThreshold, turn, policy.openingHandSize)
+      ? estimateManaPaymentProbability(
+          basic,
+          castableColorSlots,
+          manaThreshold,
+          turn,
+          policy.openingHandSize,
+          targetKind === "plan-path",
+        )
       : 0;
-    const zoneTimingFactor = shouldEvaluateTimeline ? zoneTimingFactorBase : 0;
+    // Respect declared multi-turn scenario setup horizons for plan-paths (e.g. assembling 9-10 Gates for Maze's End
+    // or accumulating graveyard/board density): turns earlier than declaredEarliestTurn are damped smoothly.
+    const setupHorizonFactor =
+      targetKind === "plan-path" && declaredEarliestTurn && declaredEarliestTurn > 1 && turn < declaredEarliestTurn
+        ? clamp01(Math.pow(turn / declaredEarliestTurn, 2.5))
+        : 1;
+    const zoneTimingFactor = shouldEvaluateTimeline ? clamp01(zoneTimingFactorBase * setupHorizonFactor) : 0;
     const jointProbability = clamp01(acquisitionProbability * manaProbability * zoneTimingFactor);
 
     if (shouldEvaluateTimeline && earliestViableTurn === null && jointProbability >= policy.earlySuccessThreshold) {
@@ -3068,6 +3098,7 @@ export function analyzeJointFeasibility(
       manaThreshold,
       requiredZones: path.requiredZones,
       commanderDependence: path.commanderDependence,
+      declaredEarliestTurn: path.targetTurnWindow?.earliestTurn ?? null,
       extraDrawPerTurn,
       graveyardSupplied,
     });

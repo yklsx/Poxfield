@@ -1177,10 +1177,11 @@ export function validateOnlineReviewV2(
   basic: BasicAnalysisHandoffV7,
   advanced: AdvancedAnalysisHandoffV4,
   rawReviewPackage: unknown,
+  precomputedRequestPacket?: A31ReviewRequestPacket,
 ): OnlineReviewResultV2 {
   assertNoForbiddenScoringFields(rawReviewPackage);
   const pkg: OnlineReviewPackageV2 = onlineReviewPackageV2Schema.parse(rawReviewPackage);
-  const requestPacket = buildA31ReviewRequestPacket(basic, advanced);
+  const requestPacket = precomputedRequestPacket ?? buildA31ReviewRequestPacket(basic, advanced);
   const { catalog } = requestPacket;
   const { response } = pkg;
 

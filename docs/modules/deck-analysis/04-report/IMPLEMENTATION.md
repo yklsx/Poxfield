@@ -9,6 +9,7 @@
 | [scripts/run-module4-v2-report.ts](../../../../scripts/run-module4-v2-report.ts) | 模块四只读 CLI（报告 + Markdown + 分析包） | 保留脚本目录 |
 | [scripts/dev-analysis-v2-driver.ts](../../../../scripts/dev-analysis-v2-driver.ts) | 统一开发驱动 CLI（单牌表缺失语义准备、M1–M4 编排与盲评归档） | 保留脚本目录 |
 | [scripts/bench-hard10-m1-m4.ts](../../../../scripts/bench-hard10-m1-m4.ts) | Hard-10 及自定义牌表 M1–M4 端到端基准测试与逐节点耗时统计 CLI | 保留脚本目录 |
+| [scripts/run-phase2-full-chain.ts](../../../../scripts/run-phase2-full-chain.ts) | Phase 1 (`Basic@9`) + Phase 2 (`S-25` + `A-31@3.6.0` 分批 + `2026-12-14` Bracket 规则) 全链路真机/重放驱动 CLI | 保留脚本目录 |
 | [src/modules/deck-analysis/04-report/contracts.ts](../../../../src/modules/deck-analysis/04-report/contracts.ts) | V2 报告、Rule 0、分析包与版本对比契约 | 模块目录实现 |
 | [src/modules/deck-analysis/04-report/policies.ts](../../../../src/modules/deck-analysis/04-report/policies.ts) | `REPORT_POLICY_V2` 默认策略 | 模块目录实现 |
 | [src/modules/deck-analysis/04-report/report-enrichers-v2.ts](../../../../src/modules/deck-analysis/04-report/report-enrichers-v2.ts) | `P-51@2.0.0` 原型识别、Rule 0 对局体验画像、起手/免费调度模拟、咒语流速、针对轴脆弱性与 100 卡目录/高亮分组构建器 | 模块目录实现 |

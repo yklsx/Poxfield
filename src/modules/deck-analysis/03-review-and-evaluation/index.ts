@@ -9,4 +9,6 @@ export * from "./power-estimate-v2";
 export * from "./bracket-policy-v2";
 export * from "./evidence-confidence-v2";
 export * from "./handoff";
+export * from "./discovered-engine-audit";
+export * from "./discovered-engine-evaluation";
 export * from "./workflow-v2";

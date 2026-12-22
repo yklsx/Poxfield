@@ -478,9 +478,10 @@ const bracketBarometerSchema = z.object({
   name: z.string().min(1),
   intent: z.string().min(1),
   expectedMinimumTurns: z.number().int().positive().nullable(),
-  gameChangers: z.enum(["excluded", "up-to-three", "unlimited"]),
+  gameChangers: z.enum(["excluded", "up-to-three", "up-to-six", "unlimited"]),
+  permanentFastMana: z.enum(["excluded", "up-to-three", "unlimited"]).optional(),
   twoCardCombos: z.enum(["excluded", "no-early-game-ending", "unrestricted"]),
-  extraTurns: z.enum(["excluded", "no-chaining", "unrestricted"]),
+  extraTurns: z.enum(["excluded", "max-one-no-chaining", "no-chaining", "unrestricted"]),
   massLandDenial: z.enum(["excluded", "unrestricted"]),
 }).strict();
 
@@ -501,6 +502,7 @@ export const commanderBracketPolicySnapshotSchema = z.object({
   }).strict()).min(1),
   brackets: z.array(bracketBarometerSchema).length(5),
   gameChangers: z.array(z.string().min(1)),
+  permanentFastManaGameChangers: z.array(z.string().min(1)).optional(),
 }).strict().superRefine((value, context) => {
   const brackets = value.brackets.map(({ bracket }) => bracket);
   if (brackets.join(",") !== "1,2,3,4,5") {
@@ -508,6 +510,17 @@ export const commanderBracketPolicySnapshotSchema = z.object({
   }
   if (new Set(value.gameChangers).size !== value.gameChangers.length) {
     context.addIssue({ code: "custom", message: "Game Changer names must be unique.", path: ["gameChangers"] });
+  }
+  if (value.permanentFastManaGameChangers) {
+    if (new Set(value.permanentFastManaGameChangers).size !== value.permanentFastManaGameChangers.length) {
+      context.addIssue({ code: "custom", message: "Permanent Fast Mana Game Changer names must be unique.", path: ["permanentFastManaGameChangers"] });
+    }
+    const gcSet = new Set(value.gameChangers.map((name) => name.trim().toLowerCase()));
+    for (const pfm of value.permanentFastManaGameChangers) {
+      if (!gcSet.has(pfm.trim().toLowerCase())) {
+        context.addIssue({ code: "custom", message: `Permanent Fast Mana entry "${pfm}" must also appear in gameChangers.`, path: ["permanentFastManaGameChangers"] });
+      }
+    }
   }
 });
 

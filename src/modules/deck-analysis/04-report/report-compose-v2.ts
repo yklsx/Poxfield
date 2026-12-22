@@ -11,7 +11,7 @@ import {
   isTrueFastManaProducer,
 } from "../01-basic-analysis/mana-v2";
 import { computeMoxfieldCardTypeBreakdown } from "../01-basic-analysis/role-taxonomy-v3";
-import type { AdvancedAnalysisHandoffV4 } from "../02-advanced-analysis/workflow-v2";
+import type { AdvancedAnalysisHandoffV4, AdvancedAnalysisHandoffAny } from "../02-advanced-analysis/workflow-v2";
 import type { ReviewEvaluationHandoff, StructuralDiagnostic } from "../03-review-and-evaluation/contracts";
 import { detectDecisiveNonComboClosers, isFreeAlternativeCostCard } from "../03-review-and-evaluation/feature-aggregate-v2";
 import { assertPlayerSafeProjection } from "../03-review-and-evaluation/handoff";
@@ -116,17 +116,19 @@ function sanitizePlayerProse(text: string): string {
     .replace(/,\s*max=\d+(?:\.\d+)?%/gi, "")
     .replace(/\bmechanism\s+analysis\s+Candidate\s+Loops\b/gi, "Candidate Loops")
     .replace(/\b(?:BasicAnalysisHandoff|AdvancedAnalysisHandoff|ReviewEvaluationHandoff|FinalLedgerV2|DeckFeatureVector|JointFeasibilityReport|SynergyBaseScorePolicy|RuleAlignedIntrinsicProfile|BasicRolePolicy|ArchetypeClassification|ManaAnalysisV2|ContributionAttribution)@\d+\b/g, "analysis data")
-    .replace(/\bD-14\b/g, "joint feasibility analysis")
-    .replace(/\bD-12\b/g, "mana analysis")
-    .replace(/\bD-13\b/g, "combo lookup")
-    .replace(/\bA-31\/A-32\b/g, "rules and consistency review")
-    .replace(/\bA-31\b/g, "consistency review")
-    .replace(/\bA-32\b/g, "review")
-    .replace(/\bS-23\b/g, "combo verification")
-    .replace(/\bS-24\b/g, "game-plan analysis")
-    .replace(/\bS-21\b/g, "synergy analysis")
-    .replace(/\bR-4[0-3]\b/g, "evaluation")
-    .replace(/\bP-5[12]\b/g, "report")
+    .replace(/\bD-14(?:@\d+\.\d+\.\d+)?\b/g, "joint feasibility analysis")
+    .replace(/\bD-12(?:@\d+\.\d+\.\d+)?\b/g, "mana analysis")
+    .replace(/\bD-13(?:@\d+\.\d+\.\d+)?\b/g, "combo lookup")
+    .replace(/\bA-31(?:@\d+\.\d+\.\d+)?\s*(?:\/|&)\s*A-32(?:@\d+\.\d+\.\d+)?\b/g, "independent rules audit")
+    .replace(/\bA-31(?:@\d+\.\d+\.\d+)?\b/g, "consistency review")
+    .replace(/\bA-32(?:@\d+\.\d+\.\d+)?\b/g, "rules audit")
+    .replace(/\bS-23(?:@\d+\.\d+\.\d+)?\b/g, "combo verification")
+    .replace(/\bS-24(?:@\d+\.\d+\.\d+)?\b/g, "game-plan analysis")
+    .replace(/\bS-25(?:@\d+\.\d+\.\d+)?\s+discovered\s+engine\s+s25-engine:[a-f0-9]+\b/gi, "this discovered engine")
+    .replace(/\bS-25(?:@\d+\.\d+\.\d+)?\b/g, "engine discovery")
+    .replace(/\bS-21(?:@\d+\.\d+\.\d+)?\b/g, "synergy analysis")
+    .replace(/\bR-4[0-3](?:@\d+\.\d+\.\d+)?\b/g, "evaluation")
+    .replace(/\bP-5[12](?:@\d+\.\d+\.\d+)?\b/g, "report")
     .replace(/\bModule\s+[1-4]\b/gi, "feasibility analysis")
     .replace(/\bcomboFeasibilities\b/g, "per-route combo timelines")
     .replace(/\bboardTemplates\b/g, "board state")
@@ -137,7 +139,10 @@ function sanitizePlayerProse(text: string): string {
     .replace(/\bdeckPlaystyleSummary\b/g, "strategy overview")
     .replace(/\bcombo-candidate:[a-f0-9]+\b/g, "this combo candidate")
     .replace(/\bcombo-route-v2:[a-f0-9]+\b/g, "this combo route")
+    .replace(/\bs25-engine:[a-f0-9]+\b/g, "this discovered engine")
+    .replace(/\bxbatch:[a-f0-9]+\b/g, "cross-batch check")
     .replace(/\bdiag:[a-f0-9]+\b/g, "this diagnostic")
+    .replace(/\b(discovered engine)(?:\s+\1)+\b/gi, "$1")
     .replace(/\s*\([qv]\d+\)/gi, "")
     .replace(/\s+/g, " ")
     .trim();
@@ -146,7 +151,8 @@ function sanitizePlayerProse(text: string): string {
 function formatLeverCategoryLabel(category: string): string {
   switch (category) {
     case "game-changers": return "Game Changers";
-    case "early-two-card-combos": return "Early 2-Card Combos";
+    case "permanent-fast-mana": return "Permanent Fast Mana Game Changers";
+    case "early-two-card-combos": return "2-Card Combos";
     case "late-two-card-combos": return "Late-Game 2-Card Combos";
     case "bracket-4-combos": return "Bracket 4 Combos (Multi-Card)";
     case "bracket-3-combos": return "Bracket 3 Combos (Multi-Card)";
@@ -159,8 +165,13 @@ function formatLeverCategoryLabel(category: string): string {
 
 function formatBracketRuleLabel(rule: string): string {
   switch (rule) {
+    case "game-changers-7-plus": return "7+ Official Game Changers";
+    case "game-changers-4-to-6": return "4–6 Official Game Changers";
     case "game-changers-4-plus": return "4+ Official Game Changers";
     case "game-changers-1-to-3": return "1–3 Official Game Changers";
+    case "permanent-fast-mana-4-plus": return "4+ Permanent Fast Mana Game Changers";
+    case "permanent-fast-mana-1-to-3": return "1–3 Permanent Fast Mana Game Changers";
+    case "two-card-combo": return "2-Card Infinite Combo";
     case "two-card-combo-early": return "Early 2-Card Infinite Combo";
     case "two-card-combo-setup-early": return "2-Card Combo (Conditional Early Setup)";
     case "two-card-combo-window-unquantified": return "2-Card Combo (Timing Unquantified)";
@@ -168,7 +179,7 @@ function formatBracketRuleLabel(rule: string): string {
     case "spellbook-combo-bracket-4": return "Bracket 4 Combo (Spellbook Ruthless)";
     case "spellbook-combo-bracket-3": return "Bracket 3 Combo (Spellbook Powerful/Spicy)";
     case "extra-turn": return "Extra-Turn Spell";
-    case "extra-turn-chaining": return "Extra-Turn Chaining";
+    case "extra-turn-chaining": return "Multiple / Chained Extra Turns";
     case "mass-land-denial": return "Mass Land Denial";
     case "cedh-metagame-profile": return "cEDH Competitive Profile";
     case "player-intent-declared": return "Declared Player Intent";
@@ -565,13 +576,18 @@ export function computeBracketAdjustmentLevers(
     rules: readonly string[];
     label: string;
   };
-  const hasEarlyTwoCardRule = objectiveHits.some((h) => (h.rule === "two-card-combo-early" || h.rule === "two-card-combo-setup-early"));
+  const hasEarlyTwoCardRule = objectiveHits.some((h) => (
+    h.rule === "two-card-combo" ||
+    h.rule === "two-card-combo-early" ||
+    h.rule === "two-card-combo-setup-early"
+  ));
   const hasLateTwoCardRule = objectiveHits.some((h) => h.rule === "two-card-combo-late");
   const groups: LeverGroup[] = [
-    { category: "game-changers", rules: ["game-changers-1-to-3", "game-changers-4-plus"], label: "Game Changer(s)" },
+    { category: "game-changers", rules: ["game-changers-1-to-3", "game-changers-4-plus", "game-changers-4-to-6", "game-changers-7-plus"], label: "Game Changer(s)" },
+    { category: "permanent-fast-mana", rules: ["permanent-fast-mana-1-to-3", "permanent-fast-mana-4-plus"], label: "Permanent Fast Mana Game Changer(s)" },
     {
       category: hasEarlyTwoCardRule ? "early-two-card-combos" : "bracket-4-combos",
-      rules: ["two-card-combo-early", "two-card-combo-setup-early", "spellbook-combo-bracket-4"],
+      rules: ["two-card-combo", "two-card-combo-early", "two-card-combo-setup-early", "spellbook-combo-bracket-4"],
       label: hasEarlyTwoCardRule ? "Bracket 4 combo piece(s)" : "Bracket 4 multi-card combo piece(s)",
     },
     {
@@ -590,7 +606,12 @@ export function computeBracketAdjustmentLevers(
     if (matching.length === 0) continue;
     if (
       group.category === "cedh-metagame-profile" &&
-      objectiveHits.some((h) => h.rule === "game-changers-4-plus" || h.rule === "game-changers-1-to-3")
+      objectiveHits.some((h) =>
+        h.rule === "game-changers-4-plus" ||
+        h.rule === "game-changers-4-to-6" ||
+        h.rule === "game-changers-7-plus" ||
+        h.rule === "game-changers-1-to-3",
+      )
     ) {
       continue;
     }
@@ -599,6 +620,12 @@ export function computeBracketAdjustmentLevers(
 
     const remainingHits = objectiveHits.filter((h) => {
       if (group.rules.includes(h.rule)) return false;
+      if (
+        group.category === "game-changers" &&
+        (h.rule === "permanent-fast-mana-1-to-3" || h.rule === "permanent-fast-mana-4-plus")
+      ) {
+        return false;
+      }
       if (
         (group.category === "game-changers" || group.category === "early-two-card-combos") &&
         h.rule === "cedh-metagame-profile"
@@ -1277,10 +1304,27 @@ export function buildFunctionalRoles(
   };
 
   for (const pool of basic.staticSearchPools) {
-    searchPoolOracleIds.add(pool.oracleId);
     const sourceFact = factByOracle.get(pool.oracleId);
     const qual = (pool.qualifier ?? "").toLowerCase();
-    const isOpponentOnly = /\btargeted permanent controller|opponent's library\b/i.test(qual);
+    const combinedOracleText = (sourceFact?.faces ?? []).map((f) => f.oracleText ?? "").join("\n");
+    const hasOwnLibrarySearch = /\bsearch(?:es)?\s+your\s+library\b/i.test(combinedOracleText);
+    const hasOpponentCompensationSearch =
+      /\btargeted permanent controller|opponent's library\b/i.test(qual) ||
+      (
+        !hasOwnLibrarySearch &&
+        /\b(?:its\s+controller|that\s+player|that\s+(?:creature|permanent|land)'s\s+controller|each\s+player\s+(?:whose|who\s+controlled)|an\s+opponent)\b[^.\n]*\bsearch(?:es)?\s+their\s+library\b/i.test(combinedOracleText)
+      ) ||
+      (
+        !hasOwnLibrarySearch &&
+        pool.status === "depends-on-target" &&
+        /\b(?:destroy|exile)\s+target\b/i.test(combinedOracleText) &&
+        /\bsearch(?:es)?\s+their\s+library\b/i.test(combinedOracleText)
+      );
+    // Opponent-compensation removal spells (e.g. Assassin's Trophy, Boseiju, Who Endures, Path to Exile,
+    // Sundering Eruption) give the targeted permanent's controller a land search — never list them as player tutors.
+    if (hasOpponentCompensationSearch) continue;
+    searchPoolOracleIds.add(pool.oracleId);
+    const isOpponentOnly = false;
     const candidateIds = pool.candidateOracleIds ?? [];
     const candidates = candidateIds
       .map((id) => factByOracle.get(id))
@@ -1637,9 +1681,11 @@ function buildRule0Brief(params: {
 
   const severityRank: Record<EnrichedDiagnostic["severity"], number> = { critical: 0, warning: 1, info: 2 };
   const nonComboGaps = diagnostics.filter((d) => d.category !== "combo-feasibility-gap");
-  const keyWatchouts = [...nonComboGaps]
-    .sort((a, b) => severityRank[a.severity] - severityRank[b.severity] || a.title.localeCompare(b.title))
-    .map((d) => `[${d.severity}] ${d.title}: ${d.summary}`);
+  const keyWatchouts = [...new Set(
+    [...nonComboGaps]
+      .sort((a, b) => severityRank[a.severity] - severityRank[b.severity] || a.title.localeCompare(b.title))
+      .map((d) => `[${d.severity}] ${d.title}: ${d.summary}`),
+  )];
 
   // Exact route-level summary matching Section 6 counts (no discrepancy with diagnostic rollup counts).
   const lowProbRoutes = infeasibleOrExcludedCombos.filter(
@@ -1835,7 +1881,7 @@ export function normalizeComboStepPrintedCosts(
 
 export function composePlayerReportV2(params: {
   basic: BasicAnalysisHandoffV7;
-  advanced: AdvancedAnalysisHandoffV4;
+  advanced: AdvancedAnalysisHandoffAny;
   reviewHandoff: ReviewEvaluationHandoff;
   policy: ReportPolicyV2;
   optionalNarrative?: ReportNarrativePackage | null;
@@ -2208,7 +2254,11 @@ export function composePlayerReportV2(params: {
     .length;
   const hasFastWinClock =
     internal.jointFeasibility.planSpeedTier === "fast" ||
-    pub.bracketAssessment.hits.some((h) => (h.rule === "two-card-combo-early" || h.rule === "two-card-combo-setup-early"));
+    pub.bracketAssessment.hits.some((h) => (
+      h.rule === "two-card-combo" ||
+      h.rule === "two-card-combo-early" ||
+      h.rule === "two-card-combo-setup-early"
+    ));
 
   const bracketAssessment: PlayerAnalysisReportV2["assessments"]["bracket"] = {
     policySnapshotId: pub.bracketAssessment.policySnapshotId,
@@ -2469,10 +2519,27 @@ export function composePlayerReportV2(params: {
       }))
     : undefined;
 
+  const hasDiscoveredEnginesSection = pub.acceptedDiscoveredEngines !== undefined;
+  const discoveredEngines = hasDiscoveredEnginesSection
+    ? (pub.acceptedDiscoveredEngines ?? []).map((eng) => ({
+        engineId: eng.engineId,
+        title: sanitizePlayerProse(eng.title),
+        engineKind: eng.engineKind,
+        members: resolveMany(eng.memberOracleIds, `report-discovered-engine:${eng.engineId}`),
+        enablingConditions: eng.enablingConditions.map(sanitizePlayerProse),
+        payoffSummary: sanitizePlayerProse(eng.payoffSummary),
+        outletKind: eng.outletKind,
+        requiresSeparateWinOutlet: eng.requiresSeparateWinOutlet,
+        interruptionPoints: eng.interruptionPoints.map(sanitizePlayerProse),
+        reachabilitySummary: sanitizePlayerProse(eng.reachabilitySummary),
+        conditionalCaveat: sanitizePlayerProse(eng.conditionalCaveat),
+      }))
+    : undefined;
+
   const baseReport: Omit<PlayerAnalysisReportV2, "optionalNarrative"> = {
     schemaVersion: "PlayerAnalysisReportV2@1",
-    nodeVersion: conditionalSetup?"2.5.0":basic.schemaVersion === "BasicAnalysisHandoff@9" ? "2.4.0" : P51_REPORT_V2_VERSION,
-    reportVersion: conditionalSetup?"2.5.0":basic.schemaVersion === "BasicAnalysisHandoff@9" ? "2.4.0" : "2.3.0",
+    nodeVersion: hasDiscoveredEnginesSection ? "2.6.0" : conditionalSetup ? "2.5.0" : basic.schemaVersion === "BasicAnalysisHandoff@9" ? "2.4.0" : P51_REPORT_V2_VERSION,
+    reportVersion: hasDiscoveredEnginesSection ? "2.6.0" : conditionalSetup ? "2.5.0" : basic.schemaVersion === "BasicAnalysisHandoff@9" ? "2.4.0" : "2.3.0",
     visibility: "player-safe",
     locale: policy.locale,
     deckOverview: {
@@ -2549,6 +2616,7 @@ export function composePlayerReportV2(params: {
     tuningHighlights,
     cardDirectory,
     highlightGroups,
+    ...(discoveredEngines !== undefined ? { discoveredEngines } : {}),
     evidenceIndex: {
       deckOracleIds: [...deckOracleIds].sort((a, b) => a.localeCompare(b)),
       confirmedComboRouteIds: confirmedCombos.map((c) => c.routeId).sort((a, b) => a.localeCompare(b)),
@@ -2790,31 +2858,45 @@ export function renderReportMarkdownV2(report: PlayerAnalysisReportV2): string {
   const landDropByTurn = new Map(mana.landDropTimeline.map((l) => [l.turn, l.probability]));
   lines.push("| Turn | Land Drop % | Expected Lands | Fast Mana Bonus | Expected Total Mana | Commander / Curve Window |");
   lines.push("|---|---:|---:|---:|---:|---|");
+  const fmtCmdPct = (p: number, decimals = 1, allowZeroPlus = false): string => {
+    const pct = p * 100;
+    const base = `${pct.toFixed(decimals)}%`;
+    if (pct >= 99.95) return base;
+    if (!allowZeroPlus && pct <= 0.04) return base;
+    return `${base}+`;
+  };
   for (const m of oh.expectedManaTimeline) {
     const ldProb = landDropByTurn.get(m.turn);
     const ldText = ldProb !== undefined ? `${(ldProb * 100).toFixed(1)}%` : "-";
     const cmdMilestones = oh.commanderCastTurns
       .filter((cmd) => cmd.targetTurn === m.turn)
-      .map((cmd) => `${cmd.card.name} on curve (**${(cmd.onCurveProbability * 100).toFixed(0)}%**)`);
+      .map((cmd) => `${cmd.card.name} on curve (**${fmtCmdPct(cmd.onCurveProbability, 0, true)}**)`);
     lines.push(
       `| **Turn ${m.turn}** | ${ldText} | ${m.expectedLands.toFixed(2)} | +${m.expectedFastManaBonus.toFixed(2)} | **${m.expectedTotalMana.toFixed(2)}** | ${cmdMilestones.join("; ") || "-"} |`,
     );
   }
   lines.push("");
   if (oh.commanderCastTurns.length > 0) {
-    lines.push("| Commander | Cost | On-Curve Turn | On-Curve % | By T+1 | By T+2 |");
-    lines.push("|---|---|---:|---:|---:|---:|");
+    lines.push("| Commander | Cost | On-Curve Turn | By T-1 | On-Curve % | By T+1 | By T+2 |");
+    lines.push("|---|---|---:|---:|---:|---:|---:|");
     for (const cmd of oh.commanderCastTurns) {
-      lines.push(`| **${cmd.card.name}** | \`${cmd.manaCost ?? "-"}\` | T${cmd.targetTurn} | **${(cmd.onCurveProbability * 100).toFixed(1)}%** | ${(cmd.byTurnPlus1Probability * 100).toFixed(1)}% | ${(cmd.byTurnPlus2Probability * 100).toFixed(1)}% |`);
+      const minus1Prob = cmd.byTurnMinus1Probability !== undefined
+        ? cmd.byTurnMinus1Probability
+        : cmd.targetTurn > 1
+          ? (cmd.byTurn?.find((pt) => pt.turn === cmd.targetTurn - 1)?.probability ?? null)
+          : null;
+      const minus1Text = minus1Prob !== null ? fmtCmdPct(minus1Prob, 1, true) : "—";
+      lines.push(`| **${cmd.card.name}** | \`${cmd.manaCost ?? "-"}\` | T${cmd.targetTurn} | ${minus1Text} | **${fmtCmdPct(cmd.onCurveProbability, 1, true)}** | ${fmtCmdPct(cmd.byTurnPlus1Probability, 1, true)} | ${fmtCmdPct(cmd.byTurnPlus2Probability, 1, true)} |`);
     }
     for (const cmd of oh.commanderCastTurns) {
       if (cmd.byTurn && cmd.byTurn.length > 0) {
         const turnSummary = cmd.byTurn
-          .map((pt) => `T${pt.turn}: **${(pt.probability * 100).toFixed(1)}%**`)
+          .map((pt) => `T${pt.turn}: **${fmtCmdPct(pt.probability, 1, pt.turn >= Math.max(1, cmd.targetTurn - 1))}**`)
           .join(" | ");
         lines.push(`- **${cmd.card.name} Cast Probability by Turn:** ${turnSummary}`);
       }
     }
+    lines.push("> *Note: Commander cast probabilities marked with `+` are conservative baselines; actual odds in real games are typically slightly higher because land-search ramp spells and fetchland color fixing are not fully modeled in the base mana curve.*");
     lines.push("");
   }
 
@@ -2993,6 +3075,10 @@ export function renderReportMarkdownV2(report: PlayerAnalysisReportV2): string {
     lines.push(
       `- **Status:** ${formatFeasibilityStatusLabel(path.feasibility.status)} | **Window:** ${turnStr} | **T5:** ${reportedPercent(path.feasibility.turn5JointProbability,1)} | **T7:** ${reportedPercent(path.feasibility.turn7JointProbability,1)} | **T10:** ${reportedPercent(path.feasibility.turn10JointProbability,1)} | **Commander:** ${formatCommanderDependenceLabel(path.commanderDependence)} (Fragility ${reportedPercent(path.feasibility.commanderTaxFragility,1)}, after 1/2 removals: ${reportedPercent(path.feasibility.commanderTaxAfterOneRemoval,0)} / ${reportedPercent(path.feasibility.commanderTaxAfterTwoRemovals,0)})`,
     );
+    if (path.keySlots.length > 0) {
+      const manaSuffix = path.manaThreshold !== null ? ` *(Est. Mana Threshold: ~${path.manaThreshold})*` : "";
+      lines.push(`- **Modeled Anchor Pieces:** ${path.keySlots.map((c) => c.name).join(", ")}${manaSuffix}`);
+    }
     if (path.evidenceCards.length > 0) {
       lines.push(`- **Key Cards:** ${path.evidenceCards.map((c) => c.name).join(", ")}`);
     }
@@ -3052,6 +3138,27 @@ export function renderReportMarkdownV2(report: PlayerAnalysisReportV2): string {
       lines.push(`- **Key Interaction Caveat:** ${caveat}`);
     }
     lines.push("");
+  }
+
+  if (report.discoveredEngines !== undefined) {
+    lines.push("## Core Discovered Engines");
+    lines.push("");
+    if (report.discoveredEngines.length === 0) {
+      lines.push("No additional multi-card deck engines beyond the standard synergy and known-combo networks were accepted for this snapshot.");
+      lines.push("");
+    } else {
+      for (const eng of report.discoveredEngines) {
+        const memberNames = eng.members.map((m) => m.name).join(", ");
+        lines.push(`### ${eng.title} *(${eng.engineKind.replace(/-/g, " ")})*`);
+        lines.push(`- **Participating Cards:** ${memberNames}`);
+        lines.push(`- **Enabling Conditions:** ${eng.enablingConditions.join("; ")}`);
+        lines.push(`- **Payoff / Outlet:** ${eng.payoffSummary} *(Outlet: ${eng.outletKind.replace(/-/g, " ")}${eng.requiresSeparateWinOutlet ? " — requires a separate win condition" : ""})*`);
+        lines.push(`- **Interruption / Failure Points:** ${eng.interruptionPoints.join("; ")}`);
+        lines.push(`- **Conditional Reachability:** ${eng.reachabilitySummary}`);
+        lines.push(`- *Note:* ${eng.conditionalCaveat}`);
+        lines.push("");
+      }
+    }
   }
 
   // 6. Combos, Synergy Network, Chains & Anti-Synergies

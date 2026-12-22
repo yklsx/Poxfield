@@ -7,6 +7,7 @@ import { createWorkflowContentHash as hash } from "@/lib/workflow/content-hash";
 import { aggregateDeckFeaturesV2 } from "./feature-aggregate-v2";
 import { analyzeJointFeasibility } from "./joint-feasibility";
 import type { NodeManifest } from "@/lib/workflow/contracts";
+import { projectPlayerSafeDiscoveredEngines } from "./discovered-engine-evaluation";
 import {
   reviewEvaluationHandoffSchema,
   reviewEvaluationPublicSummarySchema,
@@ -45,6 +46,7 @@ export const M3_HANDOFF_V1_MANIFEST: NodeManifest = {
  * synergy edge scores/credits, weights, raw intermediate node DTOs, or internal audit credentials.
  */
 export const FORBIDDEN_PUBLIC_SUMMARY_KEYS = new Set([
+  "discoveredEngineAttribution", "discoveredEngineFeasibilities", "discoveredEngineAuditTrail", "comboPrerequisiteCorrections", "appliedPrerequisiteCorrections", "batchAuditSummary", "bindingRecord", "anomalySignals", "rawResponseSha256", "rawResponseText", "cappedSynergyCoreDelta", "cappedCommanderShareDelta", "rawIncrementalCredit", "sharedResourceDeduction", "perEngineCap", "deckTotalCap", "commanderShareCap", "reproducibleSeed", "samplingErrorMargin", "auditStatementHash", "discoveredEngineDeltaNotes", "batchPlanHash", "crossBatchResolutions",
   "numericRoleEvaluation", "provisionalRoleEvaluations", "effectiveContributions", "excludedContributions", "requestedChannel", "sourceFactHash", "verifiedMechanismEvidence",
   "closeoutReferences", "closeoutBindingHash", "generalBreadth", "selectedCardHandRetention", "firstEquipMana", "repeatEquipPerNewBody",
   "topSelectionReceipts", "topSelectionResolutions", "topSelectionSources", "topSelectionPolicy", "BoundTopSelectionProgram", "BoundTopSelectionPolicy",
@@ -356,6 +358,9 @@ export function buildReviewEvaluationHandoff(params: {
     commanders: alignedInput.basic.snapshot.commanders.map(({ oracleId, name }) => ({ oracleId, name })),
     calibrationStatus: "uncalibrated",
     finalPlan: finalLedger.finalPlan,
+    ...(finalLedger.nodeVersion === "4.5.0"
+      ? { acceptedDiscoveredEngines: projectPlayerSafeDiscoveredEngines(finalLedger, jointFeasibility) }
+      : {}),
     confirmedCombos,
     synergyThemes,
     diagnostics: alignedInput.basic.schemaVersion === "BasicAnalysisHandoff@9"
@@ -415,7 +420,7 @@ export function buildReviewEvaluationHandoff(params: {
       limitations: [...evidenceConfidence.limitations],
     },
     versions: {
-      workflowVersion: featureVector.nodeVersion === "2.43.0" ? "44.0.0" : featureVector.nodeVersion === "2.42.0" ? "43.0.0" : featureVector.nodeVersion === "2.41.0" ? "41.0.0" : featureVector.nodeVersion === "2.40.0" ? "40.0.0" : featureVector.nodeVersion === "2.39.0" ? "39.0.0" : featureVector.nodeVersion === "2.38.0" ? "38.0.0" : featureVector.nodeVersion === "2.37.0" ? "37.0.0" : featureVector.nodeVersion === "2.36.0" ? "36.0.0" : featureVector.nodeVersion === "2.35.0" ? "35.0.0" : featureVector.nodeVersion === "2.34.0" ? "34.0.0" : featureVector.nodeVersion === "2.33.0" ? "33.0.0" : featureVector.nodeVersion === "2.32.0" ?"32.0.0":featureVector.nodeVersion==="2.31.0"?"31.0.0":featureVector.nodeVersion==="2.30.0"?"30.0.0":featureVector.nodeVersion==="2.29.0"?"29.0.0":featureVector.nodeVersion==="2.28.0"?"28.0.0":featureVector.nodeVersion==="2.27.0"?"27.0.0":featureVector.nodeVersion==="2.26.0"?"26.0.0":featureVector.nodeVersion==="2.25.0"?"25.0.0":bracketAssessment.nodeVersion==="2.4.0"?"24.0.0":featureVector.nodeVersion === "2.24.0" ? "23.0.0" : featureVector.nodeVersion === "2.23.0" ? "22.0.0" : featureVector.nodeVersion === "2.22.0" ? "21.0.0" : featureVector.nodeVersion === "2.21.0" ? "20.0.0" : featureVector.nodeVersion === "2.20.0" ? "19.0.0" : featureVector.nodeVersion === "2.19.0" ? "18.0.0" : featureVector.nodeVersion === "2.18.0" ? "17.0.0" : featureVector.nodeVersion === "2.17.0" ? "16.0.0" : featureVector.nodeVersion === "2.16.0" ? "15.0.0" : featureVector.nodeVersion === "2.15.0" ? "14.0.0" : featureVector.nodeVersion === "2.14.0" ? "13.0.0" : featureVector.nodeVersion === "2.13.0" ? "12.0.0" : featureVector.nodeVersion === "2.12.0" ? "11.0.0" : featureVector.nodeVersion === "2.11.0" ? "10.0.0" : featureVector.nodeVersion === "2.10.0" ? "9.0.0" : featureVector.nodeVersion === "2.9.0" ? "8.0.0" : featureVector.nodeVersion === "2.8.0" ? "7.0.0" : featureVector.nodeVersion === "2.7.0" ? "6.0.0" : featureVector.nodeVersion === "2.6.0" ? "5.0.0" : featureVector.nodeVersion === "2.5.0" ? "4.0.0" : alignedInput.basic.schemaVersion === "BasicAnalysisHandoff@9" ? "3.0.0" : "2.1.0",
+      workflowVersion: featureVector.nodeVersion === "2.44.0" ? (alignedInput.basic.schemaVersion === "BasicAnalysisHandoff@9" ? "46.0.0" : "45.0.0") : featureVector.nodeVersion === "2.43.0" ? "44.0.0" : featureVector.nodeVersion === "2.42.0" ? "43.0.0" : featureVector.nodeVersion === "2.41.0" ? "41.0.0" : featureVector.nodeVersion === "2.40.0" ? "40.0.0" : featureVector.nodeVersion === "2.39.0" ? "39.0.0" : featureVector.nodeVersion === "2.38.0" ? "38.0.0" : featureVector.nodeVersion === "2.37.0" ? "37.0.0" : featureVector.nodeVersion === "2.36.0" ? "36.0.0" : featureVector.nodeVersion === "2.35.0" ? "35.0.0" : featureVector.nodeVersion === "2.34.0" ? "34.0.0" : featureVector.nodeVersion === "2.33.0" ? "33.0.0" : featureVector.nodeVersion === "2.32.0" ?"32.0.0":featureVector.nodeVersion==="2.31.0"?"31.0.0":featureVector.nodeVersion==="2.30.0"?"30.0.0":featureVector.nodeVersion==="2.29.0"?"29.0.0":featureVector.nodeVersion==="2.28.0"?"28.0.0":featureVector.nodeVersion==="2.27.0"?"27.0.0":featureVector.nodeVersion==="2.26.0"?"26.0.0":featureVector.nodeVersion==="2.25.0"?"25.0.0":bracketAssessment.nodeVersion==="2.4.0"?"24.0.0":featureVector.nodeVersion === "2.24.0" ? "23.0.0" : featureVector.nodeVersion === "2.23.0" ? "22.0.0" : featureVector.nodeVersion === "2.22.0" ? "21.0.0" : featureVector.nodeVersion === "2.21.0" ? "20.0.0" : featureVector.nodeVersion === "2.20.0" ? "19.0.0" : featureVector.nodeVersion === "2.19.0" ? "18.0.0" : featureVector.nodeVersion === "2.18.0" ? "17.0.0" : featureVector.nodeVersion === "2.17.0" ? "16.0.0" : featureVector.nodeVersion === "2.16.0" ? "15.0.0" : featureVector.nodeVersion === "2.15.0" ? "14.0.0" : featureVector.nodeVersion === "2.14.0" ? "13.0.0" : featureVector.nodeVersion === "2.13.0" ? "12.0.0" : featureVector.nodeVersion === "2.12.0" ? "11.0.0" : featureVector.nodeVersion === "2.11.0" ? "10.0.0" : featureVector.nodeVersion === "2.10.0" ? "9.0.0" : featureVector.nodeVersion === "2.9.0" ? "8.0.0" : featureVector.nodeVersion === "2.8.0" ? "7.0.0" : featureVector.nodeVersion === "2.7.0" ? "6.0.0" : featureVector.nodeVersion === "2.6.0" ? "5.0.0" : featureVector.nodeVersion === "2.5.0" ? "4.0.0" : alignedInput.basic.schemaVersion === "BasicAnalysisHandoff@9" ? "3.0.0" : "2.1.0",
       reviewNodeVersion: reviewResult.nodeVersion,
       ledgerNodeVersion: finalLedger.nodeVersion,
       feasibilityNodeVersion: jointFeasibility.nodeVersion,

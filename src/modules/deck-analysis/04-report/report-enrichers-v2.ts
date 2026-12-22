@@ -636,6 +636,7 @@ export function buildOpeningHandProfile(params: {
       card: resolve(cmd.oracleId, "openingHand.commanderCastTurns"),
       manaCost: cmd.faceData[0]?.manaCost ?? cmd.manaCost ?? null,
       targetTurn,
+      byTurnMinus1Probability: targetTurn > 1 ? at(targetTurn - 1) : null,
       onCurveProbability: row ? round4(row.producerAwareOnCurve) : at(targetTurn),
       byTurnPlus1Probability: at(targetTurn + 1),
       byTurnPlus2Probability: at(targetTurn + 2),

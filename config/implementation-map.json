@@ -120,6 +120,12 @@
       "placement": "module-owned"
     },
     {
+      "path": "scripts/run-phase2-full-chain.ts",
+      "moduleId": "report",
+      "role": "script",
+      "placement": "module-owned"
+    },
+    {
       "path": "scripts/check-analysis-independent-chain.ts",
       "moduleId": "workflow",
       "role": "command",
@@ -3205,6 +3211,30 @@
     },
     {
       "path": "src/modules/deck-analysis/03-review-and-evaluation/__tests__/reusable-workflow.test.ts",
+      "moduleId": "review",
+      "role": "test",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/deck-analysis/02-advanced-analysis/engine-discovery/engine-discovery-v1.ts",
+      "moduleId": "workflow",
+      "role": "implementation",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/deck-analysis/03-review-and-evaluation/discovered-engine-audit.ts",
+      "moduleId": "review",
+      "role": "implementation",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/deck-analysis/03-review-and-evaluation/discovered-engine-evaluation.ts",
+      "moduleId": "review",
+      "role": "implementation",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/deck-analysis/03-review-and-evaluation/__tests__/phase2-engine-discovery.test.ts",
       "moduleId": "review",
       "role": "test",
       "placement": "module-owned"

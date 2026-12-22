@@ -87,7 +87,71 @@ export function assessBracketV2(
   const gameChangerCount = gcCards.reduce((sum, c) => sum + c.quantity, 0);
   const gameChangerOracleIds = [...new Set(gcCards.map((c) => c.oracleId))].sort((a, b) => a.localeCompare(b));
 
-  if (gameChangerCount >= 4) {
+  const isDec2026Policy =
+    policy.minimumBrackets.sevenOrMoreGameChangers !== undefined ||
+    policy.minimumBrackets.permanentFastManaOneToThree !== undefined ||
+    policy.minimumBrackets.anyTwoCardCombo !== undefined;
+
+  const pfmNames = new Set((bracketSnapshot.permanentFastManaGameChangers ?? []).map(normalizeName));
+  const pfmCards = pfmNames.size > 0
+    ? basic.cardFacts.filter((card) => {
+      if (pfmNames.has(normalizeName(card.name))) return true;
+      const frontName = card.faces[0]?.name;
+      return Boolean(frontName && pfmNames.has(normalizeName(frontName)));
+    })
+    : [];
+  const permanentFastManaGameChangerCount = pfmCards.reduce((sum, c) => sum + c.quantity, 0);
+  const permanentFastManaGameChangerOracleIds = [...new Set(pfmCards.map((c) => c.oracleId))].sort((a, b) => a.localeCompare(b));
+
+  if (isDec2026Policy) {
+    if (gameChangerCount >= 7) {
+      const minB = policy.minimumBrackets.sevenOrMoreGameChangers ?? 5;
+      hits.push({
+        rule: "game-changers-7-plus",
+        minimumBracket: minB,
+        description: `${gameChangerCount} official Game Changer(s) detected (>= 7 exceeds Bracket 4 cap of 6 -> Bracket ${minB} Unlimited).`,
+        oracleIds: gameChangerOracleIds,
+        evidence: [],
+      });
+    } else if (gameChangerCount >= 4) {
+      const minB = policy.minimumBrackets.fourToSixGameChangers ?? policy.minimumBrackets.fourOrMoreGameChangers;
+      hits.push({
+        rule: "game-changers-4-to-6",
+        minimumBracket: minB,
+        description: `${gameChangerCount} official Game Changer(s) detected (4–6 -> Bracket ${minB}+ High-Power).`,
+        oracleIds: gameChangerOracleIds,
+        evidence: [],
+      });
+    } else if (gameChangerCount >= 1) {
+      hits.push({
+        rule: "game-changers-1-to-3",
+        minimumBracket: policy.minimumBrackets.oneToThreeGameChangers,
+        description: `${gameChangerCount} official Game Changer(s) detected (1–3 -> Bracket ${policy.minimumBrackets.oneToThreeGameChangers}+ Clash).`,
+        oracleIds: gameChangerOracleIds,
+        evidence: [],
+      });
+    }
+
+    if (permanentFastManaGameChangerCount >= 4) {
+      const minB = policy.minimumBrackets.permanentFastManaFourOrMore ?? 5;
+      hits.push({
+        rule: "permanent-fast-mana-4-plus",
+        minimumBracket: minB,
+        description: `${permanentFastManaGameChangerCount} Permanent Fast Mana Game Changer(s) detected (>= 4 exceeds Bracket 4 cap of 3 -> Bracket ${minB} Unlimited).`,
+        oracleIds: permanentFastManaGameChangerOracleIds,
+        evidence: [],
+      });
+    } else if (permanentFastManaGameChangerCount >= 1) {
+      const minB = policy.minimumBrackets.permanentFastManaOneToThree ?? 4;
+      hits.push({
+        rule: "permanent-fast-mana-1-to-3",
+        minimumBracket: minB,
+        description: `${permanentFastManaGameChangerCount} Permanent Fast Mana Game Changer(s) detected (banned in Bracket 3 Clash; 1–3 -> Bracket ${minB}+ High-Power).`,
+        oracleIds: permanentFastManaGameChangerOracleIds,
+        evidence: [],
+      });
+    }
+  } else if (gameChangerCount >= 4) {
     hits.push({
       rule: "game-changers-4-plus",
       minimumBracket: policy.minimumBrackets.fourOrMoreGameChangers,
@@ -123,7 +187,7 @@ export function assessBracketV2(
     components: string[];
     earliestTurn: number | null;
     minimumBracket: number;
-    rule: "two-card-combo-early" | "two-card-combo-late" | "two-card-combo-window-unquantified" | "two-card-combo-setup-early";
+    rule: "two-card-combo" | "two-card-combo-early" | "two-card-combo-late" | "two-card-combo-window-unquantified" | "two-card-combo-setup-early";
     description: string;
   }>();
   const spellbookMultiCardHits = new Map<string, {
@@ -161,7 +225,7 @@ export function assessBracketV2(
       const deployTurn = conditionalReadiness?setupTurnByRouteId.get(status.routeId)??null:feas.fullDeploymentTurn ?? feas.earliestViableTurn ?? feas.manaCapableTurn ?? null;
 
       if (tag === "R") {
-        const minBracket = policy.minimumBrackets.earlyTwoCardCombo;
+        const minBracket = isDec2026Policy ? (policy.minimumBrackets.anyTwoCardCombo ?? 4) : policy.minimumBrackets.earlyTwoCardCombo;
         if (isTrueTwoCard) {
           const prev = activeTwoCardRoutes.get(status.routeId);
           if (!prev || minBracket > prev.minimumBracket) {
@@ -169,8 +233,12 @@ export function assessBracketV2(
               components: status.components,
               earliestTurn: deployTurn,
               minimumBracket: minBracket,
-              rule: conditionalReadiness?"two-card-combo-window-unquantified":"two-card-combo-early",
-              description: conditionalReadiness?`Official Commander Spellbook Ruthless (R) 2-card classification retains Bracket ${minBracket} floor; completion timing is unquantified.`: `Official Commander Spellbook Ruthless (R) 2-card combo route ${status.routeId} sets Bracket ${minBracket} floor (estimated deployment turn ${deployTurn ?? "unknown"}).`,
+              rule: conditionalReadiness ? "two-card-combo-window-unquantified" : isDec2026Policy ? "two-card-combo" : "two-card-combo-early",
+              description: conditionalReadiness
+                ? `Official Commander Spellbook Ruthless (R) 2-card classification retains Bracket ${minBracket} floor; completion timing is unquantified.`
+                : isDec2026Policy
+                  ? `Official Commander Spellbook Ruthless (R) 2-card combo route ${status.routeId} sets Bracket ${minBracket} floor (2-card combos are prohibited in Brackets 1–3).`
+                  : `Official Commander Spellbook Ruthless (R) 2-card combo route ${status.routeId} sets Bracket ${minBracket} floor (estimated deployment turn ${deployTurn ?? "unknown"}).`,
             });
           }
         } else {
@@ -188,10 +256,16 @@ export function assessBracketV2(
         const isFastTwoCardSpicy =
           isTrueTwoCard && deployTurn !== null && deployTurn <= policy.earlyComboTurnCutoff;
         if (isTrueTwoCard) {
-          const minBracket = isFastTwoCardSpicy
-            ? policy.minimumBrackets.earlyTwoCardCombo
-            : policy.minimumBrackets.lateTwoCardCombo;
-          const rule = conditionalReadiness?(isFastTwoCardSpicy?"two-card-combo-setup-early":"two-card-combo-window-unquantified"):isFastTwoCardSpicy ? "two-card-combo-early" : "two-card-combo-late";
+          const minBracket = isDec2026Policy
+            ? (policy.minimumBrackets.anyTwoCardCombo ?? 4)
+            : isFastTwoCardSpicy
+              ? policy.minimumBrackets.earlyTwoCardCombo
+              : policy.minimumBrackets.lateTwoCardCombo;
+          const rule = conditionalReadiness
+            ? (isFastTwoCardSpicy ? "two-card-combo-setup-early" : "two-card-combo-window-unquantified")
+            : isDec2026Policy
+              ? "two-card-combo"
+              : isFastTwoCardSpicy ? "two-card-combo-early" : "two-card-combo-late";
           const prev = activeTwoCardRoutes.get(status.routeId);
           if (!prev || minBracket > prev.minimumBracket) {
             activeTwoCardRoutes.set(status.routeId, {
@@ -199,13 +273,19 @@ export function assessBracketV2(
               earliestTurn: deployTurn,
               minimumBracket: minBracket,
               rule,
-              description: conditionalReadiness&&isFastTwoCardSpicy?`Official Commander Spellbook Spicy (S) 2-card route has a conditional source-frame setup reference at T${deployTurn}; the deployment criterion sets Bracket ${minBracket}. This is not a measured completion or win probability.`:conditionalReadiness?`Official Commander Spellbook Spicy (S) 2-card classification retains Bracket ${minBracket} minimum; completion timing is unquantified and an early timing adjustment is not established.`:isFastTwoCardSpicy
-                ? `Official Commander Spellbook Spicy (S) 2-card combo route ${status.routeId} is deployable by turn ${deployTurn} (<= T${policy.earlyComboTurnCutoff}, full deployment cost ${feas.fullDeploymentMana ?? feas.manaThreshold} MV) -> Bracket ${minBracket}.`
-                : `Official Commander Spellbook Spicy (S) 2-card combo route ${status.routeId} deploys after turn ${policy.earlyComboTurnCutoff} (estimated turn ${deployTurn ?? "late"}, full deployment cost ${feas.fullDeploymentMana ?? feas.manaThreshold} MV) -> Bracket ${minBracket}.`,
+              description: conditionalReadiness && isFastTwoCardSpicy
+                ? `Official Commander Spellbook Spicy (S) 2-card route has a conditional source-frame setup reference at T${deployTurn}; the deployment criterion sets Bracket ${minBracket}. This is not a measured completion or win probability.`
+                : conditionalReadiness
+                  ? `Official Commander Spellbook Spicy (S) 2-card classification retains Bracket ${minBracket} minimum; completion timing is unquantified and an early timing adjustment is not established.`
+                  : isDec2026Policy
+                    ? `Official Commander Spellbook Spicy (S) 2-card combo route ${status.routeId} sets Bracket ${minBracket} floor (2-card combos are prohibited in Brackets 1–3 regardless of turn window).`
+                    : isFastTwoCardSpicy
+                      ? `Official Commander Spellbook Spicy (S) 2-card combo route ${status.routeId} is deployable by turn ${deployTurn} (<= T${policy.earlyComboTurnCutoff}, full deployment cost ${feas.fullDeploymentMana ?? feas.manaThreshold} MV) -> Bracket ${minBracket}.`
+                      : `Official Commander Spellbook Spicy (S) 2-card combo route ${status.routeId} deploys after turn ${policy.earlyComboTurnCutoff} (estimated turn ${deployTurn ?? "late"}, full deployment cost ${feas.fullDeploymentMana ?? feas.manaThreshold} MV) -> Bracket ${minBracket}.`,
             });
           }
         } else {
-          const minBracket = policy.minimumBrackets.lateTwoCardCombo;
+          const minBracket = 3;
           const prev = spellbookMultiCardHits.get(status.routeId);
           if (!prev || minBracket > prev.minimumBracket) {
             spellbookMultiCardHits.set(status.routeId, {
@@ -217,19 +297,24 @@ export function assessBracketV2(
           }
         }
       } else if (tag === "P") {
-        const minBracket = policy.minimumBrackets.lateTwoCardCombo;
         if (isTrueTwoCard) {
+          const minBracket = isDec2026Policy
+            ? (policy.minimumBrackets.anyTwoCardCombo ?? 4)
+            : policy.minimumBrackets.lateTwoCardCombo;
           const prev = activeTwoCardRoutes.get(status.routeId);
           if (!prev || minBracket > prev.minimumBracket) {
             activeTwoCardRoutes.set(status.routeId, {
               components: status.components,
               earliestTurn: deployTurn,
               minimumBracket: minBracket,
-              rule: conditionalReadiness?"two-card-combo-window-unquantified":"two-card-combo-late",
-              description: `Official Commander Spellbook Powerful (P) 2-card combo route ${status.routeId} sets Bracket ${minBracket} floor.`,
+              rule: conditionalReadiness ? "two-card-combo-window-unquantified" : isDec2026Policy ? "two-card-combo" : "two-card-combo-late",
+              description: isDec2026Policy
+                ? `Official Commander Spellbook Powerful (P) 2-card combo route ${status.routeId} sets Bracket ${minBracket} floor (2-card combos are prohibited in Brackets 1–3).`
+                : `Official Commander Spellbook Powerful (P) 2-card combo route ${status.routeId} sets Bracket ${minBracket} floor.`,
             });
           }
         } else {
+          const minBracket = 3;
           const prev = spellbookMultiCardHits.get(status.routeId);
           if (!prev || minBracket > prev.minimumBracket) {
             spellbookMultiCardHits.set(status.routeId, {
@@ -256,15 +341,27 @@ export function assessBracketV2(
     }
     const effectiveEarliestTurn = conditionalReadiness?setupTurnByRouteId.get(status.routeId)??null:feas.earliestViableTurn ?? feas.manaCapableTurn ?? null;
     const isEarly = effectiveEarliestTurn !== null && effectiveEarliestTurn <= policy.earlyComboTurnCutoff;
-    const minBracket = isEarly ? policy.minimumBrackets.earlyTwoCardCombo : policy.minimumBrackets.lateTwoCardCombo;
+    const minBracket = isDec2026Policy
+      ? (policy.minimumBrackets.anyTwoCardCombo ?? 4)
+      : isEarly ? policy.minimumBrackets.earlyTwoCardCombo : policy.minimumBrackets.lateTwoCardCombo;
     activeTwoCardRoutes.set(status.routeId, {
       components: status.components,
       earliestTurn: effectiveEarliestTurn,
       minimumBracket: minBracket,
-      rule: conditionalReadiness?(isEarly?"two-card-combo-setup-early":"two-card-combo-window-unquantified"):isEarly ? "two-card-combo-early" : "two-card-combo-late",
-      description: conditionalReadiness&&isEarly?`Accepted 2-card route has a conditional source-frame setup reference at T${effectiveEarliestTurn}; the deployment criterion sets Bracket ${minBracket}. Completion timing and win probability remain unquantified.`:conditionalReadiness?`Accepted 2-card combo retains Bracket ${minBracket} minimum; completion timing is unquantified, with no early or late completion claim.`:isEarly
-        ? `Active 2-card combo route ${status.routeId} is deployable by turn ${effectiveEarliestTurn} (<= T${policy.earlyComboTurnCutoff}).`
-        : `Active 2-card combo route ${status.routeId} is deployable in the late game (earliest turn ${effectiveEarliestTurn ?? "unknown"}).`,
+      rule: conditionalReadiness
+        ? (isEarly ? "two-card-combo-setup-early" : "two-card-combo-window-unquantified")
+        : isDec2026Policy
+          ? "two-card-combo"
+          : isEarly ? "two-card-combo-early" : "two-card-combo-late",
+      description: conditionalReadiness && isEarly
+        ? `Accepted 2-card route has a conditional source-frame setup reference at T${effectiveEarliestTurn}; the deployment criterion sets Bracket ${minBracket}. Completion timing and win probability remain unquantified.`
+        : conditionalReadiness
+          ? `Accepted 2-card combo retains Bracket ${minBracket} minimum; completion timing is unquantified, with no early or late completion claim.`
+          : isDec2026Policy
+            ? `Active 2-card combo route ${status.routeId} sets Bracket ${minBracket} floor (2-card combos are prohibited in Brackets 1–3).`
+            : isEarly
+              ? `Active 2-card combo route ${status.routeId} is deployable by turn ${effectiveEarliestTurn} (<= T${policy.earlyComboTurnCutoff}).`
+              : `Active 2-card combo route ${status.routeId} is deployable in the late game (earliest turn ${effectiveEarliestTurn ?? "unknown"}).`,
     });
   }
 
@@ -360,11 +457,11 @@ export function assessBracketV2(
     const text = stripReminderText(fact.faces.map((f) => f.oracleText ?? "").join("\n"));
     return spellRecursionRx.test(text);
   });
-  const isExtraTurnChaining =
-    uniqueRepeatableExtraTurns.length >= 3 ||
-    (uniqueRepeatableExtraTurns.length >= 2 && hasSpellRecursion);
+  const isExtraTurnChaining = isDec2026Policy
+    ? (uniqueExtraTurns.length >= 2 || (uniqueRepeatableExtraTurns.length >= 1 && hasSpellRecursion))
+    : (uniqueRepeatableExtraTurns.length >= 3 || (uniqueRepeatableExtraTurns.length >= 2 && hasSpellRecursion));
 
-  if (uniqueExtraTurns.length > 0) {
+  if (uniqueExtraTurns.length > 0 && policy.minimumBrackets.extraTurn > 1) {
     hits.push({
       rule: "extra-turn",
       minimumBracket: policy.minimumBrackets.extraTurn,
@@ -375,11 +472,14 @@ export function assessBracketV2(
   }
 
   if (isExtraTurnChaining) {
+    const chainingOracles = isDec2026Policy ? uniqueExtraTurns : uniqueRepeatableExtraTurns;
     hits.push({
       rule: "extra-turn-chaining",
       minimumBracket: policy.minimumBrackets.extraTurnChaining,
-      description: `${uniqueRepeatableExtraTurns.length} non-self-exiling extra-turn source(s) indicate extra-turn chaining potential (Floor >= Bracket ${policy.minimumBrackets.extraTurnChaining}).`,
-      oracleIds: uniqueRepeatableExtraTurns,
+      description: isDec2026Policy
+        ? `${chainingOracles.length} extra-turn effect(s)${hasSpellRecursion ? " with repeatable spell recursion" : ""} indicate intent to take multiple extra turns (max 1 standalone extra turn in Brackets 1–3 -> Floor >= Bracket ${policy.minimumBrackets.extraTurnChaining}).`
+        : `${uniqueRepeatableExtraTurns.length} non-self-exiling extra-turn source(s) indicate extra-turn chaining potential (Floor >= Bracket ${policy.minimumBrackets.extraTurnChaining}).`,
+      oracleIds: chainingOracles,
       evidence: [],
     });
   }
@@ -388,7 +488,9 @@ export function assessBracketV2(
     hits.push({
       rule: "mass-land-denial",
       minimumBracket: policy.minimumBrackets.massLandDenial,
-      description: `${mldOracles.length} mass land denial effect(s) detected in deck Oracle text.`,
+      description: isDec2026Policy
+        ? `${mldOracles.length} mass land denial effect(s) detected (restricted strictly to Bracket ${policy.minimumBrackets.massLandDenial} Unlimited).`
+        : `${mldOracles.length} mass land denial effect(s) detected in deck Oracle text.`,
       oracleIds: [...new Set(mldOracles)].sort((a, b) => a.localeCompare(b)),
       evidence: [],
     });
@@ -437,9 +539,10 @@ export function assessBracketV2(
     const isFree = isFreeAlternativeCostCard(fact);
     if (getCurveDisplayCost(fact).manaValue <= 2 || isFree) cheapInteractionCount += fact.quantity;
   }
-  const hasEarlyTwoCardCombo = hits.some((h) => h.rule === "two-card-combo-early");
+  const hasEarlyTwoCardCombo = hits.some((h) => h.rule === "two-card-combo-early" || (h.rule === "two-card-combo" && [...activeTwoCardRoutes.values()].some((r) => r.earliestTurn !== null && r.earliestTurn <= policy.earlyComboTurnCutoff)));
   const hasFeasibleEarlyTwoCardCombo = conditionalReadiness?conditionalSetupReferences.some(row=>row.turn<=policy.earlyComboTurnCutoff):[...activeTwoCardRoutes.entries()].some(([routeId, info]) => {
-    if (info.rule !== "two-card-combo-early") return false;
+    const isEarlyHit = info.rule === "two-card-combo-early" || (info.rule === "two-card-combo" && info.earliestTurn !== null && info.earliestTurn <= policy.earlyComboTurnCutoff);
+    if (!isEarlyHit) return false;
     const feas = feasByRouteId.get(routeId);
     return Boolean(feas && (feas.status === "feasible" || feas.status === "conditional-feasible"));
   });
@@ -563,6 +666,11 @@ export function assessBracketV2(
     switch (rule) {
       case "game-changers-1-to-3": return "1–3 Official Game Changers";
       case "game-changers-4-plus": return "4+ Official Game Changers";
+      case "game-changers-4-to-6": return "4–6 Official Game Changers";
+      case "game-changers-7-plus": return "7+ Official Game Changers";
+      case "permanent-fast-mana-1-to-3": return "1–3 Permanent Fast Mana Game Changers";
+      case "permanent-fast-mana-4-plus": return "4+ Permanent Fast Mana Game Changers";
+      case "two-card-combo": return "2-Card Infinite Combo";
       case "two-card-combo-early": return "Early-Game 2-Card Combo";
       case "two-card-combo-late": return "Late-Game 2-Card Combo";
       case "two-card-combo-setup-early": return "2-Card Combo (Conditional Early Setup)";
@@ -570,7 +678,7 @@ export function assessBracketV2(
       case "spellbook-combo-bracket-4": return "Bracket 4 Combo (Spellbook Ruthless)";
       case "spellbook-combo-bracket-3": return "Bracket 3 Combo (Spellbook Powerful/Spicy)";
       case "extra-turn": return "Extra Turn Effect";
-      case "extra-turn-chaining": return "Extra-Turn Chaining";
+      case "extra-turn-chaining": return "Multiple / Chained Extra Turns";
       case "mass-land-denial": return "Mass Land Denial";
       case "cedh-metagame-profile": return "cEDH Metagame Profile";
       case "player-intent-declared": return "Declared Player Intent";
@@ -607,6 +715,9 @@ export function assessBracketV2(
     ruleFloorMismatchNote,
     gameChangerCount,
     gameChangerOracleIds,
+    ...(bracketSnapshot.permanentFastManaGameChangers
+      ? { permanentFastManaGameChangerCount, permanentFastManaGameChangerOracleIds }
+      : {}),
     activeTwoCardComboCount: activeTwoCardRoutes.size,
     hits,
     playerIntent,

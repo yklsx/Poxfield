@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import snapshotDocument from "../../../config/policies/commander-brackets-2026-02-09.json";
+import snapshotDocument20261214 from "../../../config/policies/commander-brackets-2026-12-14.json";
 import {
   commanderBracketPolicySnapshotSchema,
   type CommanderBracketPolicySnapshot,
@@ -34,9 +35,21 @@ function deepFreeze<T>(value: T): T {
 const parsedSnapshot = commanderBracketPolicySnapshotSchema.parse(snapshotDocument);
 verifySourceDocument(parsedSnapshot);
 
+const parsedSnapshot20261214 = commanderBracketPolicySnapshotSchema.parse(snapshotDocument20261214);
+verifySourceDocument(parsedSnapshot20261214);
+
+/** Immutable historical February 9, 2026 Commander Bracket policy snapshot (used by legacy workflows V2–V44). */
 export const COMMANDER_BRACKET_POLICY_SNAPSHOT = deepFreeze(parsedSnapshot);
+
+/** Official December 14, 2026 Commander Bracket policy snapshot (59 Game Changers, 12 Permanent Fast Mana GC). */
+export const COMMANDER_BRACKET_POLICY_SNAPSHOT_2026_12_14 = deepFreeze(parsedSnapshot20261214);
 
 export function loadCommanderBracketPolicySnapshot(): CommanderBracketPolicySnapshot {
   verifySourceDocument(COMMANDER_BRACKET_POLICY_SNAPSHOT);
   return structuredClone(COMMANDER_BRACKET_POLICY_SNAPSHOT);
+}
+
+export function loadCommanderBracketPolicySnapshot20261214(): CommanderBracketPolicySnapshot {
+  verifySourceDocument(COMMANDER_BRACKET_POLICY_SNAPSHOT_2026_12_14);
+  return structuredClone(COMMANDER_BRACKET_POLICY_SNAPSHOT_2026_12_14);
 }

@@ -38,9 +38,20 @@ import {
   classifyDeckArchetypeV3,
   classifyDeckArchetypeV2,
 } from "./archetype-classifier-v2";
+import {
+  S25_ENGINE_DISCOVERY_V1_IMPORT_MANIFEST,
+  S25_ENGINE_DISCOVERY_V1_SEMANTIC_MANIFEST,
+  S25_ENGINE_DISCOVERY_V1_VERSION,
+  executeS25WithModelProvider,
+  s25EngineDiscoveryResultSchema,
+  verifyS25DiscoveryResultIntegrity,
+  type S25EngineDiscoveryResult,
+} from "./engine-discovery/engine-discovery-v1";
 
 export const M2_INPUT_V2_VERSION = "2.2.0" as const;
 export const M2_HANDOFF_V2_VERSION = "2.2.0" as const;
+export const M2_INPUT_V4_VERSION = "2.3.0" as const;
+export const M2_HANDOFF_V4_VERSION = "2.3.0" as const;
 
 const text = z.string().min(1);
 const sha = z.string().regex(/^[a-f0-9]{64}$/);
@@ -50,7 +61,7 @@ export const advancedCardScoreLinksV2Schema = z.strictObject({
   visibility: z.literal("internal"),
   scorePackageHash: sha,
   entries: z.array(z.strictObject({
-    kind: z.enum(["plan-claim", "combo-candidate", "combo-route", "relation", "anti-synergy", "chain", "candidate-loop"]),
+    kind: z.enum(["plan-claim", "combo-candidate", "combo-route", "relation", "anti-synergy", "chain", "candidate-loop", "discovered-engine"]),
     targetId: text,
     status: z.enum(["candidate", "supported", "unresolved", "rejected", "contested"]),
     references: z.array(z.strictObject({
@@ -108,7 +119,18 @@ export const advancedAnalysisHandoffV4Schema = z.strictObject({
   cardScoreLinks: advancedCardScoreLinksV2Schema.optional(),
 });
 
-export type AdvancedAnalysisHandoffV4 = z.infer<typeof advancedAnalysisHandoffV4Schema>;
+export const advancedAnalysisHandoffV6Schema = advancedAnalysisHandoffV4Schema.extend({
+  schemaVersion: z.literal("AdvancedAnalysisHandoff@6"),
+  discoveredEngines: s25EngineDiscoveryResultSchema,
+});
+export type AdvancedAnalysisHandoffV6 = z.infer<typeof advancedAnalysisHandoffV6Schema>;
+
+export const advancedAnalysisHandoffAnySchema = z.union([
+  advancedAnalysisHandoffV4Schema,
+  advancedAnalysisHandoffV6Schema,
+]);
+export type AdvancedAnalysisHandoffAny = z.infer<typeof advancedAnalysisHandoffAnySchema>;
+export type AdvancedAnalysisHandoffV4 = AdvancedAnalysisHandoffAny;
 
 export const ADVANCED_WORKFLOW_V2: WorkflowDefinition = {
   workflowId: "advanced-analysis-development",
@@ -148,6 +170,55 @@ export const ADVANCED_WORKFLOW_V3: WorkflowDefinition = {
   inputChannels: { ...ADVANCED_WORKFLOW_V2.inputChannels, basic: "BasicAnalysisHandoff@9" },
   nodes: ADVANCED_WORKFLOW_V2.nodes.map(node =>
     ["M2-INPUT", "M2-HANDOFF"].includes(node.nodeId) ? { ...node, version: "2.2.0" } : node),
+};
+
+export const ADVANCED_WORKFLOW_V4: WorkflowDefinition = {
+  workflowId: "advanced-analysis-development",
+  version: "4.0.0",
+  inputChannels: { basic: "BasicAnalysisHandoff@7", comboSource: "ExternalComboSnapshot@2" },
+  nodes: [
+    { nodeId: "M2-INPUT", version: M2_INPUT_V4_VERSION },
+    { nodeId: "S-24", version: S24_INITIAL_PLAN_V2_VERSION },
+    { nodeId: "D-13", version: D13_RETRIEVAL_V3_VERSION },
+    { nodeId: "S-23", version: S23_COMBO_ASSESSMENT_V2_VERSION },
+    { nodeId: "S-21", version: MECHANISM_ENGINE_V2_VERSION },
+    { nodeId: "S-25", version: S25_ENGINE_DISCOVERY_V1_VERSION },
+    { nodeId: "M2-HANDOFF", version: M2_HANDOFF_V4_VERSION },
+  ],
+  edges: [
+    { from: "M2-INPUT", to: "S-24" },
+    { from: "M2-INPUT", to: "D-13" },
+    { from: "M2-INPUT", to: "S-21" },
+    { from: "D-13", to: "S-23" },
+    { from: "S-23", to: "S-25" },
+    { from: "S-21", to: "S-25" },
+    { from: "S-24", to: "M2-HANDOFF" },
+    { from: "S-25", to: "M2-HANDOFF" },
+  ],
+  parallelGroups: [
+    {
+      groupId: "advanced-deterministic-to-s25",
+      nodeIds: ["D-13", "S-21"],
+      joinSourceNodeIds: ["S-23", "S-21"],
+      joinNodeId: "S-25",
+    },
+    {
+      groupId: "advanced-plan-and-discovery-join",
+      nodeIds: ["S-24", "D-13"],
+      joinSourceNodeIds: ["S-24", "S-25"],
+      joinNodeId: "M2-HANDOFF",
+    },
+  ],
+  entryNodeId: "M2-INPUT",
+  terminalNodeId: "M2-HANDOFF",
+  terminalNodeIds: ["M2-HANDOFF"],
+  budgets: { maxNodeExecutions: 7, maxParallelism: 3, maxDurationMs: 600_000 },
+};
+
+export const ADVANCED_WORKFLOW_V5: WorkflowDefinition = {
+  ...ADVANCED_WORKFLOW_V4,
+  version: "5.0.0",
+  inputChannels: { ...ADVANCED_WORKFLOW_V4.inputChannels, basic: "BasicAnalysisHandoff@9" },
 };
 
 function getSnapshotOracleIds(basic: BasicAnalysisHandoffV7): Set<string> {
@@ -221,6 +292,7 @@ export function linkAdvancedCardScoresV2(
     assessments: Array<{ candidateId: string; verdict: "supported" | "rejected" | "unresolved" }>;
     routes: ReturnType<typeof groupComboRoutesV2>["routes"];
     mechanisms: z.infer<typeof mechanismsV2Schema>;
+    discoveredEngines?: S25EngineDiscoveryResult;
   },
 ) {
   if (!basic.cardScores) return undefined;
@@ -302,6 +374,9 @@ export function linkAdvancedCardScoresV2(
   }
   for (const loop of payload.mechanisms.candidateLoops) {
     add("candidate-loop", loop.loopId, loop.oracleIds.map((oracleId) => ({ oracleId, role: "participant" })), "unresolved");
+  }
+  for (const pkg of payload.discoveredEngines?.packages ?? []) {
+    add("discovered-engine", pkg.engineId, pkg.memberOracleIds.map((oracleId) => ({ oracleId, role: "participant" })), "candidate");
   }
 
   return advancedCardScoreLinksV2Schema.parse({
@@ -552,7 +627,10 @@ export function createAdvancedV2Registry(params: {
   if (params.initialPlanProvider) {
     const providerOpts = params.initialPlanProvider;
     registry.register(defineSemanticNode({
-      manifest: S24_INITIAL_PLAN_V2_SEMANTIC_MANIFEST,
+      manifest: {
+        ...S24_INITIAL_PLAN_V2_SEMANTIC_MANIFEST,
+        timeoutMs: providerOpts.timeoutMs ?? S24_INITIAL_PLAN_V2_SEMANTIC_MANIFEST.timeoutMs,
+      },
       inputSchema: basicOnlySchema,
       outputSchema: z.strictObject({ initialPlan: initialPlanCandidatesV2Schema }),
       reads: { basic: basicContract },
@@ -677,3 +755,285 @@ export function createAdvancedV2Registry(params: {
 
   return registry;
 }
+
+const handoffAssemblyV6InputSchema = handoffAssemblyInputSchema.extend({
+  discoveredEngines: s25EngineDiscoveryResultSchema,
+});
+
+/**
+ * M2-HANDOFF@2.3.0: Cross-validate S-24, D-13->S-23, S-21, and S-25 against the pinned snapshot
+ * before emitting `AdvancedAnalysisHandoff@6`.
+ */
+export function assembleAdvancedHandoffV6(raw: unknown, roleAware = false): AdvancedAnalysisHandoffV6 {
+  const schema = roleAware
+    ? handoffAssemblyV6InputSchema.extend({ basic: basicAnalysisHandoffV9Schema })
+    : handoffAssemblyV6InputSchema;
+  const { basic, initialPlan, knownCombos, mechanisms, discoveredEngines } = schema.parse(raw);
+
+  // Reuse full V2 cross-branch validation for S-24 / D-13->S-23 / S-21
+  const baseHandoff = assembleAdvancedHandoffV2({ basic, initialPlan, knownCombos, mechanisms }, roleAware);
+  const verifiedDiscovery = verifyS25DiscoveryResultIntegrity(basic, mechanisms, knownCombos, discoveredEngines);
+
+  const cardScoreLinks = linkAdvancedCardScoresV2(basic, {
+    initialPlan,
+    retrieval: knownCombos.retrieval,
+    assessments: knownCombos.assessments,
+    routes: knownCombos.routeGroups.routes,
+    mechanisms,
+    discoveredEngines: verifiedDiscovery,
+  });
+
+  return advancedAnalysisHandoffV6Schema.parse({
+    ...baseHandoff,
+    schemaVersion: "AdvancedAnalysisHandoff@6",
+    discoveredEngines: verifiedDiscovery,
+    ...(cardScoreLinks ? { cardScoreLinks } : {}),
+  });
+}
+
+/**
+ * Registry for `ADVANCED_WORKFLOW_V4@4.0.0` (Basic@7) and `ADVANCED_WORKFLOW_V5@5.0.0` (Basic@9)
+ * including bounded parallel S-25@1.0.0 engine discovery and `AdvancedAnalysisHandoff@6`.
+ */
+export function createAdvancedV4Registry(params: {
+  roleAware?: boolean;
+  comboAssessments?: (retrieval: ReturnType<typeof retrieveComboCandidatesV3>) => ComboAssessmentV2Input[];
+  comboEvaluationMode?: "deterministic-spellbook-v1" | "legacy-external";
+  spellbookMetadata?: SpellbookVariantMetadataSnapshot | null;
+  initialPlanImporter?: (basic: BasicAnalysisHandoffV7) => unknown;
+  initialPlanProvider?: {
+    provider: ModelProvider;
+    modelSnapshot: string;
+    maximumOutputTokens?: number;
+    timeoutMs?: number;
+  };
+  engineDiscoveryImporter?: (input: {
+    basic: BasicAnalysisHandoffV7;
+    mechanisms: z.infer<typeof mechanismsV2Schema>;
+    knownCombos: AdvancedAnalysisHandoffV4["knownCombos"];
+  }) => unknown;
+  engineDiscoveryProvider?: {
+    provider: ModelProvider;
+    modelSnapshot: string;
+    maximumOutputTokens?: number;
+    timeoutMs?: number;
+  };
+}) {
+  if (!params.initialPlanImporter && !params.initialPlanProvider) {
+    throw new Error("createAdvancedV4Registry requires either initialPlanImporter or initialPlanProvider.");
+  }
+  if (!params.engineDiscoveryImporter && !params.engineDiscoveryProvider) {
+    throw new Error("createAdvancedV4Registry requires either engineDiscoveryImporter or engineDiscoveryProvider.");
+  }
+
+  const registry = new NodeRegistry();
+  const selectedBasicSchema = params.roleAware ? basicAnalysisHandoffV9Schema : basicAnalysisHandoffV7Schema;
+  const basicContract = params.roleAware ? "BasicAnalysisHandoff@9" : "BasicAnalysisHandoff@7";
+  const inputSchema = z.strictObject({ basic: selectedBasicSchema, comboSource: z.unknown() });
+  const basicOnlySchema = z.strictObject({ basic: selectedBasicSchema });
+  const retrievalSchema = z.strictObject({ retrieval: d13RetrievalV3ResultSchema });
+
+  registry.register(defineDeterministicNode({
+    manifest: {
+      nodeId: "M2-INPUT", version: M2_INPUT_V4_VERSION, kind: "deterministic",
+      responsibility: "Validate BasicAnalysisHandoff legality, Oracle coverage, cardScores authority, and ExternalComboSnapshot@2 alignment before Phase 2 branching.",
+      inputSchema: `${basicContract} + ExternalComboSnapshot@2`, outputSchema: "ValidatedAdvancedV4@1",
+      dependencies: [], cachePolicy: "basic-handoff-hash + combo-source-hash", timeoutMs: 5_000, failurePolicy: "abort-workflow", owner: "advanced-analysis",
+    },
+    inputSchema,
+    outputSchema: z.strictObject({ basic: selectedBasicSchema, comboSource: z.unknown() }),
+    reads: { basic: basicContract, comboSource: "ExternalComboSnapshot@2" },
+    writes: { basic: basicContract, comboSource: "ExternalComboSnapshot@2" },
+    execute: (raw) => validateAdvancedInputsV2(raw, params.roleAware),
+  }));
+
+  if (params.initialPlanProvider) {
+    const providerOpts = params.initialPlanProvider;
+    registry.register(defineSemanticNode({
+      manifest: {
+        ...S24_INITIAL_PLAN_V2_SEMANTIC_MANIFEST,
+        timeoutMs: providerOpts.timeoutMs ?? S24_INITIAL_PLAN_V2_SEMANTIC_MANIFEST.timeoutMs,
+      },
+      inputSchema: basicOnlySchema,
+      outputSchema: z.strictObject({ initialPlan: initialPlanCandidatesV2Schema }),
+      reads: { basic: basicContract },
+      writes: { initialPlan: "InitialPlanCandidates@2" },
+      execute: async (raw) => {
+        const { basic } = basicOnlySchema.parse(raw);
+        const result = await executeS24WithModelProvider({
+          basic,
+          provider: providerOpts.provider,
+          modelSnapshot: providerOpts.modelSnapshot,
+          maximumOutputTokens: providerOpts.maximumOutputTokens,
+          timeoutMs: providerOpts.timeoutMs,
+        });
+        return { initialPlan: result.initialPlan };
+      },
+    }));
+  } else {
+    const importer = params.initialPlanImporter!;
+    registry.register(defineDeterministicNode({
+      manifest: {
+        nodeId: "S-24", version: S24_INITIAL_PLAN_V2_VERSION, kind: "deterministic",
+        responsibility: "Assemble structured InitialPlanCandidates@2 with optional turn/mana/slot/mulligan/sequencing hints.",
+        inputSchema: basicContract, outputSchema: "InitialPlanCandidates@2",
+        dependencies: ["M2-INPUT"], cachePolicy: "basic-handoff-hash", timeoutMs: 5_000, failurePolicy: "abort-workflow", owner: "initial-plan",
+      },
+      inputSchema: basicOnlySchema,
+      outputSchema: z.strictObject({ initialPlan: initialPlanCandidatesV2Schema }),
+      reads: { basic: basicContract },
+      writes: { initialPlan: "InitialPlanCandidates@2" },
+      execute: (raw) => {
+        const { basic } = basicOnlySchema.parse(raw);
+        return { initialPlan: assembleInitialPlanV2(basic, importer(basic)) };
+      },
+    }));
+  }
+
+  registry.register(defineDeterministicNode({
+    manifest: {
+      nodeId: "D-13", version: D13_RETRIEVAL_V3_VERSION, kind: "deterministic",
+      responsibility: "Retrieve exact and template-bound known combos from pinned source.",
+      inputSchema: `${basicContract} + ExternalComboSnapshot@2`, outputSchema: "D13ComboRetrievalV3@1",
+      dependencies: ["M2-INPUT"], cachePolicy: "basic-handoff-hash + combo-source-hash", timeoutMs: 5_000, failurePolicy: "abort-workflow", owner: "combos",
+    },
+    inputSchema,
+    outputSchema: retrievalSchema,
+    reads: { basic: basicContract, comboSource: "ExternalComboSnapshot@2" },
+    writes: { retrieval: "D13ComboRetrievalV3@1" },
+    execute: (raw) => {
+      const { basic, comboSource } = inputSchema.parse(raw);
+      return { retrieval: retrieveComboCandidatesV3(basic.snapshot, basic.cardFacts, comboSource) };
+    },
+  }));
+
+  registry.register(defineDeterministicNode({
+    manifest: {
+      nodeId: "S-23", version: S23_COMBO_ASSESSMENT_V2_VERSION, kind: "deterministic",
+      responsibility: "Value combo assessments deterministically with 1-to-1 D-13 inventory enforcement and structural route grouping.",
+      inputSchema: "D13ComboRetrievalV3@1", outputSchema: "KnownCombosV2@1",
+      dependencies: ["D-13"], cachePolicy: "retrieval-v3-hash", timeoutMs: 5_000, failurePolicy: "abort-workflow", owner: "combos",
+    },
+    inputSchema: retrievalSchema,
+    outputSchema: z.strictObject({ knownCombos: advancedAnalysisHandoffV4Schema.shape.knownCombos }),
+    reads: { retrieval: "D13ComboRetrievalV3@1" },
+    writes: { knownCombos: "KnownCombosV2@1" },
+    execute: (raw) => {
+      const { retrieval } = retrievalSchema.parse(raw);
+      const useDeterministic =
+        params.comboEvaluationMode === "deterministic-spellbook-v1" ||
+        (params.comboEvaluationMode !== "legacy-external" && params.spellbookMetadata !== undefined);
+      if (useDeterministic && !params.comboAssessments) {
+        return { knownCombos: evaluateCombosDeterministicallyV3(retrieval, params.spellbookMetadata) };
+      }
+      if (retrieval.candidates.length > 0 && !params.comboAssessments) {
+        throw new Error(`Missing combo assessments provider for ${retrieval.candidates.length} retrieved D-13 candidate(s).`);
+      }
+      const rawAssessments = retrieval.candidates.length > 0 && params.comboAssessments
+        ? params.comboAssessments(retrieval)
+        : [];
+      return { knownCombos: assessComboCandidatesV2(retrieval, rawAssessments) };
+    },
+  }));
+
+  registry.register(defineDeterministicNode({
+    manifest: {
+      nodeId: "S-21", version: MECHANISM_ENGINE_V2_VERSION, kind: "deterministic",
+      responsibility: "Run zero-LLM inverted-index synergy, anti-synergy, equivalence folding, and candidate-loop discovery.",
+      inputSchema: basicContract, outputSchema: "MechanismsV2@1",
+      dependencies: ["M2-INPUT"], cachePolicy: "basic-handoff-hash", timeoutMs: 10_000, failurePolicy: "abort-workflow", owner: "synergy",
+    },
+    inputSchema: basicOnlySchema,
+    outputSchema: z.strictObject({ mechanisms: mechanismsV2Schema }),
+    reads: { basic: basicContract },
+    writes: { mechanisms: "MechanismsV2@1" },
+    execute: (raw) => {
+      const { basic } = basicOnlySchema.parse(raw);
+      return { mechanisms: buildMechanismsV2(basic) };
+    },
+  }));
+
+  const s25InputSchema = z.strictObject({
+    basic: selectedBasicSchema,
+    mechanisms: mechanismsV2Schema,
+    knownCombos: advancedAnalysisHandoffV4Schema.shape.knownCombos,
+  });
+  const s25OutputSchema = z.strictObject({
+    discoveredEngines: s25EngineDiscoveryResultSchema,
+  });
+
+  if (params.engineDiscoveryProvider) {
+    const providerOpts = params.engineDiscoveryProvider;
+    registry.register(defineSemanticNode({
+      manifest: {
+        ...S25_ENGINE_DISCOVERY_V1_SEMANTIC_MANIFEST,
+        timeoutMs: providerOpts.timeoutMs ?? S25_ENGINE_DISCOVERY_V1_SEMANTIC_MANIFEST.timeoutMs,
+      },
+      inputSchema: s25InputSchema,
+      outputSchema: s25OutputSchema,
+      reads: { basic: basicContract, mechanisms: "MechanismsV2@1", knownCombos: "KnownCombosV2@1" },
+      writes: { discoveredEngines: "S25EngineDiscoveryResult@1" },
+      execute: async (raw) => {
+        const { basic, mechanisms, knownCombos } = s25InputSchema.parse(raw);
+        const result = await executeS25WithModelProvider({
+          basic,
+          mechanisms,
+          knownCombos,
+          provider: providerOpts.provider,
+          modelSnapshot: providerOpts.modelSnapshot,
+          maximumOutputTokens: providerOpts.maximumOutputTokens,
+          timeoutMs: providerOpts.timeoutMs,
+        });
+        return { discoveredEngines: result.discovery };
+      },
+    }));
+  } else {
+    const importer = params.engineDiscoveryImporter!;
+    registry.register(defineDeterministicNode({
+      manifest: S25_ENGINE_DISCOVERY_V1_IMPORT_MANIFEST,
+      inputSchema: s25InputSchema,
+      outputSchema: s25OutputSchema,
+      reads: { basic: basicContract, mechanisms: "MechanismsV2@1", knownCombos: "KnownCombosV2@1" },
+      writes: { discoveredEngines: "S25EngineDiscoveryResult@1" },
+      execute: (raw) => {
+        const { basic, mechanisms, knownCombos } = s25InputSchema.parse(raw);
+        // Strip cardScores before passing to importer to enforce zero card-score bias at runtime
+        const scoreFreeBasic = { ...basic } as typeof basic;
+        delete (scoreFreeBasic as Record<string, unknown>).cardScores;
+        const imported = importer({ basic: scoreFreeBasic, mechanisms, knownCombos });
+        return {
+          discoveredEngines: verifyS25DiscoveryResultIntegrity(basic, mechanisms, knownCombos, imported),
+        };
+      },
+    }));
+  }
+
+  const assemblyV6Schema = params.roleAware
+    ? handoffAssemblyV6InputSchema.extend({ basic: basicAnalysisHandoffV9Schema })
+    : handoffAssemblyV6InputSchema;
+
+  registry.register(defineDeterministicNode({
+    manifest: {
+      nodeId: "M2-HANDOFF", version: M2_HANDOFF_V4_VERSION, kind: "deterministic",
+      responsibility: "Cross-validate S-24, D-13->S-23, S-21, and S-25 and assemble internal AdvancedAnalysisHandoff@6 with post-discovery card score links.",
+      inputSchema: "Module2V4Branches", outputSchema: "AdvancedAnalysisHandoff@6",
+      dependencies: ["S-24", "S-25"], cachePolicy: "all-branch-hashes + s25-result-hash", timeoutMs: 5_000, failurePolicy: "abort-workflow", owner: "advanced-analysis",
+    },
+    inputSchema: assemblyV6Schema,
+    outputSchema: z.strictObject({ advancedHandoff: advancedAnalysisHandoffV6Schema }),
+    reads: {
+      basic: basicContract,
+      initialPlan: "InitialPlanCandidates@2",
+      knownCombos: "KnownCombosV2@1",
+      mechanisms: "MechanismsV2@1",
+      discoveredEngines: "S25EngineDiscoveryResult@1",
+    },
+    writes: { advancedHandoff: "AdvancedAnalysisHandoff@6" },
+    execute: (raw) => ({ advancedHandoff: assembleAdvancedHandoffV6(raw, params.roleAware) }),
+  }));
+
+  return registry;
+}
+
+/** Unified Phase 1 (Basic@9) + Phase 2 (S-25 Engine Discovery) Module 2 workflow definition. */
+export const CURRENT_PHASE2_ADVANCED_WORKFLOW: WorkflowDefinition = ADVANCED_WORKFLOW_V5;

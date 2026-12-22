@@ -141,6 +141,13 @@ export function computeContributionAttribution(
           // Legacy LLM S-23 fixtures: preserve direct-win floor 4 upgrade.
           bestBaseValue = feas?.outletCategory === "direct-win" ? Math.max(ledgerBaseValue, 4) : ledgerBaseValue;
         }
+
+        // Respect accepted D-14/A-32 prerequisite corrections that demote a combo outlet away from game-end.
+        const appliedCorrection = feasibility.appliedPrerequisiteCorrections?.find((c) => c.targetRouteId === route.routeId);
+        if (appliedCorrection && appliedCorrection.correctedOutletCategory !== "direct-win") {
+          const demotedCap = appliedCorrection.correctedOutletCategory === "finite-benefit" ? 1.25 : 2.1;
+          bestBaseValue = Math.min(bestBaseValue, demotedCap);
+        }
       }
 
       const famBoost = familyInfoByRouteId.get(route.routeId);
@@ -652,13 +659,15 @@ export function aggregateDeckFeaturesV2(
   const projection = context?.modeAllocation && basic.schemaVersion === "BasicAnalysisHandoff@9" ? projectRoleModeConstraints(basic) : null;
   const numericOnlyLegacyBasic=Boolean(context?.numericRoleEvaluation)&&Object.keys(context??{}).every(key=>key==="numericRoleEvaluation");
   const roleBasic = basic.schemaVersion === "BasicAnalysisHandoff@9" ? basic : numericOnlyLegacyBasic ? {...basic,roleEffectiveness:context!.numericRoleEvaluation!.sourceEvidence} as unknown as Extract<BasicAnalysisHandoffV7,{schemaVersion:"BasicAnalysisHandoff@9"}> : null;
-  if(Boolean(context?.equipmentProtectionWindows)!==(roleBasic?.roleEffectiveness.schemaVersion==='RoleEvidence@12'))throw Error('Equipment R-40 requires its role producer');
-  if(Boolean(context?.drawChoiceReferences)!==((["RoleEvidence@11","RoleEvidence@12"].includes(roleBasic?.roleEffectiveness.schemaVersion??""))))throw Error('Per-card choices require their explicit R-40 consumer');
-  if(Boolean(context?.drawTriggerOpportunities)!==(['RoleEvidence@10','RoleEvidence@11',"RoleEvidence@12"].includes(roleBasic?.roleEffectiveness.schemaVersion??'')))throw Error('Trigger opportunities require their explicit R-40 consumer');
-  if(Boolean(context?.drawPaymentScopes)!==Boolean(["RoleEvidence@9","RoleEvidence@10","RoleEvidence@11","RoleEvidence@12"].includes(roleBasic?.roleEffectiveness.schemaVersion??"")))throw new Error("Scoped draw payments require their explicit R-40 consumer");
-  if(Boolean(context?.tutorUseFacts)!==Boolean(["RoleEvidence@8","RoleEvidence@9","RoleEvidence@10","RoleEvidence@11","RoleEvidence@12"].includes(roleBasic?.roleEffectiveness.schemaVersion??""))) throw new Error("Tutor source facts require their explicit R-40 consumer");
-  if(Boolean(context?.drawTriggerFactors)!==Boolean(["RoleEvidence@7","RoleEvidence@8","RoleEvidence@9","RoleEvidence@10","RoleEvidence@11","RoleEvidence@12"].includes(roleBasic?.roleEffectiveness.schemaVersion??"")))throw new Error("Draw trigger factors require the explicit R-40 consumer");
-  if(Boolean(context?.drawScalingReferences)!==Boolean(["RoleEvidence@6","RoleEvidence@7","RoleEvidence@8","RoleEvidence@9","RoleEvidence@10","RoleEvidence@11","RoleEvidence@12"].includes(roleBasic?.roleEffectiveness.schemaVersion??"")))throw new Error("Draw scaling references require the explicit R-40 consumer");
+  if (!numericOnlyLegacyBasic) {
+    if(Boolean(context?.equipmentProtectionWindows)!==(roleBasic?.roleEffectiveness.schemaVersion==='RoleEvidence@12'))throw Error('Equipment R-40 requires its role producer');
+    if(Boolean(context?.drawChoiceReferences)!==((["RoleEvidence@11","RoleEvidence@12"].includes(roleBasic?.roleEffectiveness.schemaVersion??""))))throw Error('Per-card choices require their explicit R-40 consumer');
+    if(Boolean(context?.drawTriggerOpportunities)!==(['RoleEvidence@10','RoleEvidence@11',"RoleEvidence@12"].includes(roleBasic?.roleEffectiveness.schemaVersion??'')))throw Error('Trigger opportunities require their explicit R-40 consumer');
+    if(Boolean(context?.drawPaymentScopes)!==Boolean(["RoleEvidence@9","RoleEvidence@10","RoleEvidence@11","RoleEvidence@12"].includes(roleBasic?.roleEffectiveness.schemaVersion??"")))throw new Error("Scoped draw payments require their explicit R-40 consumer");
+    if(Boolean(context?.tutorUseFacts)!==Boolean(["RoleEvidence@8","RoleEvidence@9","RoleEvidence@10","RoleEvidence@11","RoleEvidence@12"].includes(roleBasic?.roleEffectiveness.schemaVersion??""))) throw new Error("Tutor source facts require their explicit R-40 consumer");
+    if(Boolean(context?.drawTriggerFactors)!==Boolean(["RoleEvidence@7","RoleEvidence@8","RoleEvidence@9","RoleEvidence@10","RoleEvidence@11","RoleEvidence@12"].includes(roleBasic?.roleEffectiveness.schemaVersion??"")))throw new Error("Draw trigger factors require the explicit R-40 consumer");
+    if(Boolean(context?.drawScalingReferences)!==Boolean(["RoleEvidence@6","RoleEvidence@7","RoleEvidence@8","RoleEvidence@9","RoleEvidence@10","RoleEvidence@11","RoleEvidence@12"].includes(roleBasic?.roleEffectiveness.schemaVersion??"")))throw new Error("Draw scaling references require the explicit R-40 consumer");
+  }
   if(context?.readinessConsumption&&(!roleBasic||!context.topLibraryConsumption||!context.sampledReadiness))throw new Error("Numeric readiness requires explicit source, resource and sampled consumers");
   const readinessConsumption=context?.readinessConsumption?projectReadinessValue({basic:roleBasic!,advanced,ledger,feasibility,sampledReadiness:context.sampledReadiness,supportReadiness:context.supportReadiness,...(context.boundedTutorGrammar?{boundedTutorGrammar:true}:{}),...(context.dynamicTutors?{dynamicTutors:true}:{}),...(context.deferredPolicyEvaluation?{deferredPolicyEvaluation:true}:{}),...(context.sampledChanceDemand?{sampledChanceDemand:true}:{}),...(context.additionalTutorWindows?{additionalTutorWindows:true}:{}),...(context.selectionAccessWindows?{selectionAccessWindows:true}:{}),...(context.modalSelectionWindows?{modalSelectionWindows:true}:{}),...(context.scheduledDrawWindows?{scheduledDrawWindows:true}:{}),...(context.equipmentProtectionWindows?{equipmentProtectionWindows:true}:{}),...(context.attachmentDrawWindows?{attachmentDrawWindows:true}:{})}):null;
   if (context?.resourceConsumption && (!roleBasic || !context.filteringConsumption || !["JointFeasibilityReport@5","JointFeasibilityReport@6","JointFeasibilityReport@7","JointFeasibilityReport@8","JointFeasibilityReport@9","JointFeasibilityReport@10","JointFeasibilityReport@11", "JointFeasibilityReport@12", "JointFeasibilityReport@13", "JointFeasibilityReport@14", "JointFeasibilityReport@15","JointFeasibilityReport@16","JointFeasibilityReport@17","JointFeasibilityReport@18","JointFeasibilityReport@19","JointFeasibilityReport@20"].includes(context?.sampledReadiness?.schemaVersion ?? "")))

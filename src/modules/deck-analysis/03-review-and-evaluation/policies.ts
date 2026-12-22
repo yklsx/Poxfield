@@ -1,4 +1,7 @@
-import { COMMANDER_BRACKET_POLICY_SNAPSHOT } from "@/lib/workflow/phase5-policy";
+import {
+  COMMANDER_BRACKET_POLICY_SNAPSHOT,
+  COMMANDER_BRACKET_POLICY_SNAPSHOT_2026_12_14,
+} from "@/lib/workflow/phase5-policy";
 import {
   attributionPolicySchema,
   bracketRulePolicyV2Schema,
@@ -147,6 +150,44 @@ export const BRACKET_RULE_POLICY_V2: BracketRulePolicyV2 = deepFreeze(
   }),
 );
 
+export const BRACKET_RULE_POLICY_2026_12_14: BracketRulePolicyV2 = deepFreeze(
+  bracketRulePolicyV2Schema.parse({
+    schemaVersion: "BracketRulePolicy@2",
+    version: "2.4.0",
+    policySnapshotId: COMMANDER_BRACKET_POLICY_SNAPSHOT_2026_12_14.snapshotId,
+    minimumBrackets: {
+      oneToThreeGameChangers: 3,
+      fourOrMoreGameChangers: 4,
+      fourToSixGameChangers: 4,
+      sevenOrMoreGameChangers: 5,
+      permanentFastManaOneToThree: 4,
+      permanentFastManaFourOrMore: 5,
+      anyTwoCardCombo: 4,
+      lateTwoCardCombo: 4,
+      earlyTwoCardCombo: 4,
+      extraTurn: 1,
+      extraTurnChaining: 4,
+      massLandDenial: 5,
+      cedhMetagameProfile: 5,
+    },
+    cedhProfileThresholds: {
+      minGameChangers: 7,
+      maxAverageNonlandManaValue: 2.3,
+      minFastManaProducers: 6,
+      minCheapInteraction: 10,
+    },
+    earlyComboTurnCutoff: 6,
+    gameIntentBrackets: {
+      exhibition: 1,
+      social: 2,
+      upgraded: 3,
+      optimized: 4,
+      competitive: 5,
+    },
+    oracleTextPatterns: BRACKET_RULE_POLICY_V2.oracleTextPatterns,
+  }),
+);
+
 export const EVIDENCE_CONFIDENCE_POLICY_V2: EvidenceConfidencePolicyV2 = deepFreeze(
   evidenceConfidencePolicyV2Schema.parse({
     schemaVersion: "EvidenceConfidencePolicy@2",
@@ -181,6 +222,18 @@ export function createDefaultModule3PolicyBundle(roleAware = false): Module3Poli
     power: HEURISTIC_POWER_POLICY_V2,
     bracket: BRACKET_RULE_POLICY_V2,
     bracketSnapshot: structuredClone(COMMANDER_BRACKET_POLICY_SNAPSHOT),
+    confidence: roleAware ? EVIDENCE_CONFIDENCE_ROLE_AWARE_POLICY : EVIDENCE_CONFIDENCE_POLICY_V2,
+  });
+}
+
+export function createModule3PolicyBundle20261214(roleAware = true): Module3PolicyBundle {
+  return module3PolicyBundleSchema.parse({
+    schemaVersion: "Module3PolicyBundle@1",
+    feasibility: FEASIBILITY_POLICY_V1,
+    attribution: ATTRIBUTION_POLICY_V1,
+    power: HEURISTIC_POWER_POLICY_V2,
+    bracket: BRACKET_RULE_POLICY_2026_12_14,
+    bracketSnapshot: structuredClone(COMMANDER_BRACKET_POLICY_SNAPSHOT_2026_12_14),
     confidence: roleAware ? EVIDENCE_CONFIDENCE_ROLE_AWARE_POLICY : EVIDENCE_CONFIDENCE_POLICY_V2,
   });
 }

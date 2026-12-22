@@ -56,7 +56,36 @@ import type { NodeManifest } from "@/lib/workflow/contracts";
 import type { ModelProvider } from "@/lib/workflow/model-provider-contracts";
 import { basicAnalysisHandoffV7Schema, basicAnalysisHandoffV9Schema, type RoleAwareBasicHandoff as BasicAnalysisHandoffV7 } from "../01-basic-analysis/basic-v2";
 import { validateBasicCardScores } from "../01-basic-analysis/card-scores";
-import { advancedAnalysisHandoffV4Schema, type AdvancedAnalysisHandoffV4 } from "../02-advanced-analysis/workflow-v2";
+import { advancedAnalysisHandoffV4Schema, advancedAnalysisHandoffV6Schema, type AdvancedAnalysisHandoffV4, type AdvancedAnalysisHandoffV6 } from "../02-advanced-analysis/workflow-v2";
+import { verifyS25DiscoveryResultIntegrity } from "../02-advanced-analysis/engine-discovery/engine-discovery-v1";
+import {
+  A31_REVIEW_V36_IMPORT_MANIFEST,
+  A31_REVIEW_V36_MANIFEST,
+  A31_REVIEW_V36_VERSION,
+  A32_LEDGER_V45_MANIFEST,
+  A32_LEDGER_V45_VERSION,
+  a31BatchedReviewSubmissionSchema,
+  bindAndMergeA31BatchedSubmission,
+  buildFinalLedgerV3,
+  executeA31BatchedWithModelProvider,
+  type A31BatchBudget,
+  type A31BatchedReviewSubmission,
+} from "./discovered-engine-audit";
+import {
+  D14_DISCOVERED_ENGINE_VERSION,
+  DISCOVERED_ENGINE_CONTRIBUTION_POLICY_V1,
+  DISCOVERED_ENGINE_FEASIBILITY_POLICY_V1,
+  M3_HANDOFF_DISCOVERED_ENGINE_VERSION,
+  M3_INPUT_DISCOVERED_ENGINE_VERSION,
+  R40_DISCOVERED_ENGINE_VERSION,
+  R41_DISCOVERED_ENGINE_VERSION,
+  R42_DISCOVERED_ENGINE_VERSION,
+  R43_DISCOVERED_ENGINE_VERSION,
+  applyDiscoveredEngineAttributionInR40,
+  applyPrerequisiteCorrectionsInR42,
+  attachDiscoveredEngineDeltaNotesInR43,
+  evaluateDiscoveredEnginesInD14,
+} from "./discovered-engine-evaluation";
 import {
   bracketAssessmentV2Schema,
   deckFeatureVectorV2Schema,
@@ -66,6 +95,7 @@ import {
   module3AlignedInputSchema,
   module3AlignedInputV1Schema,
   module3AlignedInputV2Schema,
+  module3AlignedInputV3Schema,
   module3PolicyBundleSchema,
   onlineReviewPackageV2Schema,
   onlineReviewResultV2Schema,
@@ -78,7 +108,7 @@ import {
   type PlayerIntentDeclaration,
   type ReviewEvaluationHandoff,
 } from "./contracts";
-import { createDefaultModule3PolicyBundle } from "./policies";
+import { createDefaultModule3PolicyBundle, createModule3PolicyBundle20261214 } from "./policies";
 import {
   A31_REVIEW_V3_IMPORT_MANIFEST,
   A31_REVIEW_V3_MANIFEST,
@@ -1165,3 +1195,520 @@ export const REVIEW_WORKFLOW_V44:WorkflowDefinition={...REVIEW_WORKFLOW_V2,versi
 export function runReviewEvaluationWorkflowV44(params:Parameters<typeof runReviewEvaluationWorkflowV2>[0]){return runReviewWorkflow({...params,numericRoleScores:true,workflowDefinitionOverride:REVIEW_WORKFLOW_V44},false);}
 export const CURRENT_REVIEW_WORKFLOW=REVIEW_WORKFLOW_V44;
 export const runCurrentReviewEvaluationWorkflow=runReviewEvaluationWorkflowV44;
+
+export const REVIEW_WORKFLOW_V45: WorkflowDefinition = {
+  ...REVIEW_WORKFLOW_V44,
+  version: "45.0.0",
+  inputChannels: {
+    basic: "BasicAnalysisHandoff@7",
+    advanced: "AdvancedAnalysisHandoff@6",
+    policies: "Module3PolicyBundle@1",
+    reviewPackage: "OnlineReviewPackageV2@1|null",
+    batchedReviewSubmission: "A31BatchedReviewSubmission@1|null",
+    playerIntent: "PlayerIntentDeclaration@1|null",
+    numericRoleEvaluation: "WorkflowNumericRoleEvaluation@1|null",
+  },
+  nodes: REVIEW_WORKFLOW_V44.nodes.map((n) => {
+    const overrides: Record<string, string> = {
+      "M3-INPUT": M3_INPUT_DISCOVERED_ENGINE_VERSION,
+      "A-31": A31_REVIEW_V36_VERSION,
+      "A-32": A32_LEDGER_V45_VERSION,
+      "D-14": D14_DISCOVERED_ENGINE_VERSION,
+      "R-40": R40_DISCOVERED_ENGINE_VERSION,
+      "R-41": R41_DISCOVERED_ENGINE_VERSION,
+      "R-42": R42_DISCOVERED_ENGINE_VERSION,
+      "R-43": R43_DISCOVERED_ENGINE_VERSION,
+      "M3-HANDOFF": M3_HANDOFF_DISCOVERED_ENGINE_VERSION,
+    };
+    return overrides[n.nodeId] ? { ...n, version: overrides[n.nodeId] } : n;
+  }),
+  budgets: { ...REVIEW_WORKFLOW_V44.budgets, maxDurationMs: 900_000 },
+};
+
+export const REVIEW_WORKFLOW_V46: WorkflowDefinition = {
+  ...REVIEW_WORKFLOW_V45,
+  version: "46.0.0",
+  inputChannels: {
+    ...REVIEW_WORKFLOW_V45.inputChannels,
+    basic: "BasicAnalysisHandoff@9",
+  },
+};
+
+export function alignModule3InputsV45(params: {
+  basic: BasicAnalysisHandoffV7;
+  advanced: AdvancedAnalysisHandoffV6;
+  policies: Module3PolicyBundle;
+  reviewPackage: OnlineReviewPackageV2 | null;
+  playerIntent: PlayerIntentDeclaration | null;
+}, roleAware = false): z.infer<typeof module3AlignedInputV3Schema> {
+  const basic = (roleAware ? basicAnalysisHandoffV9Schema : basicAnalysisHandoffV7Schema).parse(params.basic);
+  const advanced = advancedAnalysisHandoffV6Schema.parse(params.advanced);
+  const policies = module3PolicyBundleSchema.parse(params.policies);
+  const reviewPackage = params.reviewPackage ? onlineReviewPackageV2Schema.parse(params.reviewPackage) : null;
+  const playerIntent = params.playerIntent ? playerIntentDeclarationSchema.parse(params.playerIntent) : null;
+
+  if (!basic.validation.validForAnalysis) {
+    const details = basic.validation.errors.map((e) => `${e.code}: ${e.message}`).join("; ");
+    throw new Error(`M3-INPUT@${M3_INPUT_DISCOVERED_ENGINE_VERSION} rejected invalid deck construction handoff (${details || "validation.validForAnalysis=false"}).`);
+  }
+
+  const snapshotOracles = new Set([
+    ...basic.snapshot.commanders.map((c) => c.oracleId),
+    ...basic.snapshot.mainboard.map((c) => c.oracleId),
+  ]);
+  assertExactSnapshotOracles(basic.cardFacts.map((f) => f.oracleId), snapshotOracles, "basic.cardFacts");
+  assertExactSnapshotOracles(basic.intrinsicCapabilities.cards.map((c) => c.oracleId), snapshotOracles, "basic.intrinsicCapabilities");
+
+  if (advanced.snapshotHash !== basic.snapshot.contentHash) {
+    throw new Error(`M3-INPUT@${M3_INPUT_DISCOVERED_ENGINE_VERSION} snapshotHash mismatch: basic=${basic.snapshot.contentHash}, advanced=${advanced.snapshotHash}.`);
+  }
+  const basicHandoffHash = hash(basic);
+  if (advanced.basicHandoffHash !== basicHandoffHash) {
+    throw new Error(`M3-INPUT@${M3_INPUT_DISCOVERED_ENGINE_VERSION} basicHandoffHash mismatch.`);
+  }
+
+  // Strictly verify S-25 discovery integrity against current M1/S-21/S-23 parents (rejects stale/mismatched S-25 results)
+  verifyS25DiscoveryResultIntegrity(basic, advanced.mechanisms, advanced.knownCombos, advanced.discoveredEngines);
+
+  let cardScoresStatus: "validated" | "absent" = "absent";
+  let cardScorePackageHash: string | null = null;
+  if (basic.cardScores || advanced.cardScores || advanced.cardScoreLinks) {
+    if (!basic.cardScores || !advanced.cardScores || !advanced.cardScoreLinks) {
+      throw new Error(`M3-INPUT@${M3_INPUT_DISCOVERED_ENGINE_VERSION} cardScores symmetry failure between M1 and M2.`);
+    }
+    validateBasicCardScores(basic.snapshot, basic.cardScores);
+    validateBasicCardScores(basic.snapshot, advanced.cardScores);
+    const basicScoreHash = hash(basic.cardScores);
+    if (basicScoreHash !== hash(advanced.cardScores) || advanced.cardScoreLinks.scorePackageHash !== basicScoreHash) {
+      throw new Error(`M3-INPUT@${M3_INPUT_DISCOVERED_ENGINE_VERSION} cardScores hash mismatch.`);
+    }
+    cardScoresStatus = "validated";
+    cardScorePackageHash = basicScoreHash;
+  }
+
+  return module3AlignedInputV3Schema.parse({
+    schemaVersion: "Module3AlignedInput@3",
+    snapshotHash: basic.snapshot.contentHash,
+    basicHandoffHash,
+    advancedHandoffHash: hash(advanced),
+    cardScoresStatus,
+    cardScorePackageHash,
+    basic,
+    advanced,
+    policies,
+    reviewPackage,
+    playerIntent,
+  });
+}
+
+export function createReviewWorkflowV45Registry(options?: {
+  roleAware?: boolean;
+  batchBudget?: Partial<A31BatchBudget>;
+  reviewProvider?: Module3ReviewProviderOptions;
+}): NodeRegistry {
+  const registry = new NodeRegistry();
+  const roleAware = options?.roleAware ?? false;
+  const basicSchema = roleAware ? basicAnalysisHandoffV9Schema : basicAnalysisHandoffV7Schema;
+  const basicContract = roleAware ? "BasicAnalysisHandoff@9" : "BasicAnalysisHandoff@7";
+  const numericRoleSchema = z.custom<WorkflowNumericRoles>((v) => typeof v === "object" && v !== null && "workflowBindingHash" in v);
+
+  const m3InputIn = z.strictObject({
+    basic: basicSchema,
+    advanced: advancedAnalysisHandoffV6Schema,
+    policies: module3PolicyBundleSchema,
+    reviewPackage: onlineReviewPackageV2Schema.nullable(),
+    playerIntent: playerIntentDeclarationSchema.nullable(),
+  });
+
+  registry.register(defineDeterministicNode({
+    manifest: {
+      ...M3_INPUT_V1_MANIFEST,
+      version: M3_INPUT_DISCOVERED_ENGINE_VERSION,
+      inputSchema: `${basicContract} + AdvancedAnalysisHandoff@6 + Module3PolicyBundle@1`,
+      outputSchema: "Module3AlignedInput@3",
+      responsibility: "Align BasicAnalysisHandoff, AdvancedAnalysisHandoff@6 (including S-25 provenance/hash verification), policies, and optional playerIntent.",
+    },
+    inputSchema: m3InputIn,
+    outputSchema: z.strictObject({ alignedInput: module3AlignedInputV3Schema }),
+    reads: {
+      basic: basicContract,
+      advanced: "AdvancedAnalysisHandoff@6",
+      policies: "Module3PolicyBundle@1",
+      reviewPackage: "OnlineReviewPackageV2@1|null",
+      playerIntent: "PlayerIntentDeclaration@1|null",
+    },
+    writes: { alignedInput: "Module3AlignedInput@3" },
+    execute: (raw) => {
+      const parsed = m3InputIn.parse(raw);
+      return { alignedInput: alignModule3InputsV45(parsed, roleAware) };
+    },
+  }));
+
+  const a31In = z.strictObject({
+    alignedInput: module3AlignedInputV3Schema,
+    batchedReviewSubmission: a31BatchedReviewSubmissionSchema.nullable(),
+  });
+  const a31Out = z.strictObject({ reviewResult: onlineReviewResultV2Schema });
+
+  if (options?.reviewProvider) {
+    const providerOpts = options.reviewProvider;
+    registry.register(defineSemanticNode({
+      manifest: {
+        ...A31_REVIEW_V36_MANIFEST,
+        timeoutMs: providerOpts.timeoutMs ? providerOpts.timeoutMs * 4 : A31_REVIEW_V36_MANIFEST.timeoutMs,
+      },
+      inputSchema: a31In,
+      outputSchema: a31Out,
+      reads: { alignedInput: "Module3AlignedInput@3", batchedReviewSubmission: "A31BatchedReviewSubmission@1|null" },
+      writes: { reviewResult: "OnlineReviewResultV2@1" },
+      execute: async (raw) => {
+        const { alignedInput } = a31In.parse(raw);
+        const result = await executeA31BatchedWithModelProvider({
+          basic: alignedInput.basic,
+          advanced: alignedInput.advanced,
+          provider: providerOpts.provider,
+          modelSnapshot: providerOpts.modelSnapshot,
+          budget: options.batchBudget,
+          maximumOutputTokens: providerOpts.maximumOutputTokens,
+          timeoutMs: providerOpts.timeoutMs,
+        });
+        return { reviewResult: result.reviewResult };
+      },
+    }));
+  } else {
+    registry.register(defineDeterministicNode({
+      manifest: A31_REVIEW_V36_IMPORT_MANIFEST,
+      inputSchema: a31In,
+      outputSchema: a31Out,
+      reads: { alignedInput: "Module3AlignedInput@3", batchedReviewSubmission: "A31BatchedReviewSubmission@1|null" },
+      writes: { reviewResult: "OnlineReviewResultV2@1" },
+      execute: (raw) => {
+        const { alignedInput, batchedReviewSubmission } = a31In.parse(raw);
+        if (!batchedReviewSubmission) {
+          throw new Error(`A-31@${A31_REVIEW_V36_VERSION} requires batchedReviewSubmission when reviewProvider is not configured.`);
+        }
+        const merged = bindAndMergeA31BatchedSubmission({
+          basic: alignedInput.basic,
+          advanced: alignedInput.advanced,
+          submission: batchedReviewSubmission,
+          budget: options?.batchBudget,
+        });
+        return { reviewResult: merged.reviewResult };
+      },
+    }));
+  }
+
+  const a32In = z.strictObject({
+    alignedInput: module3AlignedInputV3Schema,
+    reviewResult: onlineReviewResultV2Schema,
+  });
+  registry.register(defineDeterministicNode({
+    manifest: A32_LEDGER_V45_MANIFEST,
+    inputSchema: a32In,
+    outputSchema: z.strictObject({ finalLedger: finalLedgerV2Schema }),
+    reads: { alignedInput: "Module3AlignedInput@3", reviewResult: "OnlineReviewResultV2@1" },
+    writes: { finalLedger: "FinalLedgerV2@1" },
+    execute: (raw) => {
+      const { alignedInput, reviewResult } = a32In.parse(raw);
+      return { finalLedger: buildFinalLedgerV3(alignedInput.advanced, reviewResult) };
+    },
+  }));
+
+  const d14In = z.strictObject({
+    alignedInput: module3AlignedInputV3Schema,
+    finalLedger: finalLedgerV2Schema,
+    numericRoleEvaluation: numericRoleSchema.nullable(),
+  });
+  registry.register(defineDeterministicNode({
+    manifest: {
+      ...D14_FEASIBILITY_V1_MANIFEST,
+      version: D14_DISCOVERED_ENGINE_VERSION,
+      inputSchema: "Module3AlignedInput@3 + FinalLedgerV2@1 + WorkflowNumericRoleEvaluation@1|null",
+      cacheDependencies: bindNodeCacheDependencies({
+        [DISCOVERED_ENGINE_FEASIBILITY_POLICY_V1.version]: DISCOVERED_ENGINE_FEASIBILITY_POLICY_V1,
+      }),
+    },
+    inputSchema: d14In,
+    outputSchema: z.strictObject({ jointFeasibility: jointFeasibilityReportSchema }),
+    reads: {
+      alignedInput: "Module3AlignedInput@3",
+      finalLedger: "FinalLedgerV2@1",
+      numericRoleEvaluation: "WorkflowNumericRoleEvaluation@1|null",
+    },
+    writes: { jointFeasibility: "JointFeasibilityReport@1" },
+    execute: (raw) => {
+      const { alignedInput, finalLedger, numericRoleEvaluation } = d14In.parse(raw);
+      if (numericRoleEvaluation) assertWorkflowNumericRoleEvaluation(alignedInput.basic, numericRoleEvaluation);
+      const baseFeasibility = analyzeJointFeasibility(
+        alignedInput.basic,
+        alignedInput.advanced,
+        finalLedger,
+        alignedInput.policies.feasibility,
+        numericRoleEvaluation ?? undefined,
+      );
+      return {
+        jointFeasibility: evaluateDiscoveredEnginesInD14({
+          basic: alignedInput.basic,
+          ledger: finalLedger,
+          baseFeasibility,
+        }),
+      };
+    },
+  }));
+
+  const r40In = z.strictObject({
+    alignedInput: module3AlignedInputV3Schema,
+    finalLedger: finalLedgerV2Schema,
+    jointFeasibility: jointFeasibilityReportSchema,
+    numericRoleEvaluation: numericRoleSchema.nullable(),
+  });
+  registry.register(defineDeterministicNode({
+    manifest: {
+      ...R40_FEATURE_V2_MANIFEST,
+      version: R40_DISCOVERED_ENGINE_VERSION,
+      inputSchema: "Module3AlignedInput@3 + FinalLedgerV2@1 + JointFeasibilityReport@1 + WorkflowNumericRoleEvaluation@1|null",
+      cacheDependencies: bindNodeCacheDependencies({
+        [DISCOVERED_ENGINE_CONTRIBUTION_POLICY_V1.version]: DISCOVERED_ENGINE_CONTRIBUTION_POLICY_V1,
+      }),
+    },
+    inputSchema: r40In,
+    outputSchema: z.strictObject({ featureVector: deckFeatureVectorV2Schema }),
+    reads: {
+      alignedInput: "Module3AlignedInput@3",
+      finalLedger: "FinalLedgerV2@1",
+      jointFeasibility: "JointFeasibilityReport@1",
+      numericRoleEvaluation: "WorkflowNumericRoleEvaluation@1|null",
+    },
+    writes: { featureVector: "DeckFeatureVector@2" },
+    execute: (raw) => {
+      const { alignedInput, finalLedger, jointFeasibility, numericRoleEvaluation } = r40In.parse(raw);
+      if (numericRoleEvaluation) assertWorkflowNumericRoleEvaluation(alignedInput.basic, numericRoleEvaluation);
+      const baseFeatureVector = aggregateDeckFeaturesV2(
+        alignedInput.basic,
+        alignedInput.advanced,
+        finalLedger,
+        jointFeasibility,
+        alignedInput.policies.attribution,
+        numericRoleEvaluation ? { numericRoleEvaluation } : undefined,
+      );
+      return {
+        featureVector: applyDiscoveredEngineAttributionInR40({
+          basic: alignedInput.basic,
+          advanced: alignedInput.advanced,
+          ledger: finalLedger,
+          feasibility: jointFeasibility,
+          baseFeatureVector,
+        }),
+      };
+    },
+  }));
+
+  const r41In = z.strictObject({
+    alignedInput: module3AlignedInputV3Schema,
+    finalLedger: finalLedgerV2Schema,
+    jointFeasibility: jointFeasibilityReportSchema,
+    featureVector: deckFeatureVectorV2Schema,
+  });
+  registry.register(defineDeterministicNode({
+    manifest: { ...R41_POWER_V2_MANIFEST, version: R41_DISCOVERED_ENGINE_VERSION },
+    inputSchema: r41In,
+    outputSchema: z.strictObject({ powerEstimate: powerEstimateV2Schema }),
+    reads: {
+      alignedInput: "Module3AlignedInput@3",
+      finalLedger: "FinalLedgerV2@1",
+      jointFeasibility: "JointFeasibilityReport@1",
+      featureVector: "DeckFeatureVector@2",
+    },
+    writes: { powerEstimate: "PowerEstimateV2@1" },
+    execute: (raw) => {
+      const { alignedInput, finalLedger, jointFeasibility, featureVector } = r41In.parse(raw);
+      const est = estimatePowerV2(featureVector, finalLedger, alignedInput.policies.power, {
+        basic: alignedInput.basic,
+        advanced: alignedInput.advanced,
+        feasibility: jointFeasibility,
+      });
+      return { powerEstimate: { ...est, nodeVersion: R41_DISCOVERED_ENGINE_VERSION } };
+    },
+  }));
+
+  const r42In = z.strictObject({
+    alignedInput: module3AlignedInputV3Schema,
+    finalLedger: finalLedgerV2Schema,
+    jointFeasibility: jointFeasibilityReportSchema,
+    featureVector: deckFeatureVectorV2Schema,
+  });
+  registry.register(defineDeterministicNode({
+    manifest: { ...R42_BRACKET_V2_MANIFEST, version: R42_DISCOVERED_ENGINE_VERSION },
+    inputSchema: r42In,
+    outputSchema: z.strictObject({ bracketAssessment: bracketAssessmentV2Schema }),
+    reads: {
+      alignedInput: "Module3AlignedInput@3",
+      finalLedger: "FinalLedgerV2@1",
+      jointFeasibility: "JointFeasibilityReport@1",
+      featureVector: "DeckFeatureVector@2",
+    },
+    writes: { bracketAssessment: "BracketAssessmentV2@1" },
+    execute: (raw) => {
+      const { alignedInput, finalLedger, jointFeasibility, featureVector } = r42In.parse(raw);
+      const baseBracket = assessBracketV2(
+        alignedInput.basic,
+        finalLedger,
+        jointFeasibility,
+        alignedInput.policies.bracket,
+        alignedInput.policies.bracketSnapshot,
+        alignedInput.playerIntent,
+        featureVector,
+        false,
+      );
+      return {
+        bracketAssessment: applyPrerequisiteCorrectionsInR42({
+          ledger: finalLedger,
+          feasibility: jointFeasibility,
+          baseBracket,
+        }),
+      };
+    },
+  }));
+
+  const r43In = z.strictObject({
+    alignedInput: module3AlignedInputV3Schema,
+    finalLedger: finalLedgerV2Schema,
+    jointFeasibility: jointFeasibilityReportSchema,
+    featureVector: deckFeatureVectorV2Schema,
+    powerEstimate: powerEstimateV2Schema,
+  });
+  registry.register(defineDeterministicNode({
+    manifest: { ...R43_CONFIDENCE_V2_MANIFEST, version: R43_DISCOVERED_ENGINE_VERSION },
+    inputSchema: r43In,
+    outputSchema: z.strictObject({ evidenceConfidence: evidenceConfidenceAssessmentV2Schema }),
+    reads: {
+      alignedInput: "Module3AlignedInput@3",
+      finalLedger: "FinalLedgerV2@1",
+      jointFeasibility: "JointFeasibilityReport@1",
+      featureVector: "DeckFeatureVector@2",
+      powerEstimate: "PowerEstimateV2@1",
+    },
+    writes: { evidenceConfidence: "EvidenceConfidenceAssessmentV2@1" },
+    execute: (raw) => {
+      const { alignedInput, finalLedger, jointFeasibility, featureVector, powerEstimate } = r43In.parse(raw);
+      const baseConfidence = assessEvidenceConfidenceV2({
+        featureVector,
+        ledger: finalLedger,
+        feasibility: jointFeasibility,
+        powerEstimate,
+        confidencePolicy: alignedInput.policies.confidence,
+        powerPolicy: alignedInput.policies.power,
+      });
+      return {
+        evidenceConfidence: attachDiscoveredEngineDeltaNotesInR43({
+          snapshotHash: alignedInput.snapshotHash,
+          ledger: finalLedger,
+          feasibility: jointFeasibility,
+          featureVector,
+          baseConfidence,
+        }),
+      };
+    },
+  }));
+
+  const handoffIn = z.strictObject({
+    alignedInput: module3AlignedInputV3Schema,
+    reviewResult: onlineReviewResultV2Schema,
+    finalLedger: finalLedgerV2Schema,
+    jointFeasibility: jointFeasibilityReportSchema,
+    featureVector: deckFeatureVectorV2Schema,
+    powerEstimate: powerEstimateV2Schema,
+    bracketAssessment: bracketAssessmentV2Schema,
+    evidenceConfidence: evidenceConfidenceAssessmentV2Schema,
+  });
+  registry.register(defineDeterministicNode({
+    manifest: {
+      ...M3_HANDOFF_V1_MANIFEST,
+      version: M3_HANDOFF_DISCOVERED_ENGINE_VERSION,
+      inputSchema: "Module3AlignedInput@3 + OnlineReviewResultV2@1 + FinalLedgerV2@1 + JointFeasibilityReport@1 + DeckFeatureVector@2 + PowerEstimateV2@1 + BracketAssessmentV2@1 + EvidenceConfidenceAssessmentV2@1",
+    },
+    inputSchema: handoffIn,
+    outputSchema: z.strictObject({ reviewHandoff: reviewEvaluationHandoffSchema }),
+    reads: {
+      alignedInput: "Module3AlignedInput@3",
+      reviewResult: "OnlineReviewResultV2@1",
+      finalLedger: "FinalLedgerV2@1",
+      jointFeasibility: "JointFeasibilityReport@1",
+      featureVector: "DeckFeatureVector@2",
+      powerEstimate: "PowerEstimateV2@1",
+      bracketAssessment: "BracketAssessmentV2@1",
+      evidenceConfidence: "EvidenceConfidenceAssessmentV2@1",
+    },
+    writes: { reviewHandoff: "ReviewEvaluationHandoff@1" },
+    execute: (raw) => {
+      const parsed = handoffIn.parse(raw);
+      return { reviewHandoff: buildReviewEvaluationHandoff(parsed) };
+    },
+  }));
+
+  return registry;
+}
+
+export async function runReviewEvaluationWorkflowV45(params: {
+  basic: BasicAnalysisHandoffV7;
+  advanced: AdvancedAnalysisHandoffV6;
+  batchedReviewSubmission?: A31BatchedReviewSubmission | null;
+  reviewProvider?: Module3ReviewProviderOptions;
+  batchBudget?: Partial<A31BatchBudget>;
+  policies?: Module3PolicyBundle;
+  playerIntent?: PlayerIntentDeclaration | null;
+  numericRoleEvaluation?: WorkflowNumericRoles;
+  services?: Partial<WorkflowServices>;
+  roleAware?: boolean;
+}): Promise<{
+  handoff: ReviewEvaluationHandoff;
+  executionOrder: string[];
+}> {
+  if (!params.batchedReviewSubmission && !params.reviewProvider) {
+    throw new Error("runReviewEvaluationWorkflowV45 requires either batchedReviewSubmission or reviewProvider.");
+  }
+  const roleAware = params.roleAware ?? params.basic.schemaVersion === "BasicAnalysisHandoff@9";
+  const registry = createReviewWorkflowV45Registry({
+    roleAware,
+    batchBudget: params.batchBudget,
+    reviewProvider: params.reviewProvider,
+  });
+  const compiled = compileWorkflow(roleAware ? REVIEW_WORKFLOW_V46 : REVIEW_WORKFLOW_V45, registry);
+  const policies = params.policies ?? createModule3PolicyBundle20261214(roleAware);
+  const services: WorkflowServices = {
+    clock: params.services?.clock ?? new SystemClock(),
+    checkpoints: params.services?.checkpoints ?? new InMemoryCheckpointStore(),
+    runs: params.services?.runs ?? new InMemoryRunStore(),
+    ...(params.reviewProvider ? { modelProvider: params.reviewProvider.provider } : {}),
+    ...(params.services?.modelProvider ? { modelProvider: params.services.modelProvider } : {}),
+    ...(params.services?.dependencyVersions ? { dependencyVersions: params.services.dependencyVersions } : {}),
+  };
+
+  let resolvedNumericRoles: WorkflowNumericRoles | null = params.numericRoleEvaluation ?? null;
+  if (!resolvedNumericRoles && roleAware) {
+    resolvedNumericRoles = buildWorkflowNumericRoleEvaluation(params.basic);
+  }
+
+  const execution = await executeWorkflow(
+    compiled,
+    {
+      basic: params.basic,
+      advanced: params.advanced,
+      policies,
+      reviewPackage: null,
+      batchedReviewSubmission: params.batchedReviewSubmission ?? null,
+      playerIntent: params.playerIntent ?? null,
+      numericRoleEvaluation: resolvedNumericRoles,
+    },
+    services,
+  );
+
+  return {
+    handoff: reviewEvaluationHandoffSchema.parse(execution.values.reviewHandoff),
+    executionOrder: Object.keys(execution.nodeResults),
+  };
+}
+
+/** Unified Phase 1 (Basic@9 numeric roles) + Phase 2 (S-25 + A-31@3.6.0 batched + Dec 14, 2026 Bracket rules) entry point. */
+export const CURRENT_PHASE2_REVIEW_WORKFLOW: WorkflowDefinition = REVIEW_WORKFLOW_V46;
+export const runUnifiedPhase2ReviewWorkflow = runReviewEvaluationWorkflowV45;

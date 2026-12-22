@@ -13,7 +13,7 @@ import {
 } from "@/lib/workflow/engine";
 import type { NodeManifest } from "@/lib/workflow/contracts";
 import { basicAnalysisHandoffV7Schema, basicAnalysisHandoffV9Schema, type RoleAwareBasicHandoff as BasicAnalysisHandoffV7 } from "../01-basic-analysis/basic-v2";
-import { advancedAnalysisHandoffV4Schema, type AdvancedAnalysisHandoffV4 } from "../02-advanced-analysis/workflow-v2";
+import { advancedAnalysisHandoffV4Schema, advancedAnalysisHandoffV6Schema, type AdvancedAnalysisHandoffV4, type AdvancedAnalysisHandoffV6 } from "../02-advanced-analysis/workflow-v2";
 import {
   reviewEvaluationHandoffSchema,
   type ReviewEvaluationHandoff,
@@ -121,9 +121,9 @@ const COLOR_ORDER = ["W", "U", "B", "R", "G"] as const;
 
 export const FORBIDDEN_PLAYER_MARKDOWN_PATTERNS: ReadonlyArray<{ label: string; rx: RegExp }> = [
   { label: "unprojected intrinsic capability jargon", rx: /intrinsic\s+capability\s+expressions\s+were\s+not\s+projected/i },
-  { label: "raw internal schema identifier", rx: /\b(?:BasicAnalysisHandoff|AdvancedAnalysisHandoff|ReviewEvaluationHandoff|FinalLedgerV2|DeckFeatureVector|JointFeasibilityReport|SynergyBaseScorePolicy|ComboFeatureScorePolicy|ComboFeatureScoreCatalog|RuleAlignedIntrinsicProfile|BasicRolePolicy|ArchetypeClassification|ManaAnalysisV2|ContributionAttribution)@\d+\b/ },
+  { label: "raw internal schema identifier", rx: /\b(?:BasicAnalysisHandoff|AdvancedAnalysisHandoff|ReviewEvaluationHandoff|FinalLedgerV2|DeckFeatureVector|JointFeasibilityReport|SynergyBaseScorePolicy|ComboFeatureScorePolicy|ComboFeatureScoreCatalog|RuleAlignedIntrinsicProfile|BasicRolePolicy|ArchetypeClassification|ManaAnalysisV2|ContributionAttribution|S25EngineDiscoveryResult|DiscoveredEnginePackage|DiscoveredEngineAttribution|DiscoveredEngineFeasibility|A31BatchAuditSummary|A31BatchPlan|S25BindingRecord)@\d+\b/ },
   { label: "retired Board-State Context heading", rx: /^###\s+Board-State\s+Context\b/m },
-  { label: "raw internal route/diagnostic hash", rx: /\b(?:combo-route-v2|combo-candidate|diag):[a-f0-9]{8,}\b/ },
+  { label: "raw internal route/diagnostic hash", rx: /\b(?:combo-route-v2|combo-candidate|diag|s25-engine|xbatch):[a-f0-9]{8,}\b/ },
 ];
 
 export const REPORT_WORKFLOW_V3: WorkflowDefinition = {
@@ -137,9 +137,18 @@ export const REPORT_WORKFLOW_V3: WorkflowDefinition = {
 export const REPORT_WORKFLOW_V4: WorkflowDefinition = { ...REPORT_WORKFLOW_V3, version: "4.0.0",
   nodes: REPORT_WORKFLOW_V3.nodes.map(node => ({ ...node, version: ({ "M4-INPUT": "1.3.0", "P-52": "1.5.0", "M4-HANDOFF": "1.4.0" } as Record<string,string>)[node.nodeId] ?? node.version })) };
 
+const PLAIN_ENGLISH_JSON_ONLY_KEYS = new Set(["successes", "production", "permanents", "lifecycle"]);
+
 export function assertMarkdownPrivacySafe(markdown: string): void {
   assertPlayerSafeProjection(markdown);
   for (const forbiddenKey of FORBIDDEN_PUBLIC_SUMMARY_KEYS) {
+    if (PLAIN_ENGLISH_JSON_ONLY_KEYS.has(forbiddenKey)) {
+      const structuredLeakRx = new RegExp(`(?:"${forbiddenKey}"\\s*:|\`${forbiddenKey}\`|\\b${forbiddenKey}\\s*=)`);
+      if (structuredLeakRx.test(markdown)) {
+        throw new Error(`Module 4 Markdown privacy violation: forbidden internal identifier "${forbiddenKey}" appeared in report text.`);
+      }
+      continue;
+    }
     if (markdown.includes(forbiddenKey)) {
       throw new Error(`Module 4 Markdown privacy violation: forbidden internal identifier "${forbiddenKey}" appeared in report text.`);
     }
@@ -589,3 +598,270 @@ export function runCurrentReportAndAssistantPackageWorkflow(params:Parameters<ty
   if(workflowVersion==="44.0.0")return runReportAndAssistantPackageWorkflowV35(params);
   throw new Error(`Current report consumer does not accept Review workflow ${workflowVersion}.`);
 }
+
+export const REPORT_WORKFLOW_V36: WorkflowDefinition = {
+  ...REPORT_WORKFLOW_V35,
+  version: "36.0.0",
+  inputChannels: {
+    ...REPORT_WORKFLOW_V35.inputChannels,
+    basic: "BasicAnalysisHandoff@7",
+    advanced: "AdvancedAnalysisHandoff@6",
+  },
+  nodes: REPORT_WORKFLOW_V35.nodes.map((node) => ({
+    ...node,
+    version: ({
+      "M4-INPUT": "1.35.0",
+      "P-51": "2.6.0",
+      "P-52": "1.37.0",
+      "M4-HANDOFF": "1.36.0",
+    } as Record<string, string>)[node.nodeId] ?? node.version,
+  })),
+};
+
+export const REPORT_WORKFLOW_V37: WorkflowDefinition = {
+  ...REPORT_WORKFLOW_V36,
+  version: "37.0.0",
+  inputChannels: {
+    ...REPORT_WORKFLOW_V36.inputChannels,
+    basic: "BasicAnalysisHandoff@9",
+  },
+};
+
+export function createReportWorkflowV36Registry(roleAware = false): NodeRegistry {
+  const registry = new NodeRegistry();
+  const basicSchema = roleAware ? basicAnalysisHandoffV9Schema : basicAnalysisHandoffV7Schema;
+  const basicContract = roleAware ? "BasicAnalysisHandoff@9" : "BasicAnalysisHandoff@7";
+
+  const m4InputSchema = z.strictObject({
+    basic: basicSchema,
+    advanced: advancedAnalysisHandoffV6Schema,
+    reviewHandoff: reviewEvaluationHandoffSchema,
+    policy: reportPolicyV2Schema,
+  });
+
+  registry.register(defineDeterministicNode({
+    manifest: {
+      ...M4_INPUT_V1_MANIFEST,
+      version: "1.35.0",
+      inputSchema: `${basicContract} + AdvancedAnalysisHandoff@6 + ReviewEvaluationHandoff@1`,
+      outputSchema: "Module4AlignedInput@2",
+    },
+    inputSchema: m4InputSchema,
+    outputSchema: z.strictObject({ alignedInput: module4AlignedInputV2Schema }),
+    reads: {
+      basic: basicContract,
+      advanced: "AdvancedAnalysisHandoff@6",
+      reviewHandoff: "ReviewEvaluationHandoff@1",
+      policy: "ReportPolicyV2@1",
+    },
+    writes: { alignedInput: "Module4AlignedInput@2" },
+    execute: (raw) => {
+      const parsed = m4InputSchema.parse(raw);
+      const reviewVersion = parsed.reviewHandoff.publicSummary.versions.workflowVersion;
+      if (!["45.0.0", "46.0.0"].includes(reviewVersion)) {
+        throw new Error(`M4-INPUT@1.35.0 requires Review workflow 45.0.0 or 46.0.0, received ${reviewVersion}.`);
+      }
+      if (!parsed.basic.validation.validForAnalysis) {
+        throw new Error("M4-INPUT@1.35.0 rejected invalid deck construction handoff.");
+      }
+      const snapshotHash = parsed.basic.snapshot.contentHash;
+      if (parsed.advanced.snapshotHash !== snapshotHash || parsed.reviewHandoff.internal.snapshotHash !== snapshotHash) {
+        throw new Error("M4-INPUT@1.35.0 snapshotHash mismatch across M1/M2/M3.");
+      }
+      const basicHandoffHash = hash(parsed.basic);
+      const advancedHandoffHash = hash(parsed.advanced);
+      if (parsed.advanced.basicHandoffHash !== basicHandoffHash || parsed.reviewHandoff.internal.basicHandoffHash !== basicHandoffHash) {
+        throw new Error("M4-INPUT@1.35.0 basicHandoffHash mismatch.");
+      }
+      if (parsed.reviewHandoff.internal.advancedHandoffHash !== advancedHandoffHash) {
+        throw new Error("M4-INPUT@1.35.0 advancedHandoffHash mismatch.");
+      }
+      assertPlayerSafeProjection(parsed.reviewHandoff.publicSummary);
+      const factByOracle = new Map(parsed.basic.cardFacts.map((f) => [f.oracleId, f]));
+      const safeCards = [...parsed.basic.snapshot.commanders, ...parsed.basic.snapshot.mainboard]
+        .map((card) => {
+          const fact = factByOracle.get(card.oracleId);
+          const frontType = card.faceData[0]?.typeLine ?? card.typeLine;
+          return {
+            oracleId: card.oracleId,
+            name: card.name,
+            quantity: card.quantity,
+            zone: card.zone,
+            manaCost: card.faceData[0]?.manaCost ?? card.manaCost ?? null,
+            manaValue: fact?.manaValue ?? card.manaValue,
+            typeLine: card.typeLine,
+            colorIdentity: COLOR_ORDER.filter((c) => card.colorIdentity.includes(c)),
+            isLand: /\bLand\b/.test(frontType.split("—")[0]),
+          };
+        })
+        .sort((a, b) => a.zone.localeCompare(b.zone) || a.name.localeCompare(b.name) || a.oracleId.localeCompare(b.oracleId));
+      return {
+        alignedInput: module4AlignedInputV2Schema.parse({
+          schemaVersion: "Module4AlignedInput@2",
+          snapshotId: parsed.basic.snapshot.snapshotId,
+          snapshotHash,
+          basicHandoffHash,
+          advancedHandoffHash,
+          reviewHandoffHash: hash(parsed.reviewHandoff),
+          policy: parsed.policy,
+          safeCards,
+          publicSummary: parsed.reviewHandoff.publicSummary,
+        }),
+      };
+    },
+  }));
+
+  const p51In = z.strictObject({
+    alignedInput: module4AlignedInputV2Schema,
+    basic: basicSchema,
+    advanced: advancedAnalysisHandoffV6Schema,
+    reviewHandoff: reviewEvaluationHandoffSchema,
+    optionalNarrative: reportNarrativePackageSchema.nullable(),
+  });
+  registry.register(defineDeterministicNode({
+    manifest: { ...P51_REPORT_V2_MANIFEST, version: "2.6.0", inputSchema: "Module4AlignedInput@2" },
+    inputSchema: p51In,
+    outputSchema: z.strictObject({ playerReport: playerAnalysisReportV2Schema, reportMarkdown: z.string().min(1) }),
+    reads: {
+      alignedInput: "Module4AlignedInput@2",
+      basic: basicContract,
+      advanced: "AdvancedAnalysisHandoff@6",
+      reviewHandoff: "ReviewEvaluationHandoff@1",
+      optionalNarrative: "ReportNarrativePackage@1|null",
+    },
+    writes: { playerReport: "PlayerAnalysisReportV2@1", reportMarkdown: "string" },
+    execute: (raw) => {
+      const { alignedInput, basic, advanced, reviewHandoff, optionalNarrative } = p51In.parse(raw);
+      const playerReport = composePlayerReportV2({
+        basic,
+        advanced,
+        reviewHandoff,
+        policy: alignedInput.policy,
+        optionalNarrative,
+      });
+      const reportMarkdown = renderReportMarkdownV2(playerReport);
+      return { playerReport, reportMarkdown };
+    },
+  }));
+
+  const p52In = z.strictObject({
+    alignedInput: module4AlignedInputV2Schema,
+    basic: basicSchema,
+    advanced: advancedAnalysisHandoffV6Schema,
+    reviewHandoff: reviewEvaluationHandoffSchema,
+  });
+  registry.register(defineDeterministicNode({
+    manifest: { ...P52_ASSISTANT_PACK_V1_MANIFEST, version: "1.37.0", inputSchema: "Module4AlignedInput@2" },
+    inputSchema: p52In,
+    outputSchema: z.strictObject({ assistantPack: assistantAnalysisPackSchema }),
+    reads: {
+      alignedInput: "Module4AlignedInput@2",
+      basic: basicContract,
+      advanced: "AdvancedAnalysisHandoff@6",
+      reviewHandoff: "ReviewEvaluationHandoff@1",
+    },
+    writes: { assistantPack: "AssistantAnalysisPack@1" },
+    execute: (raw) => {
+      const { alignedInput, basic, advanced, reviewHandoff } = p52In.parse(raw);
+      return {
+        assistantPack: buildAssistantAnalysisPackV2({
+          supportConsumer: "discovered-engines",
+          basic,
+          advanced,
+          reviewHandoff,
+          policy: alignedInput.policy,
+        }),
+      };
+    },
+  }));
+
+  const handoffIn = z.strictObject({
+    alignedInput: module4AlignedInputV2Schema,
+    playerReport: playerAnalysisReportV2Schema,
+    reportMarkdown: z.string().min(1),
+    assistantPack: assistantAnalysisPackSchema,
+  });
+  registry.register(defineDeterministicNode({
+    manifest: { ...M4_HANDOFF_V1_MANIFEST, version: "1.36.0" },
+    inputSchema: handoffIn,
+    outputSchema: z.strictObject({ module4Handoff: module4HandoffSchema }),
+    reads: {
+      alignedInput: "Module4AlignedInput@2",
+      playerReport: "PlayerAnalysisReportV2@1",
+      reportMarkdown: "string",
+      assistantPack: "AssistantAnalysisPack@1",
+    },
+    writes: { module4Handoff: "Module4Handoff@1" },
+    execute: (raw) => {
+      const { alignedInput, playerReport, reportMarkdown, assistantPack } = handoffIn.parse(raw);
+      if (playerReport.deckOverview.snapshotHash !== alignedInput.snapshotHash || assistantPack.unlockGuard.snapshotHash !== alignedInput.snapshotHash) {
+        throw new Error("M4-HANDOFF@1.36.0 snapshotHash mismatch.");
+      }
+      assertPlayerSafeProjection(JSON.parse(JSON.stringify(playerReport)));
+      assertPlayerSafeProjection(JSON.parse(JSON.stringify(assistantPack)));
+      assertMarkdownPrivacySafe(reportMarkdown);
+      return {
+        module4Handoff: module4HandoffSchema.parse({
+          schemaVersion: "Module4Handoff@1",
+          nodeVersion: "1.36.0",
+          visibility: "player-safe",
+          snapshotId: alignedInput.snapshotId,
+          snapshotHash: alignedInput.snapshotHash,
+          reportHash: hash(playerReport),
+          assistantPackHash: hash(assistantPack),
+          privacyVerifiedZeroLeaks: true,
+          report: playerReport,
+          reportMarkdown,
+          assistantPack,
+        }),
+      };
+    },
+  }));
+
+  return registry;
+}
+
+export async function runReportAndAssistantPackageWorkflowV36(params: {
+  basic: BasicAnalysisHandoffV7;
+  advanced: AdvancedAnalysisHandoffV6;
+  reviewHandoff: ReviewEvaluationHandoff;
+  policy?: ReportPolicyV2;
+  optionalNarrative?: ReportNarrativePackage | null;
+  services?: Partial<WorkflowServices>;
+  roleAware?: boolean;
+}): Promise<{
+  handoff: Module4Handoff;
+  executionOrder: string[];
+}> {
+  const roleAware = params.roleAware ?? params.basic.schemaVersion === "BasicAnalysisHandoff@9";
+  const registry = createReportWorkflowV36Registry(roleAware);
+  const compiled = compileWorkflow(roleAware ? REPORT_WORKFLOW_V37 : REPORT_WORKFLOW_V36, registry);
+  const policy = params.policy ?? REPORT_POLICY_V2;
+  const services: WorkflowServices = {
+    clock: params.services?.clock ?? new SystemClock(),
+    checkpoints: params.services?.checkpoints ?? new InMemoryCheckpointStore(),
+    runs: params.services?.runs ?? new InMemoryRunStore(),
+    ...(params.services?.dependencyVersions ? { dependencyVersions: params.services.dependencyVersions } : {}),
+  };
+
+  const execution = await executeWorkflow(
+    compiled,
+    {
+      basic: params.basic,
+      advanced: params.advanced,
+      reviewHandoff: params.reviewHandoff,
+      policy,
+      optionalNarrative: params.optionalNarrative ?? null,
+    },
+    services,
+  );
+
+  return {
+    handoff: module4HandoffSchema.parse(execution.values.module4Handoff),
+    executionOrder: Object.keys(execution.nodeResults),
+  };
+}
+
+/** Unified Phase 1 (Basic@9) + Phase 2 (discoveredEngines) report & assistant pack workflow entry. */
+export const CURRENT_PHASE2_REPORT_WORKFLOW: WorkflowDefinition = REPORT_WORKFLOW_V37;
+export const runUnifiedPhase2ReportWorkflow = runReportAndAssistantPackageWorkflowV36;
