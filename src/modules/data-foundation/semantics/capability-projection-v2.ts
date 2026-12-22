@@ -1,5 +1,8 @@
 import { z } from "zod";
-import { intrinsicFactsSchema, type IntrinsicFacts } from "@/lib/analysis-v2/intrinsic-semantics/contracts";
+import {
+  intrinsicFactsSchema,
+  type IntrinsicFacts,
+} from "@/lib/analysis-v2/intrinsic-semantics/contracts";
 import { createSemanticArtifactHash as hash } from "@/lib/workflow/semantic-cache";
 import {
   capabilityProjectionRules,
@@ -18,11 +21,32 @@ type CapabilityCard = Omit<ReadCard, "profileSchemaVersion"> & { profileSchemaVe
 type Face = IntrinsicFacts["faces"][number];
 
 export type FaceActionV2 =
-  | { kind: "cast"; permission: "normal" | "alternative-cost-required" | "express-transformed-or-converted"; manaCost: string | null; manaValueFromFace: number; timing: "instant" | "main-phase"; normalZone: "hand" | null }
+  | {
+      kind: "cast";
+      permission: "normal" | "alternative-cost-required" | "express-transformed-or-converted";
+      manaCost: string | null;
+      manaValueFromFace: number;
+      timing: "instant" | "main-phase";
+      normalZone: "hand" | null;
+    }
   | { kind: "play-land"; permission: "normal"; normalZone: "hand" }
   | { kind: "transform-or-convert"; permission: "express-rule-or-effect"; fromFaceIndex: number }
-  | { kind: "adventure-cast"; permission: "normal"; manaCost: string | null; manaValueFromFace: number; timing: "instant" | "main-phase"; normalZone: "hand" }
-  | { kind: "split-cast"; permission: "normal"; manaCost: string | null; manaValueFromFace: number; timing: "instant" | "main-phase"; normalZone: "hand" };
+  | {
+      kind: "adventure-cast";
+      permission: "normal";
+      manaCost: string | null;
+      manaValueFromFace: number;
+      timing: "instant" | "main-phase";
+      normalZone: "hand";
+    }
+  | {
+      kind: "split-cast";
+      permission: "normal";
+      manaCost: string | null;
+      manaValueFromFace: number;
+      timing: "instant" | "main-phase";
+      normalZone: "hand";
+    };
 
 function cardTypes(face: Face) {
   return face.typeLine.split("—")[0].trim().split(/\s+/);
@@ -38,14 +62,30 @@ export function projectFaceActionsV2(rawFacts: IntrinsicFacts) {
     throw new Error("Invalid face index in intrinsic facts.");
   }
 
-  if (["normal", "saga", "class", "leveler", "mutate", "prototype", "modal_dfc", "transform"].includes(facts.layout)) {
+  if (
+    [
+      "normal",
+      "saga",
+      "class",
+      "leveler",
+      "mutate",
+      "prototype",
+      "modal_dfc",
+      "transform",
+    ].includes(facts.layout)
+  ) {
     return projectFaceActions(facts);
   }
 
   const nonpermanent = (types: string[]) => types.includes("Instant") || types.includes("Sorcery");
   const typeLists = facts.faces.map(cardTypes);
 
-  if (facts.layout === "split" || facts.layout === "adventure" || facts.layout === "flip" || facts.layout === "meld") {
+  if (
+    facts.layout === "split" ||
+    facts.layout === "adventure" ||
+    facts.layout === "flip" ||
+    facts.layout === "meld"
+  ) {
     const faces = facts.faces.map((face, index) => {
       const types = typeLists[index];
       const actions: FaceActionV2[] = [];
@@ -72,11 +112,16 @@ export function projectFaceActionsV2(rawFacts: IntrinsicFacts) {
         // flip / meld: only face 0 is directly cast/played from hand; face 1 is transformed/melded on battlefield.
         const isFront = index === 0;
         if (types.includes("Land")) {
-          if (isFront) actions.push({ kind: "play-land", permission: "normal", normalZone: "hand" });
+          if (isFront)
+            actions.push({ kind: "play-land", permission: "normal", normalZone: "hand" });
         } else {
           actions.push({
             kind: "cast",
-            permission: isFront ? (face.manaCost ? "normal" : "alternative-cost-required") : "express-transformed-or-converted",
+            permission: isFront
+              ? face.manaCost
+                ? "normal"
+                : "alternative-cost-required"
+              : "express-transformed-or-converted",
             manaCost: face.manaCost,
             manaValueFromFace: isFront ? 0 : index,
             timing: types.includes("Instant") ? "instant" : "main-phase",
@@ -84,7 +129,11 @@ export function projectFaceActionsV2(rawFacts: IntrinsicFacts) {
           });
         }
         if (facts.layout === "flip" && facts.faces.length === 2) {
-          actions.push({ kind: "transform-or-convert", permission: "express-rule-or-effect", fromFaceIndex: 1 - index });
+          actions.push({
+            kind: "transform-or-convert",
+            permission: "express-rule-or-effect",
+            fromFaceIndex: 1 - index,
+          });
         }
       }
       return {
@@ -101,48 +150,82 @@ export function projectFaceActionsV2(rawFacts: IntrinsicFacts) {
       layout: facts.layout,
       nonBattlefieldNonStackFace: 0,
       directEntry: nonpermanent(typeLists[0]) ? "stays-in-origin" : "front-face",
-      stackCharacteristics: facts.layout === "split" || facts.layout === "adventure" ? "cast-face" : "front-face",
+      stackCharacteristics:
+        facts.layout === "split" || facts.layout === "adventure" ? "cast-face" : "front-face",
       battlefieldCharacteristics: facts.layout === "flip" ? "face-up" : "front-face",
       permanentSpellResolution: "front-face",
-      rules: facts.layout === "split"
-        ? ["117.1a", "118.6a", "601.2a", "709.2", "709.3"]
-        : facts.layout === "adventure"
-          ? ["117.1a", "118.6a", "601.2a", "715.2", "715.3"]
-          : ["117.1a", "118.6a", "304.4", "305.1", "307.4", "601.2a"],
+      rules:
+        facts.layout === "split"
+          ? ["117.1a", "118.6a", "601.2a", "709.2", "709.3"]
+          : facts.layout === "adventure"
+            ? ["117.1a", "118.6a", "601.2a", "715.2", "715.3"]
+            : ["117.1a", "118.6a", "304.4", "305.1", "307.4", "601.2a"],
       faces,
     } as const;
   }
 
-  return { status: "unprojected", reason: "layout-outside-projection", layout: facts.layout } as const;
+  return {
+    status: "unprojected",
+    reason: "layout-outside-projection",
+    layout: facts.layout,
+  } as const;
 }
 
 const genericDeclarationShape = z.object({
-  abilities: z.array(z.object({
-    abilityKey: z.string(),
-    origin: z.object({ faceIndex: z.number().int(), lineIndexes: z.array(z.number().int()) }),
-    kind: z.enum(["static", "spell", "triggered", "activated"]),
-    functionScope: z.object({ kind: z.string() }).passthrough(),
-    ruleNumbers: z.array(z.string()),
-    instructions: z.array(z.object({
-      clauseKey: z.string(),
-      operation: z.string(),
-      statement: z.string(),
-      queryKeys: z.array(z.string()),
-      quantityKeys: z.array(z.string()).optional(),
-      duration: z.string(),
-      keyword: z.string().optional(),
-    }).passthrough()),
-    queries: z.array(z.object({
-      queryKey: z.string(),
-      kind: z.string(),
-      selection: z.string().optional(),
-      perspective: z.string().optional(),
-      relation: z.string().optional(),
-      qualifier: z.string().nullable().optional(),
-      objects: z.object({ anyOf: z.array(z.object({ allOf: z.array(z.object({ kind: z.string(), value: z.unknown().optional() })) })) }).optional(),
-    }).passthrough()),
-    conditions: z.array(z.object({ kind: z.string(), statement: z.string(), queryKeys: z.array(z.string()).optional() }).passthrough()),
-  }).passthrough()),
+  abilities: z.array(
+    z
+      .object({
+        abilityKey: z.string(),
+        origin: z.object({ faceIndex: z.number().int(), lineIndexes: z.array(z.number().int()) }),
+        kind: z.enum(["static", "spell", "triggered", "activated"]),
+        functionScope: z.object({ kind: z.string() }).passthrough(),
+        ruleNumbers: z.array(z.string()),
+        instructions: z.array(
+          z
+            .object({
+              clauseKey: z.string(),
+              operation: z.string(),
+              statement: z.string(),
+              queryKeys: z.array(z.string()),
+              quantityKeys: z.array(z.string()).optional(),
+              duration: z.string(),
+              keyword: z.string().optional(),
+            })
+            .passthrough(),
+        ),
+        queries: z.array(
+          z
+            .object({
+              queryKey: z.string(),
+              kind: z.string(),
+              selection: z.string().optional(),
+              perspective: z.string().optional(),
+              relation: z.string().optional(),
+              qualifier: z.string().nullable().optional(),
+              objects: z
+                .object({
+                  anyOf: z.array(
+                    z.object({
+                      allOf: z.array(z.object({ kind: z.string(), value: z.unknown().optional() })),
+                    }),
+                  ),
+                })
+                .optional(),
+            })
+            .passthrough(),
+        ),
+        conditions: z.array(
+          z
+            .object({
+              kind: z.string(),
+              statement: z.string(),
+              queryKeys: z.array(z.string()).optional(),
+            })
+            .passthrough(),
+        ),
+      })
+      .passthrough(),
+  ),
 });
 
 type GenericAbility = z.infer<typeof genericDeclarationShape>["abilities"][number];
@@ -150,33 +233,50 @@ type GenericInstruction = GenericAbility["instructions"][number];
 
 const DOUBLER_PATTERNS = [
   {
-    pattern: /\bif\s+(?:an\s+effect\s+would\s+create\s+one\s+or\s+more\s+tokens|one\s+or\s+more\s+tokens\s+would\s+be\s+created)\b.*\btwice\s+that\s+many\b/i,
+    pattern:
+      /\bif\s+(?:an\s+effect\s+would\s+create\s+one\s+or\s+more\s+tokens|one\s+or\s+more\s+tokens\s+would\s+be\s+created)\b.*\btwice\s+that\s+many\b/i,
     target: "tokens" as const,
     factor: 2,
   },
   {
-    pattern: /\bif\s+(?:an\s+effect\s+would\s+put\s+one\s+or\s+more\s+(?:[+-]?\d+\/[+-]?\d+\s+)?counters|one\s+or\s+more\s+(?:[+-]?\d+\/[+-]?\d+\s+)?counters\s+would\s+be\s+put)\b.*\btwice\s+that\s+many\b/i,
+    pattern:
+      /\bif\s+(?:an\s+effect\s+would\s+put\s+one\s+or\s+more\s+(?:[+-]?\d+\/[+-]?\d+\s+)?counters|one\s+or\s+more\s+(?:[+-]?\d+\/[+-]?\d+\s+)?counters\s+would\s+be\s+put)\b.*\btwice\s+that\s+many\b/i,
     target: "counters" as const,
     factor: 2,
   },
   {
-    pattern: /\bwhenever you tap a (?:land|permanent) for mana\b.*\badds? (?:one additional|an additional)\b/i,
+    pattern:
+      /\bwhenever you tap a (?:land|permanent) for mana\b.*\badds? (?:one additional|an additional)\b/i,
     target: "mana" as const,
     factor: 2,
   },
 ] as const;
 
-function compileEntryReplacement(ability: GenericAbility, instruction: GenericInstruction, faceLines: Face["abilityLines"]) {
-  const lineText = ability.origin.lineIndexes.map((idx) => faceLines.find((l) => l.lineIndex === idx)?.text ?? "").join(" ");
+function compileEntryReplacement(
+  ability: GenericAbility,
+  instruction: GenericInstruction,
+  faceLines: Face["abilityLines"],
+) {
+  const lineText = ability.origin.lineIndexes
+    .map((idx) => faceLines.find((l) => l.lineIndex === idx)?.text ?? "")
+    .join(" ");
   const st = `${instruction.statement} ${lineText}`;
 
   // Case 1: Battlefield continuous entry replacement ("Lands you control enter untapped" / "Gates you control enter untapped")
   if (ability.kind === "static" && /enter(?:s|ing)? (?:the battlefield )?untapped/i.test(st)) {
-    const query = ability.queries.find((q) => instruction.queryKeys.includes(q.queryKey) && q.kind === "objects");
+    const query = ability.queries.find(
+      (q) => instruction.queryKeys.includes(q.queryKey) && q.kind === "objects",
+    );
     const isSelf = query?.selection === "source" || /\bThis land enters\b/i.test(st);
     if (!isSelf && query && query.perspective === "you") {
-      const hasGate = query.objects?.anyOf.some((b) => b.allOf.some((p) => p.kind === "subtype" && p.value === "Gate")) || /\bGates you control\b/i.test(st);
-      const hasLand = query.objects?.anyOf.some((b) => b.allOf.some((p) => p.kind === "card-type" && p.value === "Land")) || /\blands you control\b/i.test(st);
+      const hasGate =
+        query.objects?.anyOf.some((b) =>
+          b.allOf.some((p) => p.kind === "subtype" && p.value === "Gate"),
+        ) || /\bGates you control\b/i.test(st);
+      const hasLand =
+        query.objects?.anyOf.some((b) =>
+          b.allOf.some((p) => p.kind === "card-type" && p.value === "Land"),
+        ) || /\blands you control\b/i.test(st);
       if (hasGate || hasLand) {
         return {
           rules: ["614.1d", "614.5", "614.12", "616.1", "616.1e", "616.1f"],
@@ -184,7 +284,10 @@ function compileEntryReplacement(ability: GenericAbility, instruction: GenericIn
             kind: "entry-replacement" as const,
             event: "enter-battlefield" as const,
             sourceWindow: "already-on-battlefield" as const,
-            selector: { kind: hasGate ? ("gate" as const) : ("land" as const), controller: "source-controller" as const },
+            selector: {
+              kind: hasGate ? ("gate" as const) : ("land" as const),
+              controller: "source-controller" as const,
+            },
             incoming: "any" as const,
             result: "untapped" as const,
             competingReplacements: "affected-controller-chooses" as const,
@@ -198,8 +301,13 @@ function compileEntryReplacement(ability: GenericAbility, instruction: GenericIn
 
   // Case 2: Self entry replacement ("As ~ enters, you may pay N life. If you don't, it enters tapped.",
   // conditional tapped check/reveal lands, or unconditional enters tapped)
-  if (ability.kind === "static" && (instruction.operation === "enter-tapped" || instruction.operation === "replacement-effect")) {
-    const lifeMatch = /pay (\d+) life.*enters tapped|enters tapped unless you pay (\d+) life/i.exec(st);
+  if (
+    ability.kind === "static" &&
+    (instruction.operation === "enter-tapped" || instruction.operation === "replacement-effect")
+  ) {
+    const lifeMatch = /pay (\d+) life.*enters tapped|enters tapped unless you pay (\d+) life/i.exec(
+      st,
+    );
     if (lifeMatch) {
       const amount = Number(lifeMatch[1] ?? lifeMatch[2]);
       return {
@@ -211,7 +319,12 @@ function compileEntryReplacement(ability: GenericAbility, instruction: GenericIn
           selector: { kind: "source-object" as const },
           incoming: "any" as const,
           result: "tapped-if-declined" as const,
-          choice: { kind: "may-pay-life" as const, amount, chooser: "entering-object-controller" as const, timing: "before-entry" as const },
+          choice: {
+            kind: "may-pay-life" as const,
+            amount,
+            chooser: "entering-object-controller" as const,
+            timing: "before-entry" as const,
+          },
           competingReplacements: "affected-controller-chooses" as const,
           reevaluateAfterEach: true as const,
         },
@@ -219,7 +332,8 @@ function compileEntryReplacement(ability: GenericAbility, instruction: GenericIn
     }
 
     if (/\benters(?: the battlefield)? tapped\b/i.test(st)) {
-      const isConditional = /\bunless\b|\bif you control\b|\breveal a\b|\byou may reveal\b|\bif you don't\b/i.test(st);
+      const isConditional =
+        /\bunless\b|\bif you control\b|\breveal a\b|\byou may reveal\b|\bif you don't\b/i.test(st);
       return {
         rules: ["614.1c", "614.5", "614.12", "616.1"],
         body: {
@@ -239,7 +353,10 @@ function compileEntryReplacement(ability: GenericAbility, instruction: GenericIn
   }
 
   // Case 2b: Effect-embedded enter-tapped (e.g. Farseek, Rampant Growth, Circuitous Route)
-  if (instruction.operation === "enter-tapped" && /\benters?(?: the battlefield)? tapped\b/i.test(st)) {
+  if (
+    instruction.operation === "enter-tapped" &&
+    /\benters?(?: the battlefield)? tapped\b/i.test(st)
+  ) {
     return {
       rules: ["614.1c", "614.12"],
       body: {
@@ -272,7 +389,10 @@ function compileEntryReplacement(ability: GenericAbility, instruction: GenericIn
   }
 
   // Case 2d: Enter-as-a-copy replacement (Clones, Vesuva, Echoing Deeps, etc.)
-  if (instruction.operation === "replacement-effect" && /\benters?(?: the battlefield)? as a copy of\b/i.test(st)) {
+  if (
+    instruction.operation === "replacement-effect" &&
+    /\benters?(?: the battlefield)? as a copy of\b/i.test(st)
+  ) {
     return {
       rules: ["614.1c", "707.2", "707.5"],
       body: {
@@ -284,7 +404,10 @@ function compileEntryReplacement(ability: GenericAbility, instruction: GenericIn
   }
 
   // Case 2e: Draw replacement effect (Abundance, Sylvan Library, Dredge, etc.)
-  if (instruction.operation === "replacement-effect" && /\bif (?:you|a player|an opponent) would draw\b.*\binstead\b/i.test(st)) {
+  if (
+    instruction.operation === "replacement-effect" &&
+    /\bif (?:you|a player|an opponent) would draw\b.*\binstead\b/i.test(st)
+  ) {
     return {
       rules: ["614.1a", "614.6", "121.6"],
       body: {
@@ -469,7 +592,11 @@ function compileEntryReplacement(ability: GenericAbility, instruction: GenericIn
   // Case 4: General structured replacement effects (spell-copy amplification, zone/exile replacements,
   // entry choices, Room door unlock-on-entry, and legacy @1-@11 continuous rule modifications).
   if (instruction.operation === "replacement-effect") {
-    if (/\bif\s+you\s+would\s+copy\s+a\s+spell\b.*\b(?:additional\s+time|plus\s+an\s+additional)\b/i.test(st)) {
+    if (
+      /\bif\s+you\s+would\s+copy\s+a\s+spell\b.*\b(?:additional\s+time|plus\s+an\s+additional)\b/i.test(
+        st,
+      )
+    ) {
       return {
         rules: ["614.1a", "707.10"],
         body: {
@@ -479,7 +606,11 @@ function compileEntryReplacement(ability: GenericAbility, instruction: GenericIn
         },
       };
     }
-    if (/\bexile\s+(?:it|that\s+(?:card|permanent|spell)|this\s+(?:card|permanent|spell)|them)\s+instead\b/i.test(st)) {
+    if (
+      /\bexile\s+(?:it|that\s+(?:card|permanent|spell)|this\s+(?:card|permanent|spell)|them)\s+instead\b/i.test(
+        st,
+      )
+    ) {
       return {
         rules: ["614.1a", "614.6"],
         body: {
@@ -488,7 +619,11 @@ function compileEntryReplacement(ability: GenericAbility, instruction: GenericIn
         },
       };
     }
-    if (/\b(?:put|return)\s+(?:this\s+card|it)\s+(?:into|to)\s+(?:your|its\s+owner['’]s)\s+hand\s+instead\b/i.test(st)) {
+    if (
+      /\b(?:put|return)\s+(?:this\s+card|it)\s+(?:into|to)\s+(?:your|its\s+owner['’]s)\s+hand\s+instead\b/i.test(
+        st,
+      )
+    ) {
       return {
         rules: ["614.1a", "702.27a"],
         body: {
@@ -518,7 +653,9 @@ function compileEntryReplacement(ability: GenericAbility, instruction: GenericIn
       };
     }
     if (
-      /\b(?:no\s+maximum\s+hand\s+size|don't\s+lose\s+the\s+game|can't\s+gain\s+life|doesn't\s+untap|won't\s+untap|can't\s+be\s+removed|skip\s+your\s+draw\s+step|becomes?\s+unlocked\s+as\s+this|enters\s+(?:the\s+battlefield\s+)?unlocked|overload\s+cost\s+was\s+paid|change\s+"target"\s+in\s+its\s+text\s+to\s+"each"|unspent\s+[^.\n]*mana[^.\n]*(?:from\s+emptying|isn't\s+lost|doesn't\s+empty)|don't\s+lose\s+unspent\s+[^.\n]*mana|deck\s+can\s+have\s+any\s+number\s+of\s+cards\s+named|deck-construction\s+exception|instead)\b/i.test(st)
+      /\b(?:no\s+maximum\s+hand\s+size|don't\s+lose\s+the\s+game|can't\s+gain\s+life|doesn't\s+untap|won't\s+untap|can't\s+be\s+removed|skip\s+your\s+draw\s+step|becomes?\s+unlocked\s+as\s+this|enters\s+(?:the\s+battlefield\s+)?unlocked|overload\s+cost\s+was\s+paid|change\s+"target"\s+in\s+its\s+text\s+to\s+"each"|unspent\s+[^.\n]*mana[^.\n]*(?:from\s+emptying|isn't\s+lost|doesn't\s+empty)|don't\s+lose\s+unspent\s+[^.\n]*mana|deck\s+can\s+have\s+any\s+number\s+of\s+cards\s+named|deck-construction\s+exception|instead)\b/i.test(
+        st,
+      )
     ) {
       return {
         rules: ability.ruleNumbers.length > 0 ? ability.ruleNumbers : ["614.1"],
@@ -533,8 +670,27 @@ function compileEntryReplacement(ability: GenericAbility, instruction: GenericIn
 }
 
 function normalizeClauseTokens(text: string): Set<string> {
-  const stop = new Set(["a", "an", "the", "you", "your", "to", "of", "and", "or", "in", "on", "that", "it", "this"]);
-  const words = text.toLowerCase().replace(/[^a-z0-9+/\s-]+/g, " ").split(/\s+/).filter((w) => w.length >= 2 && !stop.has(w));
+  const stop = new Set([
+    "a",
+    "an",
+    "the",
+    "you",
+    "your",
+    "to",
+    "of",
+    "and",
+    "or",
+    "in",
+    "on",
+    "that",
+    "it",
+    "this",
+  ]);
+  const words = text
+    .toLowerCase()
+    .replace(/[^a-z0-9+/\s-]+/g, " ")
+    .split(/\s+/)
+    .filter((w) => w.length >= 2 && !stop.has(w));
   return new Set(words);
 }
 
@@ -544,15 +700,28 @@ function compileModalFromLines(ability: GenericAbility, faceLines: Face["ability
     .filter((text) => /^•\s+/.test(text));
   if (!modeLines.length) return null;
 
-  const headerLine = ability.origin.lineIndexes
-    .map((idx) => faceLines.find((l) => l.lineIndex === idx)?.text ?? "")
-    .find((text) => /\bchoose\b/i.test(text)) ?? "";
-  const minimum = /\bchoose one or both\b|\bchoose one or more\b|\bchoose one\b/i.test(headerLine) ? 1 : /\bchoose two\b/i.test(headerLine) ? 2 : 1;
-  const maximum = /\bchoose one or both\b/i.test(headerLine) ? modeLines.length : /\bchoose one or more\b/i.test(headerLine) ? modeLines.length : /\bchoose two\b/i.test(headerLine) ? 2 : 1;
+  const headerLine =
+    ability.origin.lineIndexes
+      .map((idx) => faceLines.find((l) => l.lineIndex === idx)?.text ?? "")
+      .find((text) => /\bchoose\b/i.test(text)) ?? "";
+  const minimum = /\bchoose one or both\b|\bchoose one or more\b|\bchoose one\b/i.test(headerLine)
+    ? 1
+    : /\bchoose two\b/i.test(headerLine)
+      ? 2
+      : 1;
+  const maximum = /\bchoose one or both\b/i.test(headerLine)
+    ? modeLines.length
+    : /\bchoose one or more\b/i.test(headerLine)
+      ? modeLines.length
+      : /\bchoose two\b/i.test(headerLine)
+        ? 2
+        : 1;
   const repeat = /\bmore than once\b/i.test(headerLine);
 
   const nonChoice = ability.instructions.filter((item) => item.operation !== "choice");
-  const modeTokens = modeLines.map((line) => normalizeClauseTokens(line.replace(/^•\s+(?:\+\s+\{[^}]+\}\s+—\s+)?/, "")));
+  const modeTokens = modeLines.map((line) =>
+    normalizeClauseTokens(line.replace(/^•\s+(?:\+\s+\{[^}]+\}\s+—\s+)?/, "")),
+  );
   const assignedClauses: string[][] = modeLines.map(() => []);
   const assignedTargets: Set<string>[] = modeLines.map(() => new Set<string>());
 
@@ -590,17 +759,24 @@ function compileModalFromLines(ability: GenericAbility, faceLines: Face["ability
     }
   }
 
-  const modes = projectModalModes(modeLines.map((sourceLine, index) => ({
-    id: `mode-${index + 1}`,
-    sourceLine,
-    clauses: assignedClauses[index],
-    targets: [...assignedTargets[index]],
-  })));
+  const modes = projectModalModes(
+    modeLines.map((sourceLine, index) => ({
+      id: `mode-${index + 1}`,
+      sourceLine,
+      clauses: assignedClauses[index],
+      targets: [...assignedTargets[index]],
+    })),
+  );
   return {
     rules: ["603.3c", "700.2", "700.2b", "700.2c", "700.2h"],
     body: {
       kind: "modal" as const,
-      choose: { minimum, maximum, repeat, timing: ability.kind === "spell" ? "cast-spell" : "put-trigger-on-stack" },
+      choose: {
+        minimum,
+        maximum,
+        repeat,
+        timing: ability.kind === "spell" ? "cast-spell" : "put-trigger-on-stack",
+      },
       modes,
     },
   };
@@ -609,7 +785,10 @@ function compileModalFromLines(ability: GenericAbility, faceLines: Face["ability
 function compileCostReduction(ability: GenericAbility, instruction: GenericInstruction) {
   if (instruction.operation !== "cost-reduction") return null;
   const st = instruction.statement;
-  const spellQuery = ability.queries.find((q) => instruction.queryKeys.includes(q.queryKey) && q.kind === "objects") ?? null;
+  const spellQuery =
+    ability.queries.find(
+      (q) => instruction.queryKeys.includes(q.queryKey) && q.kind === "objects",
+    ) ?? null;
   const braceMatch = /\{(\d+)\}\s+less/i.exec(st);
   const digitMatch = /\bcosts?\s+(\d+)\s+less\b/i.exec(st);
   const wordMatch = /\bcosts?\s+(one|two|three|four)\s+less\b/i.exec(st);
@@ -624,8 +803,10 @@ function compileCostReduction(ability: GenericAbility, instruction: GenericInstr
           ? null
           : 1;
 
-  const isSelfOnly = /\bthis (?:spell|ability) costs?\b|\bcast this spell\b|\bactivate this ability\b|\bundaunted\b/i.test(st)
-    || spellQuery?.selection === "source";
+  const isSelfOnly =
+    /\bthis (?:spell|ability) costs?\b|\bcast this spell\b|\bactivate this ability\b|\bundaunted\b/i.test(
+      st,
+    ) || spellQuery?.selection === "source";
 
   return {
     rules: ["118.7", "118.7a", "601.2f"],
@@ -640,9 +821,15 @@ function compileCostReduction(ability: GenericAbility, instruction: GenericInstr
   };
 }
 
-function compileGrantLandTypes(ability: GenericAbility, instruction: GenericInstruction, faceLines: Face["abilityLines"]) {
+function compileGrantLandTypes(
+  ability: GenericAbility,
+  instruction: GenericInstruction,
+  faceLines: Face["abilityLines"],
+) {
   if (instruction.operation !== "grant-land-types") return null;
-  const lineText = ability.origin.lineIndexes.map((idx) => faceLines.find((l) => l.lineIndex === idx)?.text ?? "").join(" ");
+  const lineText = ability.origin.lineIndexes
+    .map((idx) => faceLines.find((l) => l.lineIndex === idx)?.text ?? "")
+    .join(" ");
   const st = `${instruction.statement} ${lineText}`;
   const allBasic = /\bevery basic land type\b|\ball basic land types\b/i.test(st);
   const allNonbasic = /\bevery nonbasic land type\b/i.test(st);
@@ -650,7 +837,9 @@ function compileGrantLandTypes(ability: GenericAbility, instruction: GenericInst
     ? ["Plains", "Island", "Swamp", "Mountain", "Forest"]
     : allNonbasic
       ? ["nonbasic-land-types"]
-      : ["Plains", "Island", "Swamp", "Mountain", "Forest"].filter((t) => new RegExp(`\\b${t}s?\\b`, "i").test(st));
+      : ["Plains", "Island", "Swamp", "Mountain", "Forest"].filter((t) =>
+          new RegExp(`\\b${t}s?\\b`, "i").test(st),
+        );
   const preserveExisting = /\bin addition to\b/i.test(st);
   const scope = /\blands you control\b/i.test(st)
     ? ("lands-you-control" as const)
@@ -674,7 +863,9 @@ function compileGrantLandTypes(ability: GenericAbility, instruction: GenericInst
 function compileAlternativeCost(ability: GenericAbility, instruction: GenericInstruction) {
   if (instruction.operation !== "alternative-cost") return null;
   const st = instruction.statement.replace(/[\u2018\u2019]/g, "'");
-  const spellQuery = ability.queries.find((q) => instruction.queryKeys.includes(q.queryKey) && q.kind === "objects");
+  const spellQuery = ability.queries.find(
+    (q) => instruction.queryKeys.includes(q.queryKey) && q.kind === "objects",
+  );
   if (/pay life equal to (?:its|the spell's) mana value/i.test(st) && spellQuery) {
     return {
       rules: ["118.9", "118.9a", "118.9c", "118.9d", "601.2b", "601.2f"],
@@ -701,7 +892,9 @@ function compileAlternativeCost(ability: GenericAbility, instruction: GenericIns
     };
   }
   if (
-    /rather than (?:pay(?:ing)? )?(?:this (?:spell|card)'s|its|the) mana cost|without paying (?:its|their|the) mana cost|\balternative cost\b|\b(?:escape|flashback|overload|mutate|impending|dash|plot|foretell|spectacle|madness|miracle|prototype|bestow|cleave|evoke)\b/i.test(st)
+    /rather than (?:pay(?:ing)? )?(?:this (?:spell|card)'s|its|the) mana cost|without paying (?:its|their|the) mana cost|\balternative cost\b|\b(?:escape|flashback|overload|mutate|impending|dash|plot|foretell|spectacle|madness|miracle|prototype|bestow|cleave|evoke)\b/i.test(
+      st,
+    )
   ) {
     return {
       rules: ["118.9", "118.9a", "601.2b", "601.2f"],
@@ -732,7 +925,10 @@ function compileGeneralChoice(ability: GenericAbility, instruction: GenericInstr
   }
 
   // Intrinsic keyword statement occasionally placed under choice operation
-  const kwMatch = /\b(?:this creature|this source|it) has (deathtouch|defender|double strike|first strike|flash|flying|haste|hexproof|indestructible|lifelink|menace|reach|shroud|trample|vigilance|ward)\b/i.exec(st);
+  const kwMatch =
+    /\b(?:this creature|this source|it) has (deathtouch|defender|double strike|first strike|flash|flying|haste|hexproof|indestructible|lifelink|menace|reach|shroud|trample|vigilance|ward)\b/i.exec(
+      st,
+    );
   if (kwMatch) {
     return {
       rules: ["113.10", "702.1"],
@@ -820,7 +1016,9 @@ function compileGeneralChoice(ability: GenericAbility, instruction: GenericInstr
     };
   }
 
-  if (/\brecord\s+the\s+chosen\b|\bchosen\s+(?:card\s+type|creature\s+type|color|name)\b/i.test(st)) {
+  if (
+    /\brecord\s+the\s+chosen\b|\bchosen\s+(?:card\s+type|creature\s+type|color|name)\b/i.test(st)
+  ) {
     return {
       rules: ability.ruleNumbers.length > 0 ? ability.ruleNumbers : ["607.2d"],
       body: {
@@ -846,9 +1044,12 @@ function compileGeneralChoice(ability: GenericAbility, instruction: GenericInstr
 
 function compileKeywordGrant(ability: GenericAbility, instruction: GenericInstruction) {
   if (instruction.operation !== "grant-keyword") return null;
-  const inferredKw = instruction.keyword
-    ?? /\b(?:have|has|gain|gains)\s+(deathtouch|defender|double strike|first strike|flash|flying|haste|hexproof|indestructible|lifelink|menace|reach|shroud|trample|vigilance|ward)\b/i.exec(instruction.statement)?.[1]?.toLowerCase()
-    ?? null;
+  const inferredKw =
+    instruction.keyword ??
+    /\b(?:have|has|gain|gains)\s+(deathtouch|defender|double strike|first strike|flash|flying|haste|hexproof|indestructible|lifelink|menace|reach|shroud|trample|vigilance|ward)\b/i
+      .exec(instruction.statement)?.[1]
+      ?.toLowerCase() ??
+    null;
   if (!inferredKw) return null;
   const finiteResolutionDurations = new Set([
     "end-of-turn",
@@ -858,14 +1059,26 @@ function compileKeywordGrant(ability: GenericAbility, instruction: GenericInstru
   ]);
   const isFiniteDuration = finiteResolutionDurations.has(instruction.duration);
   const duration = isFiniteDuration
-    ? (instruction.duration as "end-of-turn" | "until-end-of-next-turn" | "end-of-combat" | "until-your-next-turn")
-    : ability.kind === "static" || ["while-source-battlefield", "while-attached", "indefinite", "as-long-as", "until-leaves", "permanent", "intrinsic", "static"].includes(instruction.duration)
+    ? (instruction.duration as
+        "end-of-turn" | "until-end-of-next-turn" | "end-of-combat" | "until-your-next-turn")
+    : ability.kind === "static" ||
+        [
+          "while-source-battlefield",
+          "while-attached",
+          "indefinite",
+          "as-long-as",
+          "until-leaves",
+          "permanent",
+          "intrinsic",
+          "static",
+        ].includes(instruction.duration)
       ? ("while-source-battlefield" as const)
       : null;
   if (!duration) return null;
 
   const targetQueryKey = instruction.queryKeys.find((k) =>
-    ability.queries.some((q) => q.queryKey === k && q.kind === "objects"));
+    ability.queries.some((q) => q.queryKey === k && q.kind === "objects"),
+  );
   const recipient = targetQueryKey
     ? { kind: "query" as const, queryKey: targetQueryKey }
     : { kind: "source-object" as const };
@@ -884,19 +1097,36 @@ function compileKeywordGrant(ability: GenericAbility, instruction: GenericInstru
 function compileLinkedExileCopy(ability: GenericAbility, instruction: GenericInstruction) {
   if (instruction.operation !== "copy-token") return null;
   const hasExile = ability.instructions.some((c) => c.operation === "exile-linked");
-  const targetQuery = ability.queries.find((q) => instruction.queryKeys.includes(q.queryKey) && q.kind === "objects" && q.selection === "target");
+  const targetQuery = ability.queries.find(
+    (q) =>
+      instruction.queryKeys.includes(q.queryKey) &&
+      q.kind === "objects" &&
+      q.selection === "target",
+  );
   if (!hasExile || !targetQuery) return null;
   return {
     rules: ["603.3d", "608.2b", "707.2"],
     body: {
       kind: "linked-exile-copy" as const,
-      target: { queryKey: targetQuery.queryKey, minimum: 0, maximum: 1, timing: "put-trigger-on-stack" as const },
-      resolution: { requireLegalTarget: true as const, order: ["exile-target", "copy-exiled-card"] as const, noTarget: "no-copy" as const },
+      target: {
+        queryKey: targetQuery.queryKey,
+        minimum: 0,
+        maximum: 1,
+        timing: "put-trigger-on-stack" as const,
+      },
+      resolution: {
+        requireLegalTarget: true as const,
+        order: ["exile-target", "copy-exiled-card"] as const,
+        noTarget: "no-copy" as const,
+      },
     },
   };
 }
 
-function compileCastHistoryCondition(_ability: GenericAbility, condition: GenericAbility["conditions"][number]) {
+function compileCastHistoryCondition(
+  _ability: GenericAbility,
+  condition: GenericAbility["conditions"][number],
+) {
   if (condition.kind !== "intervening-if") return null;
   if (/\bwas cast\b/i.test(condition.statement)) {
     return {
@@ -919,35 +1149,56 @@ function compileCastHistoryCondition(_ability: GenericAbility, condition: Generi
   };
 }
 
-function v1LineKind(line: string, typeLine: string): IntrinsicFacts["faces"][number]["abilityLines"][number]["kind"] {
+function v1LineKind(
+  line: string,
+  typeLine: string,
+): IntrinsicFacts["faces"][number]["abilityLines"][number]["kind"] {
   if (
-    /rather than pay|without paying|alternative cost/i.test(line)
-    || /^(?:Bestow|Cleave|Dash|Disturb|Escape|Evoke|Flashback|Foretell|Madness|Miracle|Mutate|Overload|Plot|Prototype|Spectacle)\b/i.test(line)
-  ) return "alternative-cost";
+    /rather than pay|without paying|alternative cost/i.test(line) ||
+    /^(?:Bestow|Cleave|Dash|Disturb|Escape|Evoke|Flashback|Foretell|Madness|Miracle|Mutate|Overload|Plot|Prototype|Spectacle)\b/i.test(
+      line,
+    )
+  )
+    return "alternative-cost";
   if (/^(?:[^\n—:]+\s+—\s+)?(?:When|Whenever|At)\b/i.test(line)) return "triggered";
   if (
-    /:/.test(line)
-    || /^(?:Cycling|[A-Za-z]+cycling|Channel|Crew|Equip|Forecast|Level up|Ninjutsu|Reconfigure|Reinforce|Scavenge|Transmute|Unearth)\b/i.test(line)
-  ) return "activated";
+    /:/.test(line) ||
+    /^(?:Cycling|[A-Za-z]+cycling|Channel|Crew|Equip|Forecast|Level up|Ninjutsu|Reconfigure|Reinforce|Scavenge|Transmute|Unearth)\b/i.test(
+      line,
+    )
+  )
+    return "activated";
   if (/\b(Instant|Sorcery)\b/.test(typeLine)) return "spell";
   return "static";
 }
 
-function v12LineKind(line: string, typeLine: string): "static" | "triggered" | "activated" | "spell" | "alternative-cost" {
+function v12LineKind(
+  line: string,
+  typeLine: string,
+): "static" | "triggered" | "activated" | "spell" | "alternative-cost" {
   const trimmed = line.trim();
   if (
-    /rather than pay|without paying|alternative cost/i.test(trimmed)
-    || /^(?:Bestow|Cleave|Dash|Disturb|Escape|Evoke|Flashback|Foretell|Madness|Miracle|Mutate|Overload|Plot|Prototype|Spectacle)\b/i.test(trimmed)
-  ) return "alternative-cost";
+    /rather than pay|without paying|alternative cost/i.test(trimmed) ||
+    /^(?:Bestow|Cleave|Dash|Disturb|Escape|Evoke|Flashback|Foretell|Madness|Miracle|Mutate|Overload|Plot|Prototype|Spectacle)\b/i.test(
+      trimmed,
+    )
+  )
+    return "alternative-cost";
   if (/^•\s+/.test(trimmed)) return /\b(Instant|Sorcery)\b/.test(typeLine) ? "spell" : "static";
   if (/^\[[+-]?\d+\]:/.test(trimmed)) return "activated";
   if (/^(?:[^\n—:]+\s+—\s+)?(?:When|Whenever|At)\b/i.test(trimmed)) return "triggered";
-  const outer = trimmed.replace(/\([^()]*\)/g, " ").replace(/"[^"]*"/g, " ").replace(/“[^”]*”/g, " ");
+  const outer = trimmed
+    .replace(/\([^()]*\)/g, " ")
+    .replace(/"[^"]*"/g, " ")
+    .replace(/“[^”]*”/g, " ");
   if (/^(?:As |If [^.\n]+ would )/i.test(trimmed) && !/:/.test(outer)) return "static";
   if (
-    /:/.test(outer)
-    || /^(?:Cycling|[A-Za-z]+cycling|Channel|Crew|Equip|Forecast|Level up|Ninjutsu|Reconfigure|Reinforce|Scavenge|Transmute|Unearth)\b/i.test(trimmed)
-  ) return "activated";
+    /:/.test(outer) ||
+    /^(?:Cycling|[A-Za-z]+cycling|Channel|Crew|Equip|Forecast|Level up|Ninjutsu|Reconfigure|Reinforce|Scavenge|Transmute|Unearth)\b/i.test(
+      trimmed,
+    )
+  )
+    return "activated";
   if (/\b(Instant|Sorcery)\b/.test(typeLine)) return "spell";
   return "static";
 }
@@ -976,7 +1227,13 @@ function resolveFactsForReviewedCard(facts: IntrinsicFacts, card: CapabilityCard
  * Reuses v1 exact reviewed projections when present, and falls back to AST compilation
  * across any card profile without requiring hardcoded `profileHash` entries.
  */
-export function projectCardCapabilitiesV2({ facts, card }: { facts: IntrinsicFacts; card: CapabilityCard }) {
+export function projectCardCapabilitiesV2({
+  facts,
+  card,
+}: {
+  facts: IntrinsicFacts;
+  card: CapabilityCard;
+}) {
   const verifiedFacts = resolveFactsForReviewedCard(facts, card);
   const base = projectCardCapabilities({ facts: verifiedFacts, card });
   const actions = projectFaceActionsV2(facts);
@@ -984,16 +1241,28 @@ export function projectCardCapabilitiesV2({ facts, card }: { facts: IntrinsicFac
   const parsed = genericDeclarationShape.safeParse(card.profile);
   if (!parsed.success) {
     // Handle legacy RuleAlignedIntrinsicProfile@2 static `grant-keyword` effects (e.g. Archon of Sun's Grace)
-    const legacyAbilities = (card.profile as { abilities?: Array<Record<string, unknown>> } | null)?.abilities;
+    const legacyAbilities = (card.profile as { abilities?: Array<Record<string, unknown>> } | null)
+      ?.abilities;
     if (Array.isArray(legacyAbilities)) {
-      const legacyExtra: Array<Record<string, unknown> & { evidence: (typeof base.expressions)[number]["evidence"] }> = [];
+      const legacyExtra: Array<
+        Record<string, unknown> & { evidence: (typeof base.expressions)[number]["evidence"] }
+      > = [];
       const legacyCoverage = [...base.coverage];
       for (const [abilityIndex, ability] of legacyAbilities.entries()) {
-        const effect = ability?.effect as { kind?: string; keyword?: string; objects?: unknown } | undefined;
+        const effect = ability?.effect as
+          { kind?: string; keyword?: string; objects?: unknown } | undefined;
         const origin = base.abilities[abilityIndex];
-        if (!origin || ability?.kind !== "static" || effect?.kind !== "grant-keyword" || typeof effect.keyword !== "string") continue;
+        if (
+          !origin ||
+          ability?.kind !== "static" ||
+          effect?.kind !== "grant-keyword" ||
+          typeof effect.keyword !== "string"
+        )
+          continue;
         const locator = `${origin.pointer}/effect`;
-        const covIdx = legacyCoverage.findIndex((c) => c.evidence.locator === locator && c.status === "unprojected");
+        const covIdx = legacyCoverage.findIndex(
+          (c) => c.evidence.locator === locator && c.status === "unprojected",
+        );
         if (covIdx >= 0) {
           const evidence = legacyCoverage[covIdx].evidence;
           legacyExtra.push({
@@ -1020,10 +1289,19 @@ export function projectCardCapabilitiesV2({ facts, card }: { facts: IntrinsicFac
   }
 
   const existingByLocator = new Set(base.expressions.map((e) => e.evidence.locator));
-  const extraExpressions: Array<Record<string, unknown> & { evidence: (typeof base.expressions)[number]["evidence"]; grantedAbilityId?: string }> = [];
+  const extraExpressions: Array<
+    Record<string, unknown> & {
+      evidence: (typeof base.expressions)[number]["evidence"];
+      grantedAbilityId?: string;
+    }
+  > = [];
   const nextCoverage = [...base.coverage];
 
-  const markProjected = (locator: string, kind: string, evidence: (typeof base.expressions)[number]["evidence"]) => {
+  const markProjected = (
+    locator: string,
+    kind: string,
+    evidence: (typeof base.expressions)[number]["evidence"],
+  ) => {
     let found = false;
     for (let i = 0; i < nextCoverage.length; i += 1) {
       if (nextCoverage[i].evidence.locator === locator) {
@@ -1048,19 +1326,35 @@ export function projectCardCapabilitiesV2({ facts, card }: { facts: IntrinsicFac
       if (existingByLocator.has(locator)) continue;
 
       const compiled =
-        compileEntryReplacement(ability, instruction, face.abilityLines)
-        ?? (instruction.operation === "choice" ? (compileModalFromLines(ability, face.abilityLines) ?? compileGeneralChoice(ability, instruction)) : null)
-        ?? compileCostReduction(ability, instruction)
-        ?? compileGrantLandTypes(ability, instruction, face.abilityLines)
-        ?? compileAlternativeCost(ability, instruction)
-        ?? compileKeywordGrant(ability, instruction)
-        ?? compileLinkedExileCopy(ability, instruction)
-        ?? (ability.kind === "static" && instruction.operation === "change-characteristics" && instruction.queryKeys.length === 1
+        compileEntryReplacement(ability, instruction, face.abilityLines) ??
+        (instruction.operation === "choice"
+          ? (compileModalFromLines(ability, face.abilityLines) ??
+            compileGeneralChoice(ability, instruction))
+          : null) ??
+        compileCostReduction(ability, instruction) ??
+        compileGrantLandTypes(ability, instruction, face.abilityLines) ??
+        compileAlternativeCost(ability, instruction) ??
+        compileKeywordGrant(ability, instruction) ??
+        compileLinkedExileCopy(ability, instruction) ??
+        (ability.kind === "static" &&
+        instruction.operation === "change-characteristics" &&
+        instruction.queryKeys.length === 1
           ? (() => {
-            const lineText = face.abilityLines.find((l) => l.lineIndex === ability.origin.lineIndexes[0])?.text ?? "";
-            const grant = projectQuotedManaGrant(lineText, instruction.statement, instruction.queryKeys[0]);
-            return grant ? { rules: ["113.10", "113.10a", "302.6", "605.1a", "605.3b", "611.3a", "611.3b"], body: grant } : null;
-          })()
+              const lineText =
+                face.abilityLines.find((l) => l.lineIndex === ability.origin.lineIndexes[0])
+                  ?.text ?? "";
+              const grant = projectQuotedManaGrant(
+                lineText,
+                instruction.statement,
+                instruction.queryKeys[0],
+              );
+              return grant
+                ? {
+                    rules: ["113.10", "113.10a", "302.6", "605.1a", "605.3b", "611.3a", "611.3b"],
+                    body: grant,
+                  }
+                : null;
+            })()
           : null);
 
       if (!compiled) continue;
@@ -1078,7 +1372,9 @@ export function projectCardCapabilitiesV2({ facts, card }: { facts: IntrinsicFac
       markProjected(locator, instruction.operation, evidence);
       extraExpressions.push({
         ...compiled.body,
-        ...(compiled.body.kind === "grant-ability" ? { grantedAbilityId: `grant:${hash({ definitionId: origin.definitionId, locator })}` } : {}),
+        ...(compiled.body.kind === "grant-ability"
+          ? { grantedAbilityId: `grant:${hash({ definitionId: origin.definitionId, locator })}` }
+          : {}),
         evidence,
       });
     }

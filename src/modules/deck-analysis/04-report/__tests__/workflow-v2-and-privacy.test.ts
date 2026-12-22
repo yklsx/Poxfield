@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { FORBIDDEN_PUBLIC_SUMMARY_KEYS } from "../../03-review-and-evaluation/handoff";
 import { runReviewEvaluationWorkflowV2 } from "../../03-review-and-evaluation";
-import { buildValidReviewPackage, createModule3Fixture } from "../../03-review-and-evaluation/__tests__/test-fixtures";
+import {
+  buildValidReviewPackage,
+  createModule3Fixture,
+} from "../../03-review-and-evaluation/__tests__/test-fixtures";
 import {
   REPORT_POLICY_V2,
   alignModule4Inputs,
@@ -48,7 +51,10 @@ describe("Module 4: REPORT_WORKFLOW_V2 declarative LangGraph execution & strict 
   });
 
   it("fails fast on upstream hash mismatch and rejects leaked internal keys in Markdown or handoff", async () => {
-    const { basic, advanced } = createModule3Fixture({ includeCombo: true, includeCardScores: true });
+    const { basic, advanced } = createModule3Fixture({
+      includeCombo: true,
+      includeCardScores: true,
+    });
     const { handoff: reviewHandoff } = await runReviewEvaluationWorkflowV2({
       basic,
       advanced,
@@ -68,8 +74,15 @@ describe("Module 4: REPORT_WORKFLOW_V2 declarative LangGraph execution & strict 
     ).toThrow(/snapshotHash mismatch/i);
 
     // Markdown containing forbidden internal key throws immediately (including S-21/R-40/R-41 internal keys).
-    for (const leakedKey of ["weightedAverage10", "candidateScore", "blindSpots", "reliabilityWeightedCredit"]) {
-      expect(() => assertMarkdownPrivacySafe(`Deck overview: ${leakedKey} = 0.78`)).toThrow(/privacy violation/i);
+    for (const leakedKey of [
+      "weightedAverage10",
+      "candidateScore",
+      "blindSpots",
+      "reliabilityWeightedCredit",
+    ]) {
+      expect(() => assertMarkdownPrivacySafe(`Deck overview: ${leakedKey} = 0.78`)).toThrow(
+        /privacy violation/i,
+      );
     }
 
     // M4-INPUT@1.1.0 rejects invalid deck construction & internal-vs-publicSummary mismatch.
@@ -97,13 +110,23 @@ describe("Module 4: REPORT_WORKFLOW_V2 declarative LangGraph execution & strict 
     ).toThrow(/mismatch between reviewHandoff\.internal and reviewHandoff\.publicSummary/i);
 
     // Cross-consistency mismatch between report and assistantPack fails at M4-HANDOFF (including confidence & combos).
-    const { handoff } = await runReportAndAssistantPackageWorkflowV2({ basic, advanced, reviewHandoff });
+    const { handoff } = await runReportAndAssistantPackageWorkflowV2({
+      basic,
+      advanced,
+      reviewHandoff,
+    });
     expect(handoff.nodeVersion).toBe("1.2.0");
     expect(handoff.report.nodeVersion).toBe("2.3.0");
     expect(handoff.assistantPack.nodeVersion).toBe("1.3.0");
-    const aligned = alignModule4Inputs({ basic, advanced, reviewHandoff, policy: REPORT_POLICY_V2 });
+    const aligned = alignModule4Inputs({
+      basic,
+      advanced,
+      reviewHandoff,
+      policy: REPORT_POLICY_V2,
+    });
     const alteredPack = structuredClone(handoff.assistantPack);
-    alteredPack.assessmentSummary.bracketFloor = alteredPack.assessmentSummary.bracketFloor === 5 ? 1 : 5;
+    alteredPack.assessmentSummary.bracketFloor =
+      alteredPack.assessmentSummary.bracketFloor === 5 ? 1 : 5;
     expect(() =>
       assembleModule4Handoff({
         alignedInput: aligned,
@@ -114,7 +137,8 @@ describe("Module 4: REPORT_WORKFLOW_V2 declarative LangGraph execution & strict 
     ).toThrow(/cross-consistency failure/i);
 
     const alteredConfPack = structuredClone(handoff.assistantPack);
-    alteredConfPack.assessmentSummary.confidenceScore = alteredConfPack.assessmentSummary.confidenceScore > 0.5 ? 0.1 : 0.9;
+    alteredConfPack.assessmentSummary.confidenceScore =
+      alteredConfPack.assessmentSummary.confidenceScore > 0.5 ? 0.1 : 0.9;
     expect(() =>
       assembleModule4Handoff({
         alignedInput: aligned,

@@ -25,8 +25,8 @@ const TABS: Array<{ id: ReportSectionTab; label: string }> = [
 
 const WHEEL_REDIRECT_DWELL_MS = 450;
 
-function pct(value: number|null): string {
-  return value===null?"unquantified":`${(value * 100).toFixed(1)}%`;
+function pct(value: number | null): string {
+  return value === null ? "unquantified" : `${(value * 100).toFixed(1)}%`;
 }
 
 function CardChip({
@@ -159,14 +159,14 @@ export default function AnalysisReportView({
 
   const filteredDirectory = cardFilter.trim()
     ? report.cardDirectory.filter((row) => {
-      const q = cardFilter.trim().toLowerCase();
-      return (
-        row.card.name.toLowerCase().includes(q)
-        || row.typeLine.toLowerCase().includes(q)
-        || row.roles.some((r) => r.toLowerCase().includes(q))
-        || row.categoryTags.some((t) => t.toLowerCase().includes(q))
-      );
-    })
+        const q = cardFilter.trim().toLowerCase();
+        return (
+          row.card.name.toLowerCase().includes(q) ||
+          row.typeLine.toLowerCase().includes(q) ||
+          row.roles.some((r) => r.toLowerCase().includes(q)) ||
+          row.categoryTags.some((t) => t.toLowerCase().includes(q))
+        );
+      })
     : report.cardDirectory;
 
   const chipProps = { onHoverCard, onSelectCard };
@@ -186,12 +186,16 @@ export default function AnalysisReportView({
           <div className="wb-report-kpi">
             <span>Power (Heuristic)</span>
             <strong>{power.pointEstimate.toFixed(2)}</strong>
-            <small>{power.interval.low.toFixed(2)}–{power.interval.high.toFixed(2)}</small>
+            <small>
+              {power.interval.low.toFixed(2)}–{power.interval.high.toFixed(2)}
+            </small>
           </div>
           <div className="wb-report-kpi">
             <span>Bracket</span>
             <strong>B{bracket.recommendedBracket}</strong>
-            <small>Floor B{bracket.floorBracket} · {bracket.gameChangerCount} GC</small>
+            <small>
+              Floor B{bracket.floorBracket} · {bracket.gameChangerCount} GC
+            </small>
           </div>
           <div className="wb-report-kpi">
             <span>Confidence</span>
@@ -200,7 +204,8 @@ export default function AnalysisReportView({
           </div>
         </div>
         <p className="wb-caption wb-report-hint">
-          Hover a card name to preview it on the left. Hover a category to highlight cards in the decklist; pause briefly on a category to scroll the decklist with your wheel.
+          Hover a card name to preview it on the left. Hover a category to highlight cards in the
+          decklist; pause briefly on a category to scroll the decklist with your wheel.
         </p>
       </header>
 
@@ -226,11 +231,15 @@ export default function AnalysisReportView({
             {power.rangeDrivers && (
               <div className="wb-report-range-drivers">
                 <p className="wb-caption">
-                  <strong>Upside ({power.pointEstimate.toFixed(2)}–{power.interval.high.toFixed(2)}):</strong>{" "}
+                  <strong>
+                    Upside ({power.pointEstimate.toFixed(2)}–{power.interval.high.toFixed(2)}):
+                  </strong>{" "}
                   {power.rangeDrivers.upside.map((d) => d.summary).join(" ")}
                 </p>
                 <p className="wb-caption">
-                  <strong>Downside ({power.interval.low.toFixed(2)}–{power.pointEstimate.toFixed(2)}):</strong>{" "}
+                  <strong>
+                    Downside ({power.interval.low.toFixed(2)}–{power.pointEstimate.toFixed(2)}):
+                  </strong>{" "}
                   {power.rangeDrivers.downside.map((d) => d.summary).join(" ")}
                 </p>
               </div>
@@ -238,7 +247,9 @@ export default function AnalysisReportView({
             {report.archetypeProfile.themeTags.length > 0 && (
               <div className="wb-report-tag-row">
                 {report.archetypeProfile.themeTags.map((tag) => (
-                  <span key={tag} className="wb-report-tag">{tag}</span>
+                  <span key={tag} className="wb-report-tag">
+                    {tag}
+                  </span>
                 ))}
               </div>
             )}
@@ -273,15 +284,22 @@ export default function AnalysisReportView({
                   {...groupProps}
                 />
                 <div className="wb-report-chip-list">
-                  {bracket.gameChangerCards.map((c) => <CardChip key={c.oracleId} card={c} {...chipProps} />)}
+                  {bracket.gameChangerCards.map((c) => (
+                    <CardChip key={c.oracleId} card={c} {...chipProps} />
+                  ))}
                 </div>
               </div>
             )}
             {bracket.hits.length === 0 ? (
-              <p className="wb-caption">No Game Changers, active 2-card combos, extra turns, or mass land denial detected.</p>
+              <p className="wb-caption">
+                No Game Changers, active 2-card combos, extra turns, or mass land denial detected.
+              </p>
             ) : (
               bracket.hits
-                .filter((hit) => hit.rule !== "game-changers-1-to-3" && hit.rule !== "game-changers-4-plus")
+                .filter(
+                  (hit) =>
+                    hit.rule !== "game-changers-1-to-3" && hit.rule !== "game-changers-4-plus",
+                )
                 .map((hit, idx) => (
                   <div key={`${hit.rule}:${idx}`} className="wb-report-group-block">
                     {hit.cards.length > 0 ? (
@@ -292,12 +310,16 @@ export default function AnalysisReportView({
                         {...groupProps}
                       />
                     ) : (
-                      <strong>{hit.rule} (Floor &gt;= B{hit.minimumBracket})</strong>
+                      <strong>
+                        {hit.rule} (Floor &gt;= B{hit.minimumBracket})
+                      </strong>
                     )}
                     <p className="wb-caption">{hit.description}</p>
                     {hit.cards.length > 0 && hit.rule !== "cedh-metagame-profile" && (
                       <div className="wb-report-chip-list">
-                        {hit.cards.map((c) => <CardChip key={c.oracleId} card={c} {...chipProps} />)}
+                        {hit.cards.map((c) => (
+                          <CardChip key={c.oracleId} card={c} {...chipProps} />
+                        ))}
                       </div>
                     )}
                   </div>
@@ -306,7 +328,9 @@ export default function AnalysisReportView({
           </section>
 
           <section className="wb-report-block">
-            <h3>Play Experience / Table Friction ({report.playExperienceProfile.overallFrictionTier})</h3>
+            <h3>
+              Play Experience / Table Friction ({report.playExperienceProfile.overallFrictionTier})
+            </h3>
             <p className="wb-caption">{report.playExperienceProfile.disclaimer}</p>
             {report.playExperienceProfile.categories.length === 0 ? (
               <p className="wb-caption">No high-friction table categories detected.</p>
@@ -321,7 +345,9 @@ export default function AnalysisReportView({
                     {...groupProps}
                   />
                   <div className="wb-report-chip-list">
-                    {cat.cards.map((c) => <CardChip key={c.oracleId} card={c} {...chipProps} />)}
+                    {cat.cards.map((c) => (
+                      <CardChip key={c.oracleId} card={c} {...chipProps} />
+                    ))}
                   </div>
                 </div>
               ))
@@ -333,22 +359,36 @@ export default function AnalysisReportView({
       {section === "mana" && (
         <div className="wb-report-section">
           <section className="wb-report-block">
-            <h3>Opening Hand &amp; Mulligan Odds ({oh.totalLandSources}/{oh.librarySize})</h3>
+            <h3>
+              Opening Hand &amp; Mulligan Odds ({oh.totalLandSources}/{oh.librarySize})
+            </h3>
             <div className="wb-report-stat-strip">
-              <span>0–1 Lands: <strong>{pct(oh.landBuckets.zeroToOne)}</strong></span>
-              <span>2–4 Lands: <strong>{pct(oh.landBuckets.twoToFour)}</strong></span>
-              <span>5+ Lands: <strong>{pct(oh.landBuckets.fivePlus)}</strong></span>
+              <span>
+                0–1 Lands: <strong>{pct(oh.landBuckets.zeroToOne)}</strong>
+              </span>
+              <span>
+                2–4 Lands: <strong>{pct(oh.landBuckets.twoToFour)}</strong>
+              </span>
+              <span>
+                5+ Lands: <strong>{pct(oh.landBuckets.fivePlus)}</strong>
+              </span>
             </div>
             <table className="wb-report-table">
               <thead>
-                <tr><th>Condition</th><th>7-Card</th><th>1 Free Mull</th></tr>
+                <tr>
+                  <th>Condition</th>
+                  <th>7-Card</th>
+                  <th>1 Free Mull</th>
+                </tr>
               </thead>
               <tbody>
                 {oh.keepableHandProbabilities.map((row) => (
                   <tr key={row.metric}>
                     <td>{row.label}</td>
                     <td>{pct(row.raw7CardProbability)}</td>
-                    <td><strong>{pct(row.withFreeMulliganProbability)}</strong></td>
+                    <td>
+                      <strong>{pct(row.withFreeMulliganProbability)}</strong>
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -356,10 +396,17 @@ export default function AnalysisReportView({
           </section>
 
           <section className="wb-report-block">
-            <h3>Expected Mana &amp; Spell Velocity (Avg Cast Turn T{vel.weightedAverageCastableTurn.toFixed(2)})</h3>
+            <h3>
+              Expected Mana &amp; Spell Velocity (Avg Cast Turn T
+              {vel.weightedAverageCastableTurn.toFixed(2)})
+            </h3>
             <table className="wb-report-table">
               <thead>
-                <tr><th>Turn</th><th>Exp. Mana</th><th>Castable Spells</th></tr>
+                <tr>
+                  <th>Turn</th>
+                  <th>Exp. Mana</th>
+                  <th>Castable Spells</th>
+                </tr>
               </thead>
               <tbody>
                 {oh.expectedManaTimeline.slice(0, 5).map((m, idx) => {
@@ -367,7 +414,10 @@ export default function AnalysisReportView({
                   return (
                     <tr key={m.turn}>
                       <td>T{m.turn}</td>
-                      <td><strong>{m.expectedTotalMana.toFixed(2)}</strong> ({m.expectedLands.toFixed(1)}L +{m.expectedFastManaBonus.toFixed(1)})</td>
+                      <td>
+                        <strong>{m.expectedTotalMana.toFixed(2)}</strong> (
+                        {m.expectedLands.toFixed(1)}L +{m.expectedFastManaBonus.toFixed(1)})
+                      </td>
                       <td>{v ? `${v.castableSpellCount} (${pct(v.castableShare)})` : "-"}</td>
                     </tr>
                   );
@@ -382,7 +432,8 @@ export default function AnalysisReportView({
               <div key={cmd.card.oracleId} className="wb-report-row">
                 <CardChip card={cmd.card} suffix={`T${cmd.targetTurn}`} {...chipProps} />
                 <span className="wb-caption">
-                  On curve <strong>{pct(cmd.onCurveProbability)}</strong> · T+1 {pct(cmd.byTurnPlus1Probability)}
+                  On curve <strong>{pct(cmd.onCurveProbability)}</strong> · T+1{" "}
+                  {pct(cmd.byTurnPlus1Probability)}
                 </span>
               </div>
             ))}
@@ -399,7 +450,9 @@ export default function AnalysisReportView({
                   {...groupProps}
                 />
                 <div className="wb-report-chip-list">
-                  {mana.accelerationProfile.fastManaCards.map((c) => <CardChip key={c.oracleId} card={c} {...chipProps} />)}
+                  {mana.accelerationProfile.fastManaCards.map((c) => (
+                    <CardChip key={c.oracleId} card={c} {...chipProps} />
+                  ))}
                 </div>
               </div>
             )}
@@ -412,7 +465,9 @@ export default function AnalysisReportView({
                   {...groupProps}
                 />
                 <div className="wb-report-chip-list">
-                  {mana.landSummary.alwaysTappedLandCards.map((c) => <CardChip key={c.oracleId} card={c} {...chipProps} />)}
+                  {mana.landSummary.alwaysTappedLandCards.map((c) => (
+                    <CardChip key={c.oracleId} card={c} {...chipProps} />
+                  ))}
                 </div>
               </div>
             )}
@@ -426,7 +481,12 @@ export default function AnalysisReportView({
                 />
                 <div className="wb-report-chip-list">
                   {mana.castabilityBottlenecks.map((b) => (
-                    <CardChip key={b.card.oracleId} card={b.card} suffix={pct(b.producerAwareOnCurve)} {...chipProps} />
+                    <CardChip
+                      key={b.card.oracleId}
+                      card={b.card}
+                      suffix={pct(b.producerAwareOnCurve)}
+                      {...chipProps}
+                    />
                   ))}
                 </div>
               </div>
@@ -481,7 +541,9 @@ export default function AnalysisReportView({
                   {...groupProps}
                 />
                 <div className="wb-report-chip-list">
-                  {sub.cards.map((c) => <CardChip key={c.oracleId} card={c} {...chipProps} />)}
+                  {sub.cards.map((c) => (
+                    <CardChip key={c.oracleId} card={c} {...chipProps} />
+                  ))}
                 </div>
               </div>
             ))}
@@ -491,13 +553,22 @@ export default function AnalysisReportView({
             <GroupTrigger
               groupId="role:flexible-tutors"
               label="Flexible Tutors"
-              oracleIds={roles.tutorsAndRecursion.searchPools.filter((s) => s.isFlexibleTutor).map((s) => s.card.oracleId)}
+              oracleIds={roles.tutorsAndRecursion.searchPools
+                .filter((s) => s.isFlexibleTutor)
+                .map((s) => s.card.oracleId)}
               {...groupProps}
             />
             <div className="wb-report-chip-list">
-              {roles.tutorsAndRecursion.searchPools.filter((s) => s.isFlexibleTutor).map((s) => (
-                <CardChip key={s.card.oracleId} card={s.card} suffix={formatTutorTargets(s.targetCount)} {...chipProps} />
-              ))}
+              {roles.tutorsAndRecursion.searchPools
+                .filter((s) => s.isFlexibleTutor)
+                .map((s) => (
+                  <CardChip
+                    key={s.card.oracleId}
+                    card={s.card}
+                    suffix={formatTutorTargets(s.targetCount)}
+                    {...chipProps}
+                  />
+                ))}
             </div>
           </section>
 
@@ -527,13 +598,19 @@ export default function AnalysisReportView({
               <div key={path.claimId} className="wb-report-group-block">
                 <GroupTrigger
                   groupId={`plan:${path.claimId}`}
-                  label={path.feasibility.turn7JointProbability===null?"Conditional setup; route timing unquantified":`${path.feasibility.status} · Typical ${path.feasibility.typicalViableTurn ? `T${path.feasibility.typicalViableTurn}` : "Late"} (T7 ${pct(path.feasibility.turn7JointProbability)})`}
+                  label={
+                    path.feasibility.turn7JointProbability === null
+                      ? "Conditional setup; route timing unquantified"
+                      : `${path.feasibility.status} · Typical ${path.feasibility.typicalViableTurn ? `T${path.feasibility.typicalViableTurn}` : "Late"} (T7 ${pct(path.feasibility.turn7JointProbability)})`
+                  }
                   oracleIds={path.evidenceCards.map((c) => c.oracleId)}
                   {...groupProps}
                 />
                 <p className="wb-caption">{path.summary}</p>
                 <div className="wb-report-chip-list">
-                  {path.evidenceCards.slice(0, 8).map((c) => <CardChip key={c.oracleId} card={c} {...chipProps} />)}
+                  {path.evidenceCards.slice(0, 8).map((c) => (
+                    <CardChip key={c.oracleId} card={c} {...chipProps} />
+                  ))}
                 </div>
               </div>
             ))}
@@ -553,11 +630,15 @@ export default function AnalysisReportView({
                     {...groupProps}
                   />
                   <p className="wb-caption">
-                    {combo.turn7JointProbability===null?"Rules accepted; route timing unquantified":`${combo.feasibilityStatus} · Earliest ${combo.earliestViableTurn ? `T${combo.earliestViableTurn}` : "Late"} · T7 ${pct(combo.turn7JointProbability)}`}
+                    {combo.turn7JointProbability === null
+                      ? "Rules accepted; route timing unquantified"
+                      : `${combo.feasibilityStatus} · Earliest ${combo.earliestViableTurn ? `T${combo.earliestViableTurn}` : "Late"} · T7 ${pct(combo.turn7JointProbability)}`}
                     {combo.results.length > 0 ? ` · ${combo.results.slice(0, 2).join(", ")}` : ""}
                   </p>
                   <div className="wb-report-chip-list">
-                    {combo.components.map((c) => <CardChip key={c.oracleId} card={c} {...chipProps} />)}
+                    {combo.components.map((c) => (
+                      <CardChip key={c.oracleId} card={c} {...chipProps} />
+                    ))}
                   </div>
                 </div>
               ))
@@ -567,7 +648,10 @@ export default function AnalysisReportView({
           <section className="wb-report-block">
             <h3>Core Synergy Hubs</h3>
             {report.mechanismsAndCombos.synergyThemes.slice(0, 8).map((theme) => (
-              <div key={`${theme.target.oracleId}:${theme.family}`} className="wb-report-group-block">
+              <div
+                key={`${theme.target.oracleId}:${theme.family}`}
+                className="wb-report-group-block"
+              >
                 <GroupTrigger
                   groupId={`synergy:${theme.target.oracleId}:${theme.family}`}
                   label={`${theme.target.name} (${theme.family})`}
@@ -577,7 +661,9 @@ export default function AnalysisReportView({
                 />
                 <div className="wb-report-chip-list">
                   <CardChip card={theme.target} suffix="Hub" {...chipProps} />
-                  {theme.sampleMembers.slice(0, 5).map((m) => <CardChip key={m.oracleId} card={m} {...chipProps} />)}
+                  {theme.sampleMembers.slice(0, 5).map((m) => (
+                    <CardChip key={m.oracleId} card={m} {...chipProps} />
+                  ))}
                 </div>
               </div>
             ))}
@@ -601,7 +687,9 @@ export default function AnalysisReportView({
                 <p className="wb-caption">{axis.rationale}</p>
                 {axis.keyExposedCards.length > 0 && (
                   <div className="wb-report-chip-list">
-                    {axis.keyExposedCards.map((c) => <CardChip key={c.oracleId} card={c} {...chipProps} />)}
+                    {axis.keyExposedCards.map((c) => (
+                      <CardChip key={c.oracleId} card={c} {...chipProps} />
+                    ))}
                   </div>
                 )}
               </div>
@@ -623,7 +711,9 @@ export default function AnalysisReportView({
                       {...groupProps}
                     />
                   ) : (
-                    <strong>[{d.severity.toUpperCase()}] {d.title}</strong>
+                    <strong>
+                      [{d.severity.toUpperCase()}] {d.title}
+                    </strong>
                   )}
                   <p className="wb-caption">{d.summary}</p>
                 </div>
@@ -636,7 +726,9 @@ export default function AnalysisReportView({
       {section === "cards" && (
         <div className="wb-report-section">
           <div className="wb-report-filter">
-            <label className="wb-sr-only" htmlFor="wb-report-card-filter">Filter analyzed cards</label>
+            <label className="wb-sr-only" htmlFor="wb-report-card-filter">
+              Filter analyzed cards
+            </label>
             <input
               id="wb-report-card-filter"
               type="search"
@@ -645,12 +737,18 @@ export default function AnalysisReportView({
               placeholder="Filter by name, type, role, or tag…"
             />
           </div>
-          <p className="wb-caption">Showing {filteredDirectory.length} of {report.cardDirectory.length} cards.</p>
+          <p className="wb-caption">
+            Showing {filteredDirectory.length} of {report.cardDirectory.length} cards.
+          </p>
           <ul className="wb-report-card-list">
             {filteredDirectory.map((row) => (
               <li key={`${row.zone}/${row.card.oracleId}`} className="wb-report-card-row">
                 <div className="wb-report-card-row-head">
-                  <CardChip card={row.card} suffix={row.manaCost ?? (row.isLand ? "Land" : String(row.manaValue))} {...chipProps} />
+                  <CardChip
+                    card={row.card}
+                    suffix={row.manaCost ?? (row.isLand ? "Land" : String(row.manaValue))}
+                    {...chipProps}
+                  />
                   {row.onCurveCastability !== null && (
                     <span className="wb-caption">{pct(row.onCurveCastability)}</span>
                   )}
@@ -658,7 +756,9 @@ export default function AnalysisReportView({
                 {(row.roles.length > 0 || row.categoryTags.length > 0) && (
                   <p className="wb-caption">
                     {[...row.categoryTags, ...row.roles].join(" · ")}
-                    {row.synergyConnectionCount > 0 ? ` · ${row.synergyConnectionCount} synergy edges` : ""}
+                    {row.synergyConnectionCount > 0
+                      ? ` · ${row.synergyConnectionCount} synergy edges`
+                      : ""}
                   </p>
                 )}
               </li>

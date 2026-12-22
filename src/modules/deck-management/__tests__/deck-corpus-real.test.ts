@@ -34,7 +34,11 @@ describe("real Commander Deck Corpus gate", () => {
       expect(entry.oracleTagDataVersion).toBe(report.oracleTagDataVersion);
       expect(entry.workflowCheckpointCount).toBe(7);
       expect(entry.workflowLevels).toEqual([
-        ["I-01"], ["I-02"], ["I-03"], ["I-04"], ["D-10", "D-11", "D-12"],
+        ["I-01"],
+        ["I-02"],
+        ["I-03"],
+        ["I-04"],
+        ["D-10", "D-11", "D-12"],
       ]);
     }
   }, 120_000);

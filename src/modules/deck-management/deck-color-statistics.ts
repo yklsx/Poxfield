@@ -1,9 +1,38 @@
 import type { ResolvedCard } from "@/modules/deck-management/deck-cards";
 export const DECK_COLORS = ["W", "U", "B", "R", "G", "C"] as const;
-export type DeckColor = typeof DECK_COLORS[number];
+export type DeckColor = (typeof DECK_COLORS)[number];
 export function computeColorStatistics(cards: { card: ResolvedCard; quantity: number }[]) {
-  const colors = Object.fromEntries(DECK_COLORS.map((color) => [color, { cardCount: 0, cardShare: 0, pips: 0, pipShare: 0, producingLands: 0, productionShare: 0, symbolLands: 0, symbolShare: 0, curve: Array.from({ length: 7 }, (_, manaValue) => ({ manaValue, count: 0 })) }])) as Record<DeckColor, { cardCount: number; cardShare: number; pips: number; pipShare: number; producingLands: number; productionShare: number; symbolLands: number; symbolShare: number; curve: { manaValue: number; count: number }[] }>;
-  let nonlandCount = 0, landCount = 0;
+  const colors = Object.fromEntries(
+    DECK_COLORS.map((color) => [
+      color,
+      {
+        cardCount: 0,
+        cardShare: 0,
+        pips: 0,
+        pipShare: 0,
+        producingLands: 0,
+        productionShare: 0,
+        symbolLands: 0,
+        symbolShare: 0,
+        curve: Array.from({ length: 7 }, (_, manaValue) => ({ manaValue, count: 0 })),
+      },
+    ]),
+  ) as Record<
+    DeckColor,
+    {
+      cardCount: number;
+      cardShare: number;
+      pips: number;
+      pipShare: number;
+      producingLands: number;
+      productionShare: number;
+      symbolLands: number;
+      symbolShare: number;
+      curve: { manaValue: number; count: number }[];
+    }
+  >;
+  let nonlandCount = 0,
+    landCount = 0;
   for (const { card, quantity } of cards) {
     const land = /\bLand\b/.test(card.type_line.split("//")[0]);
     if (land) {
@@ -12,7 +41,8 @@ export function computeColorStatistics(cards: { card: ResolvedCard; quantity: nu
       const symbols = landText.match(/\{[^}]+\}/g) ?? [];
       for (const color of DECK_COLORS) {
         if (card.produced_mana.includes(color)) colors[color].producingLands += quantity;
-        if (symbols.some((symbol) => symbol.slice(1, -1).split("/").includes(color))) colors[color].symbolLands += quantity;
+        if (symbols.some((symbol) => symbol.slice(1, -1).split("/").includes(color)))
+          colors[color].symbolLands += quantity;
       }
       continue;
     }
@@ -23,7 +53,10 @@ export function computeColorStatistics(cards: { card: ResolvedCard; quantity: nu
       colors[color as DeckColor].curve[Math.min(6, Math.floor(card.cmc))].count += quantity;
     }
     for (const symbol of card.mana_cost?.match(/\{[^}]+\}/g) ?? []) {
-      const parts = symbol.slice(1, -1).split("/").filter((part) => DECK_COLORS.includes(part as DeckColor));
+      const parts = symbol
+        .slice(1, -1)
+        .split("/")
+        .filter((part) => DECK_COLORS.includes(part as DeckColor));
       for (const part of parts) colors[part as DeckColor].pips += quantity / parts.length;
     }
   }

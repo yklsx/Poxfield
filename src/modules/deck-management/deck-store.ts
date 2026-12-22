@@ -7,8 +7,8 @@
  */
 import { get, update } from "idb-keyval";
 import type { Deck, DeckEntry } from "@/lib/deck";
-import {importZonesSchema} from "@/modules/deck-management/import/deck-import-contracts";
-import type {ImportZones} from "@/modules/deck-management/import/deck-input";
+import { importZonesSchema } from "@/modules/deck-management/import/deck-import-contracts";
+import type { ImportZones } from "@/modules/deck-management/import/deck-input";
 
 const DECKS_KEY = "pox/decks";
 
@@ -36,7 +36,9 @@ export async function saveDeck(deck: Deck): Promise<Deck> {
   const updated = { ...normalizeStoredDeck(deck), updatedAt: new Date().toISOString() };
   await update<Deck[]>(DECKS_KEY, (stored = []) => {
     const exists = stored.some((value) => value.id === deck.id);
-    return exists ? stored.map((value) => value.id === deck.id ? updated : value) : [...stored, updated];
+    return exists
+      ? stored.map((value) => (value.id === deck.id ? updated : value))
+      : [...stored, updated];
   });
   return updated;
 }
@@ -66,11 +68,42 @@ export function createEmptyDeck(name: string): Deck {
 }
 
 /** Only a fully parsed import can cross the local-save boundary. Draft legality is checked later. */
-export function createImportedDeck(input:{name?:string;zones:ImportZones;issues?:unknown[];warnings?:string[];provider?:string;url?:string;format?:string;fetchedAt?:string;contentHash?:string;sourcePolicyVersion?:string;exportProfile?:NonNullable<Deck["importSource"]>["exportProfile"]},options:{name?:string;source?:string;fileName?:string}={}):Deck{
-  if(input.issues?.length)throw new Error("Correct every import error before creating the deck.");
-  const zones=importZonesSchema.parse(input.zones),entries=Object.values(zones).flat();
-  if(!entries.length||entries.length>2000)throw new Error("An import must contain 1–2,000 card entries.");
-  return {...createEmptyDeck(options.name?.trim()||input.name?.trim()||"Imported deck"),...zones,source:options.source??input.provider??"text",importSource:{url:input.url,format:input.format??(input.provider?"url":undefined),fileName:options.fileName,fetchedAt:input.fetchedAt,contentHash:input.contentHash,sourcePolicyVersion:input.sourcePolicyVersion,exportProfile:input.exportProfile,warnings:[...(input.warnings??[])]}};
+export function createImportedDeck(
+  input: {
+    name?: string;
+    zones: ImportZones;
+    issues?: unknown[];
+    warnings?: string[];
+    provider?: string;
+    url?: string;
+    format?: string;
+    fetchedAt?: string;
+    contentHash?: string;
+    sourcePolicyVersion?: string;
+    exportProfile?: NonNullable<Deck["importSource"]>["exportProfile"];
+  },
+  options: { name?: string; source?: string; fileName?: string } = {},
+): Deck {
+  if (input.issues?.length) throw new Error("Correct every import error before creating the deck.");
+  const zones = importZonesSchema.parse(input.zones),
+    entries = Object.values(zones).flat();
+  if (!entries.length || entries.length > 2000)
+    throw new Error("An import must contain 1–2,000 card entries.");
+  return {
+    ...createEmptyDeck(options.name?.trim() || input.name?.trim() || "Imported deck"),
+    ...zones,
+    source: options.source ?? input.provider ?? "text",
+    importSource: {
+      url: input.url,
+      format: input.format ?? (input.provider ? "url" : undefined),
+      fileName: options.fileName,
+      fetchedAt: input.fetchedAt,
+      contentHash: input.contentHash,
+      sourcePolicyVersion: input.sourcePolicyVersion,
+      exportProfile: input.exportProfile,
+      warnings: [...(input.warnings ?? [])],
+    },
+  };
 }
 
 export type MoxfieldDeckImport = {

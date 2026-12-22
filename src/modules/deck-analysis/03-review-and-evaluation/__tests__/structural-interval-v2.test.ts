@@ -8,13 +8,17 @@ import {
   HEURISTIC_POWER_POLICY_V2,
   createDefaultModule3PolicyBundle,
 } from "../policies";
-import { validateOnlineReviewV2 } from "../review-audit";
-import { buildFinalLedgerV2 } from "../final-ledger-v2";
-import { analyzeJointFeasibility } from "../joint-feasibility";
-import { aggregateDeckFeaturesV2 } from "../feature-aggregate-v2";
-import { computePointEstimateV2, estimatePowerV2, R41_POWER_V2_VERSION } from "../power-estimate-v2";
-import { assessBracketV2 } from "../bracket-policy-v2";
-import { assessEvidenceConfidenceV2 } from "../evidence-confidence-v2";
+import { validateOnlineReviewV2 } from "../audit/review-audit";
+import { buildFinalLedgerV2 } from "../audit/final-ledger-v2";
+import { analyzeJointFeasibility } from "../feasibility/joint-feasibility";
+import { aggregateDeckFeaturesV2 } from "../evaluation/feature-aggregate-v2";
+import {
+  computePointEstimateV2,
+  estimatePowerV2,
+  R41_POWER_V2_VERSION,
+} from "../evaluation/power-estimate-v2";
+import { assessBracketV2 } from "../evaluation/bracket-policy-v2";
+import { assessEvidenceConfidenceV2 } from "../evaluation/evidence-confidence-v2";
 import { assertPlayerSafeProjection, buildReviewEvaluationHandoff } from "../handoff";
 import { alignModule3Inputs } from "../workflow-v2";
 import { powerEstimateV2Schema } from "../contracts";
@@ -22,7 +26,7 @@ import {
   computeStructuralIntervalV2,
   DEFAULT_STRUCTURAL_INTERVAL_POLICY_V1,
   selectGapAwareDrivers,
-} from "../structural-interval-v2";
+} from "../evaluation/structural-interval-v2";
 import { buildValidReviewPackage, createModule3Fixture } from "./test-fixtures";
 
 describe("Module 3: R-41@2.4.0 structural performance interval & gap-aware range drivers", () => {
@@ -60,7 +64,7 @@ describe("Module 3: R-41@2.4.0 structural performance interval & gap-aware range
         [
           { code: "exec", score: 0.65 },
           { code: "def", score: 0.65 },
-          { code: "cmd", score: 0.40 },
+          { code: "cmd", score: 0.4 },
         ],
         sel,
         "mild",
@@ -82,7 +86,10 @@ describe("Module 3: R-41@2.4.0 structural performance interval & gap-aware range
   });
 
   it("preserves pointEstimate bit-for-bit between legacy symmetric mode and R-41@2.4.0 structural mode", () => {
-    const { basic, advanced } = createModule3Fixture({ includeCombo: true, includeCardScores: true });
+    const { basic, advanced } = createModule3Fixture({
+      includeCombo: true,
+      includeCardScores: true,
+    });
     const reviewPkg = buildValidReviewPackage(basic, advanced);
     const reviewResult = validateOnlineReviewV2(basic, advanced, reviewPkg);
     const ledger = buildFinalLedgerV2(advanced, reviewResult);
@@ -90,7 +97,11 @@ describe("Module 3: R-41@2.4.0 structural performance interval & gap-aware range
     const fv = aggregateDeckFeaturesV2(basic, advanced, ledger, feasibility, ATTRIBUTION_POLICY_V1);
 
     const legacy = estimatePowerV2(fv, ledger, HEURISTIC_POWER_POLICY_V2);
-    const structural = estimatePowerV2(fv, ledger, HEURISTIC_POWER_POLICY_V2, { basic, advanced, feasibility });
+    const structural = estimatePowerV2(fv, ledger, HEURISTIC_POWER_POLICY_V2, {
+      basic,
+      advanced,
+      feasibility,
+    });
     const pointOnly = computePointEstimateV2(fv, HEURISTIC_POWER_POLICY_V2);
 
     expect(structural.nodeVersion).toBe(R41_POWER_V2_VERSION);
@@ -98,14 +109,20 @@ describe("Module 3: R-41@2.4.0 structural performance interval & gap-aware range
     expect(structural.pointEstimate).toBe(pointOnly.pointEstimate);
     expect(structural.interval.intervalKind).toBe("structural-asymmetric");
     expect(structural.rangeDrivers?.framing).toBe("structural-performance-envelope");
-    expect(structural.internalBreakdown.structuralInterval?.policyVersion).toBe("StructuralPerformanceEnvelope@1");
+    expect(structural.internalBreakdown.structuralInterval?.policyVersion).toBe(
+      "StructuralPerformanceEnvelope@1",
+    );
     expect(structural.interval.low).toBeLessThanOrEqual(structural.pointEstimate);
     expect(structural.interval.high).toBeGreaterThanOrEqual(structural.pointEstimate);
   });
 
   it("fails fast if structuralContext is supplied without policy.structuralInterval or with invalid score bounds", () => {
     const { basic, advanced } = createModule3Fixture();
-    const reviewResult = validateOnlineReviewV2(basic, advanced, buildValidReviewPackage(basic, advanced));
+    const reviewResult = validateOnlineReviewV2(
+      basic,
+      advanced,
+      buildValidReviewPackage(basic, advanced),
+    );
     const ledger = buildFinalLedgerV2(advanced, reviewResult);
     const feasibility = analyzeJointFeasibility(basic, advanced, ledger, FEASIBILITY_POLICY_V1);
     const fv = aggregateDeckFeaturesV2(basic, advanced, ledger, feasibility, ATTRIBUTION_POLICY_V1);
@@ -118,7 +135,14 @@ describe("Module 3: R-41@2.4.0 structural performance interval & gap-aware range
     expect(() =>
       computeStructuralIntervalV2({
         pointEstimate: Number.NaN,
-        dimensions: { speed: 5, consistency: 5, interaction: 5, resilience: 5, winConditionQuality: 5, resourcePressure: 5 },
+        dimensions: {
+          speed: 5,
+          consistency: 5,
+          interaction: 5,
+          resilience: 5,
+          winConditionQuality: 5,
+          resourcePressure: 5,
+        },
         structuralComposite: 5,
         cardScoreBaseline10: null,
         featureVector: fv,
@@ -130,10 +154,25 @@ describe("Module 3: R-41@2.4.0 structural performance interval & gap-aware range
 
   it("excludes interaction counterspells/wipes from explosive fast-mana count and gates graveyard hate via M2 mechanisms", () => {
     const fx = createModule3Fixture({ includeCombo: false });
-    const reviewResult = validateOnlineReviewV2(fx.basic, fx.advanced, buildValidReviewPackage(fx.basic, fx.advanced));
+    const reviewResult = validateOnlineReviewV2(
+      fx.basic,
+      fx.advanced,
+      buildValidReviewPackage(fx.basic, fx.advanced),
+    );
     const ledger = buildFinalLedgerV2(fx.advanced, reviewResult);
-    const feasibility = analyzeJointFeasibility(fx.basic, fx.advanced, ledger, FEASIBILITY_POLICY_V1);
-    const fv = aggregateDeckFeaturesV2(fx.basic, fx.advanced, ledger, feasibility, ATTRIBUTION_POLICY_V1);
+    const feasibility = analyzeJointFeasibility(
+      fx.basic,
+      fx.advanced,
+      ledger,
+      FEASIBILITY_POLICY_V1,
+    );
+    const fv = aggregateDeckFeaturesV2(
+      fx.basic,
+      fx.advanced,
+      ledger,
+      feasibility,
+      ATTRIBUTION_POLICY_V1,
+    );
 
     // Add a 2-MV interaction producer (like Mana Drain) + a 4-MV interaction wipe producer (like Culling Ritual)
     // plus a genuine 0-MV fast mana piece (like Lotus Petal).
@@ -225,7 +264,10 @@ describe("Module 3: R-41@2.4.0 structural performance interval & gap-aware range
       mechanisms: {
         ...fx.advanced.mechanisms,
         equivalenceGroups: fx.advanced.mechanisms.equivalenceGroups.filter(
-          (g) => g.family !== "zone-supply" && g.family !== "dies-trigger" && g.family !== "shared-graveyard-card",
+          (g) =>
+            g.family !== "zone-supply" &&
+            g.family !== "dies-trigger" &&
+            g.family !== "shared-graveyard-card",
         ),
       },
     };
@@ -258,13 +300,18 @@ describe("Module 3: R-41@2.4.0 structural performance interval & gap-aware range
     });
     expect(lowGatePower.internalBreakdown.structuralInterval!.gyMechanismGate).toBeLessThan(0.3);
     expect(highGatePower.internalBreakdown.structuralInterval!.gyMechanismGate).toBe(1);
-    expect(highGatePower.internalBreakdown.structuralInterval!.downsideChannels.externalHate).toBeGreaterThan(
+    expect(
+      highGatePower.internalBreakdown.structuralInterval!.downsideChannels.externalHate,
+    ).toBeGreaterThan(
       lowGatePower.internalBreakdown.structuralInterval!.downsideChannels.externalHate,
     );
   });
 
   it("enforces player-safe privacy boundary on M3 handoff and keeps legacy 2.3.0 PowerEstimateV2 artifacts valid", () => {
-    const { basic, advanced } = createModule3Fixture({ includeCombo: true, includeCardScores: true });
+    const { basic, advanced } = createModule3Fixture({
+      includeCombo: true,
+      includeCardScores: true,
+    });
     const reviewPackage = buildValidReviewPackage(basic, advanced);
     const alignedInput = alignModule3Inputs({
       basic,
@@ -275,8 +322,19 @@ describe("Module 3: R-41@2.4.0 structural performance interval & gap-aware range
     });
     const reviewResult = validateOnlineReviewV2(basic, advanced, reviewPackage);
     const finalLedger = buildFinalLedgerV2(advanced, reviewResult);
-    const jointFeasibility = analyzeJointFeasibility(basic, advanced, finalLedger, FEASIBILITY_POLICY_V1);
-    const featureVector = aggregateDeckFeaturesV2(basic, advanced, finalLedger, jointFeasibility, ATTRIBUTION_POLICY_V1);
+    const jointFeasibility = analyzeJointFeasibility(
+      basic,
+      advanced,
+      finalLedger,
+      FEASIBILITY_POLICY_V1,
+    );
+    const featureVector = aggregateDeckFeaturesV2(
+      basic,
+      advanced,
+      finalLedger,
+      jointFeasibility,
+      ATTRIBUTION_POLICY_V1,
+    );
     const powerEstimate = estimatePowerV2(featureVector, finalLedger, alignedInput.policies.power, {
       basic,
       advanced,
@@ -311,7 +369,9 @@ describe("Module 3: R-41@2.4.0 structural performance interval & gap-aware range
     });
 
     // Player-safe projection includes rangeDrivers and passes privacy assertion.
-    expect(handoff.publicSummary.powerAssessment.rangeDrivers?.framing).toBe("structural-performance-envelope");
+    expect(handoff.publicSummary.powerAssessment.rangeDrivers?.framing).toBe(
+      "structural-performance-envelope",
+    );
     expect(() => assertPlayerSafeProjection(handoff.publicSummary)).not.toThrow();
 
     // Injecting any internal structural-interval key must immediately trip the privacy guard.
@@ -343,13 +403,26 @@ describe("Module 3: R-41@2.4.0 structural performance interval & gap-aware range
       mode: "structural-with-card-baseline",
       pointEstimate: 5.1,
       interval: { low: 4.55, high: 5.65, halfWidth: 0.55 },
-      dimensions: { speed: 5, consistency: 5, interaction: 5, resilience: 5, winConditionQuality: 5, resourcePressure: 5 },
+      dimensions: {
+        speed: 5,
+        consistency: 5,
+        interaction: 5,
+        resilience: 5,
+        winConditionQuality: 5,
+        resourcePressure: 5,
+      },
       internalBreakdown: {
         visibility: "internal",
         structuralComposite: 5.0,
         cardScoreBaselineWeightApplied: 0.18,
         cardScoreBaseline10: 5.5,
-        halfWidthComponents: { base: 0.55, missingCardScores: 0, unresolvedClaims: 0, blindSpots: 0, baselineDivergence: 0 },
+        halfWidthComponents: {
+          base: 0.55,
+          missingCardScores: 0,
+          unresolvedClaims: 0,
+          blindSpots: 0,
+          baselineDivergence: 0,
+        },
       },
     };
     expect(() => powerEstimateV2Schema.parse(legacyPayload)).not.toThrow();

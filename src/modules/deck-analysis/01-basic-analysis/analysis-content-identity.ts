@@ -14,8 +14,9 @@ function canonicalCounts(cards: readonly OracleQuantity[]): OracleQuantity[] {
     }
     counts.set(oracleId, total);
   }
-  return Array.from(counts, ([oracleId, quantity]) => ({ oracleId, quantity }))
-    .sort((left, right) => left.oracleId < right.oracleId ? -1 : left.oracleId > right.oracleId ? 1 : 0);
+  return Array.from(counts, ([oracleId, quantity]) => ({ oracleId, quantity })).sort(
+    (left, right) => (left.oracleId < right.oracleId ? -1 : left.oracleId > right.oracleId ? 1 : 0),
+  );
 }
 
 /** Compare resolved deck contents. Use the I-04 snapshot and its versions to bind a run or reuse evidence. */

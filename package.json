@@ -1,5 +1,5 @@
 {
-  "name": "pox-scaffold",
+  "name": "pox",
   "version": "0.1.0",
   "private": true,
   "engines": {
@@ -13,6 +13,10 @@
     "build": "next build --webpack",
     "start": "next start",
     "lint": "eslint",
+    "format": "prettier --write src/modules",
+    "format:check": "prettier --check src/modules",
+    "typecheck": "tsc --noEmit",
+    "check": "npm run structure:check && npm run typecheck",
     "cards:fetch": "tsx scripts/fetch-scryfall.ts",
     "cards:activate": "tsx scripts/activate-card-data.ts",
     "cards:resources": "tsx scripts/fetch-scryfall-resources.ts",
@@ -57,7 +61,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:workbench": "tsx scripts/test-deck-workbench.ts",
-    "structure:check": "node scripts/verify-project-structure.mjs"
+    "structure:check": "node scripts/verify-project-structure.mjs && node scripts/verify-architecture.mjs",
+    "structure:sync-docs": "node scripts/verify-architecture.mjs --sync-inventories"
   },
   "dependencies": {
     "@langchain/core": "^1.2.8",
@@ -78,6 +83,7 @@
     "@types/react-dom": "^19",
     "eslint": "^9",
     "eslint-config-next": "16.3.1",
+    "prettier": "^3.10.3",
     "tailwindcss": "^4",
     "tsx": "^4.23.12",
     "typescript": "^5",

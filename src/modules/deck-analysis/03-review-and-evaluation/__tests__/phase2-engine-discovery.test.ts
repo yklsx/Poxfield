@@ -30,11 +30,11 @@ import {
   buildFinalLedgerV3,
   planA31DeterministicBatches,
   type A31BatchedReviewSubmission,
-} from "../discovered-engine-audit";
+} from "../audit/discovered-engine-audit";
 import {
   DISCOVERED_ENGINE_CONTRIBUTION_POLICY_V1,
   evaluateDiscoveredEnginesInD14,
-} from "../discovered-engine-evaluation";
+} from "../audit/discovered-engine-evaluation";
 import { assertPlayerSafeProjection } from "../handoff";
 import {
   REVIEW_WORKFLOW_V2,
@@ -96,9 +96,27 @@ function buildSyntheticEngineDraft(
       engineKind: "commander-core-engine",
       summary: `${cmdName} combines with ${engineName} and ${enabler1Name} for repeatable value outside single pairwise S-21 links.`,
       members: [
-        { cardRef: cmdRef, faceIndex: 0, abilityRefs: [], oracleExcerpts: [excerptFor(cmdRef)], roleInEngine: "commander hub" },
-        { cardRef: engineRef, faceIndex: 0, abilityRefs: [], oracleExcerpts: [excerptFor(engineRef)], roleInEngine: "core engine payoff" },
-        { cardRef: enabler1Ref, faceIndex: 0, abilityRefs: [], oracleExcerpts: [excerptFor(enabler1Ref)], roleInEngine: "repeatable trigger source" },
+        {
+          cardRef: cmdRef,
+          faceIndex: 0,
+          abilityRefs: [],
+          oracleExcerpts: [excerptFor(cmdRef)],
+          roleInEngine: "commander hub",
+        },
+        {
+          cardRef: engineRef,
+          faceIndex: 0,
+          abilityRefs: [],
+          oracleExcerpts: [excerptFor(engineRef)],
+          roleInEngine: "core engine payoff",
+        },
+        {
+          cardRef: enabler1Ref,
+          faceIndex: 0,
+          abilityRefs: [],
+          oracleExcerpts: [excerptFor(enabler1Ref)],
+          roleInEngine: "repeatable trigger source",
+        },
       ],
       causalSteps: [
         {
@@ -126,8 +144,16 @@ function buildSyntheticEngineDraft(
       startupConditions: [`${cmdName} and ${engineName} on battlefield together`],
       sustainedConditions: [`Maintain ${enabler1Name} trigger flow`],
       payments: { startupManaText: "{3}{G}{B}", perCycleManaText: "{1}", nonManaPayments: [] },
-      perTurnLimit: { kind: "once-per-turn", detail: "Limited to once per turn cycle under declared timing", maxPerTurn: 1 },
-      outlet: { kind: "repeatable-resource", detail: "Generates repeatable value; requires separate win outlet.", requiresSeparateWinOutlet: true },
+      perTurnLimit: {
+        kind: "once-per-turn",
+        detail: "Limited to once per turn cycle under declared timing",
+        maxPerTurn: 1,
+      },
+      outlet: {
+        kind: "repeatable-resource",
+        detail: "Generates repeatable value; requires separate win outlet.",
+        requiresSeparateWinOutlet: true,
+      },
       commanderDependence: "required",
       candidateTurnWindow: { earliestTurn: 4, typicalTurn: 6 },
       interruptionPoints: [`Spot removal targeting ${cmdName} or ${engineName}`],
@@ -141,11 +167,28 @@ function buildSyntheticEngineDraft(
         status: "distinct-from-s23",
         linkedComboRouteIds: [],
       },
-      ruleReferences: [{ crNumber: "603.6a", applicability: "ETB trigger check on permanent entry" }],
+      ruleReferences: [
+        { crNumber: "603.6a", applicability: "ETB trigger check on permanent entry" },
+      ],
       evidenceBindings: [
-        { cardRef: cmdRef, faceIndex: 0, exactOracleExcerpt: excerptFor(cmdRef), supportsClaim: "commander role" },
-        { cardRef: engineRef, faceIndex: 0, exactOracleExcerpt: excerptFor(engineRef), supportsClaim: "engine payoff" },
-        { cardRef: enabler1Ref, faceIndex: 0, exactOracleExcerpt: excerptFor(enabler1Ref), supportsClaim: "enabler role" },
+        {
+          cardRef: cmdRef,
+          faceIndex: 0,
+          exactOracleExcerpt: excerptFor(cmdRef),
+          supportsClaim: "commander role",
+        },
+        {
+          cardRef: engineRef,
+          faceIndex: 0,
+          exactOracleExcerpt: excerptFor(engineRef),
+          supportsClaim: "engine payoff",
+        },
+        {
+          cardRef: enabler1Ref,
+          faceIndex: 0,
+          exactOracleExcerpt: excerptFor(enabler1Ref),
+          supportsClaim: "enabler role",
+        },
       ],
     },
   ];
@@ -156,8 +199,20 @@ function buildSyntheticEngineDraft(
       engineKind: "multi-card-value-loop",
       summary: `${engineName} paired with ${enabler2Name} reuses the same engine core for secondary resource conversion.`,
       members: [
-        { cardRef: engineRef, faceIndex: 0, abilityRefs: [], oracleExcerpts: [excerptFor(engineRef)], roleInEngine: "shared engine card" },
-        { cardRef: enabler2Ref, faceIndex: 0, abilityRefs: [], oracleExcerpts: [excerptFor(enabler2Ref)], roleInEngine: "secondary enabler" },
+        {
+          cardRef: engineRef,
+          faceIndex: 0,
+          abilityRefs: [],
+          oracleExcerpts: [excerptFor(engineRef)],
+          roleInEngine: "shared engine card",
+        },
+        {
+          cardRef: enabler2Ref,
+          faceIndex: 0,
+          abilityRefs: [],
+          oracleExcerpts: [excerptFor(enabler2Ref)],
+          roleInEngine: "secondary enabler",
+        },
       ],
       causalSteps: [
         {
@@ -178,16 +233,35 @@ function buildSyntheticEngineDraft(
       sustainedConditions: [],
       payments: { startupManaText: "{4}", perCycleManaText: null, nonManaPayments: [] },
       perTurnLimit: { kind: "unlimited", detail: "Bounded by available mana and cards" },
-      outlet: { kind: "repeatable-resource", detail: "Repeatable value conversion only", requiresSeparateWinOutlet: true },
+      outlet: {
+        kind: "repeatable-resource",
+        detail: "Repeatable value conversion only",
+        requiresSeparateWinOutlet: true,
+      },
       commanderDependence: "independent",
       candidateTurnWindow: { earliestTurn: 5, typicalTurn: 7 },
       interruptionPoints: [`Removal on ${engineName}`],
-      relationToS21: { status: "unmapped-by-s21", overlappingFamilies: [], relatedRelationIds: [], noveltyClaim: "Distinct secondary loop sharing physical engine card" },
+      relationToS21: {
+        status: "unmapped-by-s21",
+        overlappingFamilies: [],
+        relatedRelationIds: [],
+        noveltyClaim: "Distinct secondary loop sharing physical engine card",
+      },
       relationToS23: { status: "distinct-from-s23", linkedComboRouteIds: [] },
       ruleReferences: [],
       evidenceBindings: [
-        { cardRef: engineRef, faceIndex: 0, exactOracleExcerpt: excerptFor(engineRef), supportsClaim: "shared engine" },
-        { cardRef: enabler2Ref, faceIndex: 0, exactOracleExcerpt: excerptFor(enabler2Ref), supportsClaim: "secondary enabler" },
+        {
+          cardRef: engineRef,
+          faceIndex: 0,
+          exactOracleExcerpt: excerptFor(engineRef),
+          supportsClaim: "shared engine",
+        },
+        {
+          cardRef: enabler2Ref,
+          faceIndex: 0,
+          exactOracleExcerpt: excerptFor(enabler2Ref),
+          supportsClaim: "secondary enabler",
+        },
       ],
     });
   }
@@ -202,9 +276,27 @@ function buildSyntheticEngineDraft(
       engineKind: "combo-prerequisite-correction",
       summary: `${comboAName} + ${comboBName} requires ${enabler1Name} as a third enabler and functions as board-control rather than an immediate game-end win.`,
       members: [
-        { cardRef: comboARef, faceIndex: 0, abilityRefs: [], oracleExcerpts: [excerptFor(comboARef)], roleInEngine: "combo piece A" },
-        { cardRef: comboBRef, faceIndex: 0, abilityRefs: [], oracleExcerpts: [excerptFor(comboBRef)], roleInEngine: "combo piece B" },
-        { cardRef: enabler1Ref, faceIndex: 0, abilityRefs: [], oracleExcerpts: [excerptFor(enabler1Ref)], roleInEngine: "required 3rd enabler" },
+        {
+          cardRef: comboARef,
+          faceIndex: 0,
+          abilityRefs: [],
+          oracleExcerpts: [excerptFor(comboARef)],
+          roleInEngine: "combo piece A",
+        },
+        {
+          cardRef: comboBRef,
+          faceIndex: 0,
+          abilityRefs: [],
+          oracleExcerpts: [excerptFor(comboBRef)],
+          roleInEngine: "combo piece B",
+        },
+        {
+          cardRef: enabler1Ref,
+          faceIndex: 0,
+          abilityRefs: [],
+          oracleExcerpts: [excerptFor(enabler1Ref)],
+          roleInEngine: "required 3rd enabler",
+        },
       ],
       causalSteps: [
         {
@@ -225,11 +317,20 @@ function buildSyntheticEngineDraft(
       sustainedConditions: ["Legal opponent creature targets available"],
       payments: { startupManaText: "{5}", perCycleManaText: "{0}", nonManaPayments: [] },
       perTurnLimit: { kind: "unlimited", detail: "Limited by legal targets" },
-      outlet: { kind: "board-control", detail: "Clears opposing creatures; does not immediately end the game.", requiresSeparateWinOutlet: true },
+      outlet: {
+        kind: "board-control",
+        detail: "Clears opposing creatures; does not immediately end the game.",
+        requiresSeparateWinOutlet: true,
+      },
       commanderDependence: "independent",
       candidateTurnWindow: { earliestTurn: 6, typicalTurn: 8 },
       interruptionPoints: [`Removing ${enabler1Name} breaks the line`],
-      relationToS21: { status: "unmapped-by-s21", overlappingFamilies: [], relatedRelationIds: [], noveltyClaim: "Corrects missing prerequisite on known combo" },
+      relationToS21: {
+        status: "unmapped-by-s21",
+        overlappingFamilies: [],
+        relatedRelationIds: [],
+        noveltyClaim: "Corrects missing prerequisite on known combo",
+      },
       relationToS23: {
         status: "prerequisite-correction",
         linkedComboRouteIds: [options.routeId],
@@ -237,16 +338,32 @@ function buildSyntheticEngineDraft(
       },
       ruleReferences: [{ crNumber: "702.2", applicability: "Explicit enabler requirement check" }],
       evidenceBindings: [
-        { cardRef: comboARef, faceIndex: 0, exactOracleExcerpt: excerptFor(comboARef), supportsClaim: "piece A" },
-        { cardRef: comboBRef, faceIndex: 0, exactOracleExcerpt: excerptFor(comboBRef), supportsClaim: "piece B" },
-        { cardRef: enabler1Ref, faceIndex: 0, exactOracleExcerpt: excerptFor(enabler1Ref), supportsClaim: "3rd enabler" },
+        {
+          cardRef: comboARef,
+          faceIndex: 0,
+          exactOracleExcerpt: excerptFor(comboARef),
+          supportsClaim: "piece A",
+        },
+        {
+          cardRef: comboBRef,
+          faceIndex: 0,
+          exactOracleExcerpt: excerptFor(comboBRef),
+          supportsClaim: "piece B",
+        },
+        {
+          cardRef: enabler1Ref,
+          faceIndex: 0,
+          exactOracleExcerpt: excerptFor(enabler1Ref),
+          supportsClaim: "3rd enabler",
+        },
       ],
       prerequisiteCorrection: {
         targetRouteId: options.routeId,
         missingRequirementKind: "missing-enabler-slot",
         missingSlotCardRefs: [enabler1Ref],
         correctedOutletKind: "board-control",
-        correctionRationale: "Requires a third enabler card and yields board control rather than a direct game win.",
+        correctionRationale:
+          "Requires a third enabler card and yields board control rather than a direct game win.",
       },
     });
   }
@@ -299,7 +416,10 @@ function buildBatchedSubmissionForFixture(params: {
           .filter((r): r is string => Boolean(r))
           .slice(0, 4) || ["C1"],
       }))
-      .map((r) => ({ ...r, evidenceCardRefs: r.evidenceCardRefs.length > 0 ? r.evidenceCardRefs : ["C1"] }));
+      .map((r) => ({
+        ...r,
+        evidenceCardRefs: r.evidenceCardRefs.length > 0 ? r.evidenceCardRefs : ["C1"],
+      }));
 
     return {
       schemaVersion: "A31BatchResponsePackage@1" as const,
@@ -322,7 +442,12 @@ function buildBatchedSubmissionForFixture(params: {
         planRevisions: [],
         phaseRevisions: [],
         supplementalPaths: [],
-        ...(b.batchIndex === 0 ? { deckPlaystyleSummary: "Engine-driven Commander deck with verified synergy lines and explicit interruption points." } : {}),
+        ...(b.batchIndex === 0
+          ? {
+              deckPlaystyleSummary:
+                "Engine-driven Commander deck with verified synergy lines and explicit interruption points.",
+            }
+          : {}),
         actionableWatchouts: [],
         crossBranchNotes: [],
       },
@@ -341,8 +466,16 @@ describe("Phase 2: S-25 Engine Discovery, A-31 Batched Audit, A-32 Closure, and 
   it("Gate 1 & Failure Sample #11: S-25 requestHash is 100% invariant to basic.cardScores (zero offline score access/bias)", () => {
     const withScores = createModule3Fixture({ includeCardScores: true });
     const withoutScores = createModule3Fixture({ includeCardScores: false });
-    const reqA = buildS25DiscoveryRequest(withScores.basic, withScores.advanced.mechanisms, withScores.advanced.knownCombos);
-    const reqB = buildS25DiscoveryRequest(withoutScores.basic, withoutScores.advanced.mechanisms, withoutScores.advanced.knownCombos);
+    const reqA = buildS25DiscoveryRequest(
+      withScores.basic,
+      withScores.advanced.mechanisms,
+      withScores.advanced.knownCombos,
+    );
+    const reqB = buildS25DiscoveryRequest(
+      withoutScores.basic,
+      withoutScores.advanced.mechanisms,
+      withoutScores.advanced.knownCombos,
+    );
     expect(reqA.requestHash).toBe(reqB.requestHash);
     expect(JSON.stringify(reqA.promptPacket)).not.toContain("cardScores");
     expect(reqA.anomalySignals.length).toBeGreaterThan(0);
@@ -382,11 +515,19 @@ describe("Phase 2: S-25 Engine Discovery, A-31 Batched Audit, A-32 Closure, and 
     expect(advancedV6.schemaVersion).toBe("AdvancedAnalysisHandoff@6");
 
     const submission = buildBatchedSubmissionForFixture({ basic, advancedV6 });
-    const m3 = await runReviewEvaluationWorkflowV45({ basic, advanced: advancedV6, batchedReviewSubmission: submission });
+    const m3 = await runReviewEvaluationWorkflowV45({
+      basic,
+      advanced: advancedV6,
+      batchedReviewSubmission: submission,
+    });
     expect(m3.handoff.publicSummary.versions.workflowVersion).toBe("45.0.0");
     expect(m3.handoff.publicSummary.acceptedDiscoveredEngines).toEqual([]);
 
-    const m4 = await runReportAndAssistantPackageWorkflowV36({ basic, advanced: advancedV6, reviewHandoff: m3.handoff });
+    const m4 = await runReportAndAssistantPackageWorkflowV36({
+      basic,
+      advanced: advancedV6,
+      reviewHandoff: m3.handoff,
+    });
     expect(m4.handoff.privacyVerifiedZeroLeaks).toBe(true);
     expect(m4.handoff.report.discoveredEngines).toEqual([]);
     expect(m4.handoff.reportMarkdown).toContain("## Core Discovered Engines");
@@ -408,48 +549,91 @@ describe("Phase 2: S-25 Engine Discovery, A-31 Batched Audit, A-32 Closure, and 
     // Foreign cardRef
     const foreignDraft = buildSyntheticEngineDraft(req);
     foreignDraft.packages[0].members[0].cardRef = "C9999";
-    expect(() => bindS25DraftToDiscoveryResult({
-      basic, mechanisms: advanced.mechanisms, knownCombos: advanced.knownCombos, request: req, rawDraft: foreignDraft, provenance: prov,
-    })).toThrow(/unknown cardRef/i);
+    expect(() =>
+      bindS25DraftToDiscoveryResult({
+        basic,
+        mechanisms: advanced.mechanisms,
+        knownCombos: advanced.knownCombos,
+        request: req,
+        rawDraft: foreignDraft,
+        provenance: prov,
+      }),
+    ).toThrow(/unknown cardRef/i);
 
     // Non-matching oracle excerpt
     const badExcerptDraft = buildSyntheticEngineDraft(req);
-    badExcerptDraft.packages[0].evidenceBindings[0].exactOracleExcerpt = "You win the game immediately for free";
-    expect(() => bindS25DraftToDiscoveryResult({
-      basic, mechanisms: advanced.mechanisms, knownCombos: advanced.knownCombos, request: req, rawDraft: badExcerptDraft, provenance: prov,
-    })).toThrow(/oracleExcerpt mismatch/i);
+    badExcerptDraft.packages[0].evidenceBindings[0].exactOracleExcerpt =
+      "You win the game immediately for free";
+    expect(() =>
+      bindS25DraftToDiscoveryResult({
+        basic,
+        mechanisms: advanced.mechanisms,
+        knownCombos: advanced.knownCombos,
+        request: req,
+        rawDraft: badExcerptDraft,
+        provenance: prov,
+      }),
+    ).toThrow(/oracleExcerpt mismatch/i);
 
     // Forbidden scoring / Bracket prose & key
     const bracketProseDraft = buildSyntheticEngineDraft(req);
     bracketProseDraft.packages[0].summary += " This makes the deck Bracket 4.";
-    expect(() => bindS25DraftToDiscoveryResult({
-      basic, mechanisms: advanced.mechanisms, knownCombos: advanced.knownCombos, request: req, rawDraft: bracketProseDraft, provenance: prov,
-    })).toThrow(/no-scoring\/no-winrate/i);
+    expect(() =>
+      bindS25DraftToDiscoveryResult({
+        basic,
+        mechanisms: advanced.mechanisms,
+        knownCombos: advanced.knownCombos,
+        request: req,
+        rawDraft: bracketProseDraft,
+        provenance: prov,
+      }),
+    ).toThrow(/no-scoring\/no-winrate/i);
 
-    expect(() => bindS25DraftToDiscoveryResult({
-      basic, mechanisms: advanced.mechanisms, knownCombos: advanced.knownCombos, request: req,
-      rawDraft: { ...buildSyntheticEngineDraft(req), powerScore: 8.5 },
-      provenance: prov,
-    })).toThrow(/forbidden scoring/i);
+    expect(() =>
+      bindS25DraftToDiscoveryResult({
+        basic,
+        mechanisms: advanced.mechanisms,
+        knownCombos: advanced.knownCombos,
+        request: req,
+        rawDraft: { ...buildSyntheticEngineDraft(req), powerScore: 8.5 },
+        provenance: prov,
+      }),
+    ).toThrow(/forbidden scoring/i);
 
     // Unknown S-23 routeId
     const badRouteDraft = buildSyntheticEngineDraft(req);
-    badRouteDraft.packages[0].relationToS23 = { status: "overlaps-s23-route", linkedComboRouteIds: ["combo-route-v2:nonexistent"] };
-    expect(() => bindS25DraftToDiscoveryResult({
-      basic, mechanisms: advanced.mechanisms, knownCombos: advanced.knownCombos, request: req, rawDraft: badRouteDraft, provenance: prov,
-    })).toThrow(/unknown S-23 linkedComboRouteId/i);
+    badRouteDraft.packages[0].relationToS23 = {
+      status: "overlaps-s23-route",
+      linkedComboRouteIds: ["combo-route-v2:nonexistent"],
+    };
+    expect(() =>
+      bindS25DraftToDiscoveryResult({
+        basic,
+        mechanisms: advanced.mechanisms,
+        knownCombos: advanced.knownCombos,
+        request: req,
+        rawDraft: badRouteDraft,
+        provenance: prov,
+      }),
+    ).toThrow(/unknown S-23 linkedComboRouteId/i);
 
     // Truncated JSON from provider fails fast without retry or fallback
     const mockFailingProvider = new MockModelProvider([
-      { kind: "failure", code: "MODEL_JSON_INVALID", message: "Truncated JSON output from model provider." },
+      {
+        kind: "failure",
+        code: "MODEL_JSON_INVALID",
+        message: "Truncated JSON output from model provider.",
+      },
     ]);
-    await expect(executeS25WithModelProvider({
-      basic,
-      mechanisms: advanced.mechanisms,
-      knownCombos: advanced.knownCombos,
-      modelSnapshot: "mock-truncated",
-      provider: mockFailingProvider,
-    })).rejects.toThrow(/Truncated JSON/i);
+    await expect(
+      executeS25WithModelProvider({
+        basic,
+        mechanisms: advanced.mechanisms,
+        knownCombos: advanced.knownCombos,
+        modelSnapshot: "mock-truncated",
+        provider: mockFailingProvider,
+      }),
+    ).rejects.toThrow(/Truncated JSON/i);
     expect(mockFailingProvider.callCount).toBe(1);
   });
 
@@ -480,11 +664,13 @@ describe("Phase 2: S-25 Engine Discovery, A-31 Batched Audit, A-32 Closure, and 
     });
 
     // Failure Sample #9: Tight obligation budget throws A31BatchBudgetExceededError (never drops obligations)
-    expect(() => planA31DeterministicBatches({
-      basic,
-      advanced: advancedV6,
-      budget: { maxObligationsPerBatch: 4 },
-    })).toThrow(A31BatchBudgetExceededError);
+    expect(() =>
+      planA31DeterministicBatches({
+        basic,
+        advanced: advancedV6,
+        budget: { maxObligationsPerBatch: 4 },
+      }),
+    ).toThrow(A31BatchBudgetExceededError);
 
     // Force multi-batch split with maxItemsPerBatch: 1 for discovered engines to exercise cross-batch obligations
     const planned = planA31DeterministicBatches({
@@ -496,7 +682,9 @@ describe("Phase 2: S-25 Engine Discovery, A-31 Batched Audit, A-32 Closure, and 
     expect(planned.batchPlan.crossBatchObligations.length).toBeGreaterThan(0);
 
     // Verify full dual-face Oracle text injection for discovered-engine batch
-    const engineBatch = planned.batchPlan.batches.find((b) => b.batchCategory === "discovered-engines")!;
+    const engineBatch = planned.batchPlan.batches.find(
+      (b) => b.batchCategory === "discovered-engines",
+    )!;
     const batchPacket = buildA31BatchPromptPacket({
       basic,
       advanced: advancedV6,
@@ -515,16 +703,24 @@ describe("Phase 2: S-25 Engine Discovery, A-31 Batched Audit, A-32 Closure, and 
       budget: { maxItemsPerBatch: 1, maxEstimatedInputTokens: 20_000, maxObligationsPerBatch: 40 },
       omitCrossBatchObligationId: firstCrossOb.obligationId,
     });
-    expect(() => bindAndMergeA31BatchedSubmission({
-      basic,
-      advanced: advancedV6,
-      budget: { maxItemsPerBatch: 1, maxEstimatedInputTokens: 20_000, maxObligationsPerBatch: 40 },
-      submission: missingObSubmission,
-    })).toThrow(/omitted mandatory cross-batch obligation/i);
+    expect(() =>
+      bindAndMergeA31BatchedSubmission({
+        basic,
+        advanced: advancedV6,
+        budget: {
+          maxItemsPerBatch: 1,
+          maxEstimatedInputTokens: 20_000,
+          maxObligationsPerBatch: 40,
+        },
+        submission: missingObSubmission,
+      }),
+    ).toThrow(/omitted mandatory cross-batch obligation/i);
 
     // Failure Sample #7: Cross-batch conflict prevents A-32 from admitting engine into acceptedDiscoveredEngines
     const engineCrossOb = planned.batchPlan.crossBatchObligations.find(
-      (o) => o.targetItemId.startsWith("review:discovered-engine:") || o.sourceItemId.startsWith("review:discovered-engine:"),
+      (o) =>
+        o.targetItemId.startsWith("review:discovered-engine:") ||
+        o.sourceItemId.startsWith("review:discovered-engine:"),
     )!;
     const conflictSubmission = buildBatchedSubmissionForFixture({
       basic,
@@ -542,8 +738,12 @@ describe("Phase 2: S-25 Engine Discovery, A-31 Batched Audit, A-32 Closure, and 
     const affectedEngineItemId = engineCrossOb.targetItemId.startsWith("review:discovered-engine:")
       ? engineCrossOb.targetItemId
       : engineCrossOb.sourceItemId;
-    expect(ledgerConflict.acceptedDiscoveredEngines?.some((e) => e.itemId === affectedEngineItemId)).toBe(false);
-    const trailEntry = ledgerConflict.discoveredEngineAuditTrail?.find((t) => t.itemId === affectedEngineItemId);
+    expect(
+      ledgerConflict.acceptedDiscoveredEngines?.some((e) => e.itemId === affectedEngineItemId),
+    ).toBe(false);
+    const trailEntry = ledgerConflict.discoveredEngineAuditTrail?.find(
+      (t) => t.itemId === affectedEngineItemId,
+    );
     expect(trailEntry?.finalVerdict).toBe("rejected");
     expect(trailEntry?.unclosedObligations.some((u) => u.includes("conflict"))).toBe(true);
   });
@@ -557,7 +757,11 @@ describe("Phase 2: S-25 Engine Discovery, A-31 Batched Audit, A-32 Closure, and 
       mechanisms: advanced.mechanisms,
       knownCombos: advanced.knownCombos,
       request: req,
-      rawDraft: buildSyntheticEngineDraft(req, { secondEngineSharingCard: true, withPrerequisiteCorrection: true, routeId: targetRouteId }),
+      rawDraft: buildSyntheticEngineDraft(req, {
+        secondEngineSharingCard: true,
+        withPrerequisiteCorrection: true,
+        routeId: targetRouteId,
+      }),
       provenance: {
         executionKind: "agent-simulated-discovery",
         agentId: "hydrogen-s25-full",
@@ -575,11 +779,19 @@ describe("Phase 2: S-25 Engine Discovery, A-31 Batched Audit, A-32 Closure, and 
         phases: advanced.initialPlan.phases.map(({ phase, description, evidence }) => ({
           phase,
           description,
-          evidence: evidence.map(({ oracleId, definitionId, pointer }) => ({ oracleId, definitionId, pointer })),
+          evidence: evidence.map(({ oracleId, definitionId, pointer }) => ({
+            oracleId,
+            definitionId,
+            pointer,
+          })),
         })),
         paths: advanced.initialPlan.paths.map((p) => ({
           description: p.description,
-          evidence: p.evidence.map(({ oracleId, definitionId, pointer }) => ({ oracleId, definitionId, pointer })),
+          evidence: p.evidence.map(({ oracleId, definitionId, pointer }) => ({
+            oracleId,
+            definitionId,
+            pointer,
+          })),
           commanderDependence: p.commanderDependence,
           requiredZones: p.requiredZones,
           actions: p.actions,
@@ -607,35 +819,62 @@ describe("Phase 2: S-25 Engine Discovery, A-31 Batched Audit, A-32 Closure, and 
 
     // Run M3 V45
     const submission = buildBatchedSubmissionForFixture({ basic, advancedV6 });
-    const m3 = await runReviewEvaluationWorkflowV45({ basic, advanced: advancedV6, batchedReviewSubmission: submission });
+    const m3 = await runReviewEvaluationWorkflowV45({
+      basic,
+      advanced: advancedV6,
+      batchedReviewSubmission: submission,
+    });
     const internal = m3.handoff.internal;
 
     // Prerequisite correction applied ONLY to current evaluation (historical Spellbook source untouched)
     expect(internal.finalLedger.comboPrerequisiteCorrections).toHaveLength(1);
     expect(internal.jointFeasibility.appliedPrerequisiteCorrections).toHaveLength(1);
-    expect(internal.jointFeasibility.appliedPrerequisiteCorrections![0].targetRouteId).toBe(targetRouteId);
+    expect(internal.jointFeasibility.appliedPrerequisiteCorrections![0].targetRouteId).toBe(
+      targetRouteId,
+    );
     expect(advancedV6.knownCombos.routeGroups.routes[0].components.length).toBe(2); // untouched!
 
     // R-40 deduplication, shared physical card deduction, and policy caps
     const attr = internal.featureVector.discoveredEngineAttribution!;
-    expect(attr.totalSynergyCoreDelta).toBeLessThanOrEqual(DISCOVERED_ENGINE_CONTRIBUTION_POLICY_V1.deckTotalCap);
-    expect(attr.totalCommanderShareDelta).toBeLessThanOrEqual(DISCOVERED_ENGINE_CONTRIBUTION_POLICY_V1.commanderShareCap);
+    expect(attr.totalSynergyCoreDelta).toBeLessThanOrEqual(
+      DISCOVERED_ENGINE_CONTRIBUTION_POLICY_V1.deckTotalCap,
+    );
+    expect(attr.totalCommanderShareDelta).toBeLessThanOrEqual(
+      DISCOVERED_ENGINE_CONTRIBUTION_POLICY_V1.commanderShareCap,
+    );
     expect(attr.entries.some((e) => e.sharedResourceDeduction > 0)).toBe(true);
-    expect(attr.entries.some((e) => e.comparisonStatus === "prerequisite-correction-only" && e.cappedSynergyCoreDelta === 0)).toBe(true);
+    expect(
+      attr.entries.some(
+        (e) =>
+          e.comparisonStatus === "prerequisite-correction-only" && e.cappedSynergyCoreDelta === 0,
+      ),
+    ).toBe(true);
 
     // D-14 reproducibility check
     const feasReplay = evaluateDiscoveredEnginesInD14({
       basic,
       ledger: internal.finalLedger,
-      baseFeasibility: { ...internal.jointFeasibility, discoveredEngineFeasibilities: undefined, appliedPrerequisiteCorrections: undefined },
+      baseFeasibility: {
+        ...internal.jointFeasibility,
+        discoveredEngineFeasibilities: undefined,
+        appliedPrerequisiteCorrections: undefined,
+      },
     });
-    expect(feasReplay.discoveredEngineFeasibilities).toEqual(internal.jointFeasibility.discoveredEngineFeasibilities);
+    expect(feasReplay.discoveredEngineFeasibilities).toEqual(
+      internal.jointFeasibility.discoveredEngineFeasibilities,
+    );
 
     // R-43 delta attribution notes
-    expect((internal.evidenceConfidence.discoveredEngineDeltaNotes ?? []).length).toBeGreaterThan(0);
+    expect((internal.evidenceConfidence.discoveredEngineDeltaNotes ?? []).length).toBeGreaterThan(
+      0,
+    );
 
     // M4 V36 report + assistant pack + privacy zero-leak gate
-    const m4 = await runReportAndAssistantPackageWorkflowV36({ basic, advanced: advancedV6, reviewHandoff: m3.handoff });
+    const m4 = await runReportAndAssistantPackageWorkflowV36({
+      basic,
+      advanced: advancedV6,
+      reviewHandoff: m3.handoff,
+    });
     expect(m4.handoff.privacyVerifiedZeroLeaks).toBe(true);
     expect(m4.handoff.report.discoveredEngines?.length).toBe(3);
     expect(m4.handoff.assistantPack.retainedMechanisms.discoveredEngines?.length).toBe(3);
@@ -645,13 +884,19 @@ describe("Phase 2: S-25 Engine Discovery, A-31 Batched Audit, A-32 Closure, and 
 
     // Report hygiene (#4): Core Discovered Engines sits between Section 5 and Section 6, zero garbled version tokens
     const idxEngines = m4.handoff.reportMarkdown.indexOf("## Core Discovered Engines");
-    const idxSection6 = m4.handoff.reportMarkdown.indexOf("## 6. Combos, Synergy Network & Anti-Synergy Analysis");
+    const idxSection6 = m4.handoff.reportMarkdown.indexOf(
+      "## 6. Combos, Synergy Network & Anti-Synergy Analysis",
+    );
     expect(idxEngines).toBeGreaterThan(0);
     expect(idxSection6).toBeGreaterThan(idxEngines);
-    expect(m4.handoff.reportMarkdown).not.toMatch(/discovered engine this discovered engine|@\d+\.\d+\.\d+/i);
+    expect(m4.handoff.reportMarkdown).not.toMatch(
+      /discovered engine this discovered engine|@\d+\.\d+\.\d+/i,
+    );
 
     // #1: deckWinLineReachability stays synchronized with prerequisite-corrected comboFeasibilities
-    const correctedRoute = internal.jointFeasibility.comboFeasibilities.find((c) => c.targetId === targetRouteId)!;
+    const correctedRoute = internal.jointFeasibility.comboFeasibilities.find(
+      (c) => c.targetId === targetRouteId,
+    )!;
     const reach = internal.jointFeasibility.deckWinLineReachability;
     if (reach) {
       const fam = reach.families.find((f) => f.routeIds.includes(targetRouteId));
@@ -662,13 +907,26 @@ describe("Phase 2: S-25 Engine Discovery, A-31 Batched Audit, A-32 Closure, and 
     }
 
     // Failure Sample #13: Leaking internal discovered-engine fields into public projection throws
-    expect(() => assertPlayerSafeProjection({ discoveredEngineAttribution: attr })).toThrow(/privacy boundary violation/i);
-    expect(() => assertMarkdownPrivacySafe("Leak S25EngineDiscoveryResult@1 here")).toThrow(/hygiene violation/i);
-    expect(() => assertMarkdownPrivacySafe("Leak s25-engine:0123456789abcdef here")).toThrow(/hygiene violation/i);
+    expect(() => assertPlayerSafeProjection({ discoveredEngineAttribution: attr })).toThrow(
+      /privacy boundary violation/i,
+    );
+    expect(() => assertMarkdownPrivacySafe("Leak S25EngineDiscoveryResult@1 here")).toThrow(
+      /hygiene violation/i,
+    );
+    expect(() => assertMarkdownPrivacySafe("Leak s25-engine:0123456789abcdef here")).toThrow(
+      /hygiene violation/i,
+    );
 
     // Failure Sample #10: Parent hash mismatch fails fast
     const tamperedDiscovery = { ...discovery, s21Hash: "0".repeat(64) };
-    expect(() => verifyS25DiscoveryResultIntegrity(basic, advanced.mechanisms, advanced.knownCombos, tamperedDiscovery)).toThrow(/s21Hash mismatch/i);
+    expect(() =>
+      verifyS25DiscoveryResultIntegrity(
+        basic,
+        advanced.mechanisms,
+        advanced.knownCombos,
+        tamperedDiscovery,
+      ),
+    ).toThrow(/s21Hash mismatch/i);
 
     // Failure Sample #12: Historical V2 workflows remain completely intact and M4 V36 rejects V2 review handoff
     expect(ADVANCED_WORKFLOW_V2.version).toBe("2.1.0");
@@ -676,10 +934,18 @@ describe("Phase 2: S-25 Engine Discovery, A-31 Batched Audit, A-32 Closure, and 
     expect(REPORT_WORKFLOW_V2.version).toBe("2.1.0");
     expect(REPORT_WORKFLOW_V36.version).toBe("36.0.0");
     const legacyPkg = buildValidReviewPackage(basic, advanced);
-    const legacyM3 = await runReviewEvaluationWorkflowV2({ basic, advanced, reviewPackage: legacyPkg });
+    const legacyM3 = await runReviewEvaluationWorkflowV2({
+      basic,
+      advanced,
+      reviewPackage: legacyPkg,
+    });
     expect(legacyM3.handoff.publicSummary.versions.workflowVersion).toBe("2.1.0");
     await expect(
-      runReportAndAssistantPackageWorkflowV36({ basic, advanced: advancedV6, reviewHandoff: legacyM3.handoff }),
+      runReportAndAssistantPackageWorkflowV36({
+        basic,
+        advanced: advancedV6,
+        reviewHandoff: legacyM3.handoff,
+      }),
     ).rejects.toThrow(/requires Review workflow 45\.0\.0 or 46\.0\.0/i);
   });
 
@@ -703,8 +969,11 @@ describe("Phase 2: S-25 Engine Discovery, A-31 Batched Audit, A-32 Closure, and 
             cardRef: m.cardRef,
             faceIndex: 0,
             abilityRefs: [],
-            oracleExcerpts: [m.faces[0].typeLine.slice(0, Math.min(20, m.faces[0].typeLine.length))],
-            roleInEngine: m.cardRef === cmd.cardRef ? "commander anchor" : "interchangeable support",
+            oracleExcerpts: [
+              m.faces[0].typeLine.slice(0, Math.min(20, m.faces[0].typeLine.length)),
+            ],
+            roleInEngine:
+              m.cardRef === cmd.cardRef ? "commander anchor" : "interchangeable support",
           })),
           causalSteps: [
             {
@@ -725,23 +994,50 @@ describe("Phase 2: S-25 Engine Discovery, A-31 Batched Audit, A-32 Closure, and 
           sustainedConditions: [],
           payments: { startupManaText: "{4}", perCycleManaText: "{0}", nonManaPayments: [] },
           perTurnLimit: { kind: "once-per-turn", detail: "Once per turn" },
-          outlet: { kind: "repeatable-resource", detail: "Repeatable engine value", requiresSeparateWinOutlet: true },
+          outlet: {
+            kind: "repeatable-resource",
+            detail: "Repeatable engine value",
+            requiresSeparateWinOutlet: true,
+          },
           commanderDependence: "required",
           candidateTurnWindow: { earliestTurn: 4, typicalTurn: 6 },
           interruptionPoints: ["Spot removal on commander"],
-          relationToS21: { status: "unmapped-by-s21", overlappingFamilies: [], relatedRelationIds: [], noveltyClaim: "Multi-pool engine" },
+          relationToS21: {
+            status: "unmapped-by-s21",
+            overlappingFamilies: [],
+            relatedRelationIds: [],
+            noveltyClaim: "Multi-pool engine",
+          },
           relationToS23: { status: "distinct-from-s23", linkedComboRouteIds: [] },
           ruleReferences: [],
           evidenceBindings: members.map((m) => ({
             cardRef: m.cardRef,
             faceIndex: 0,
-            exactOracleExcerpt: m.faces[0].typeLine.slice(0, Math.min(20, m.faces[0].typeLine.length)),
+            exactOracleExcerpt: m.faces[0].typeLine.slice(
+              0,
+              Math.min(20, m.faces[0].typeLine.length),
+            ),
             supportsClaim: "Member fact",
           })),
           slotGroups: [
-            { slotLabel: "commander-anchor", mode: "all", requiredDistinctCards: 1, cardRefs: [cmd.cardRef] },
-            { slotLabel: "enabler-pool-a", mode: "any-one", requiredDistinctCards: 1, cardRefs: poolA.map((p) => p.cardRef) },
-            { slotLabel: "enabler-pool-b", mode: "any-one", requiredDistinctCards: 1, cardRefs: poolB.map((p) => p.cardRef) },
+            {
+              slotLabel: "commander-anchor",
+              mode: "all",
+              requiredDistinctCards: 1,
+              cardRefs: [cmd.cardRef],
+            },
+            {
+              slotLabel: "enabler-pool-a",
+              mode: "any-one",
+              requiredDistinctCards: 1,
+              cardRefs: poolA.map((p) => p.cardRef),
+            },
+            {
+              slotLabel: "enabler-pool-b",
+              mode: "any-one",
+              requiredDistinctCards: 1,
+              cardRefs: poolB.map((p) => p.cardRef),
+            },
           ],
         },
       ],
@@ -774,7 +1070,11 @@ describe("Phase 2: S-25 Engine Discovery, A-31 Batched Audit, A-32 Closure, and 
       discoveredEngines: boundWithSlots,
     });
     const submission = buildBatchedSubmissionForFixture({ basic, advancedV6: advV6 });
-    const m3 = await runReviewEvaluationWorkflowV45({ basic, advanced: advV6, batchedReviewSubmission: submission });
+    const m3 = await runReviewEvaluationWorkflowV45({
+      basic,
+      advanced: advV6,
+      batchedReviewSubmission: submission,
+    });
     const engFeas = m3.handoff.internal.jointFeasibility.discoveredEngineFeasibilities![0];
     expect(engFeas.evaluationMethod).toBe("bounded-monte-carlo");
     expect(engFeas.interchangeableSlotPools).toHaveLength(2);
@@ -800,13 +1100,22 @@ describe("Phase 2: S-25 Engine Discovery, A-31 Batched Audit, A-32 Closure, and 
       discoveredEngines: boundNoSlots,
     });
     const subNoSlots = buildBatchedSubmissionForFixture({ basic, advancedV6: advNoSlots });
-    const m3NoSlots = await runReviewEvaluationWorkflowV45({ basic, advanced: advNoSlots, batchedReviewSubmission: subNoSlots });
-    expect(m3NoSlots.handoff.internal.jointFeasibility.discoveredEngineFeasibilities![0].evaluationMethod).toBe("qualitative-unmodeled");
+    const m3NoSlots = await runReviewEvaluationWorkflowV45({
+      basic,
+      advanced: advNoSlots,
+      batchedReviewSubmission: subNoSlots,
+    });
+    expect(
+      m3NoSlots.handoff.internal.jointFeasibility.discoveredEngineFeasibilities![0]
+        .evaluationMethod,
+    ).toBe("qualitative-unmodeled");
   });
 
   it("Dec 14, 2026 Commander Bracket Rules: 59 Game Changers, 12 Permanent Fast Mana GC, 2-card combos -> F4, MLD -> F5, single extra turn -> F1", async () => {
     expect(COMMANDER_BRACKET_POLICY_SNAPSHOT_2026_12_14.gameChangers).toHaveLength(59);
-    expect(COMMANDER_BRACKET_POLICY_SNAPSHOT_2026_12_14.permanentFastManaGameChangers).toHaveLength(12);
+    expect(COMMANDER_BRACKET_POLICY_SNAPSHOT_2026_12_14.permanentFastManaGameChangers).toHaveLength(
+      12,
+    );
     expect(isGameChangerName("Griselbrand")).toBe(true);
     expect(isGameChangerName("Sylvan Primordial")).toBe(true);
     expect(isGameChangerName("Mox Amber")).toBe(true);
@@ -818,7 +1127,11 @@ describe("Phase 2: S-25 Engine Discovery, A-31 Batched Audit, A-32 Closure, and 
 
     const { basic, advanced } = createModule3Fixture();
     const legacyPkg = buildValidReviewPackage(basic, advanced);
-    const legacyM3 = await runReviewEvaluationWorkflowV2({ basic, advanced, reviewPackage: legacyPkg });
+    const legacyM3 = await runReviewEvaluationWorkflowV2({
+      basic,
+      advanced,
+      reviewPackage: legacyPkg,
+    });
     const baseLedger = legacyM3.handoff.internal.finalLedger;
     const baseFeas = legacyM3.handoff.internal.jointFeasibility;
     const cleanLedger = { ...baseLedger, comboStatuses: [] };
@@ -827,7 +1140,8 @@ describe("Phase 2: S-25 Engine Discovery, A-31 Batched Audit, A-32 Closure, and 
 
     const withCardNames = (names: string[], oracleTexts?: string[]) => {
       const cloned = structuredClone(basic);
-      const template = cloned.cardFacts.find((f) => f.zone === "main" && f.quantity === 1) ?? cloned.cardFacts[1];
+      const template =
+        cloned.cardFacts.find((f) => f.zone === "main" && f.quantity === 1) ?? cloned.cardFacts[1];
       names.forEach((name, idx) => {
         const entry = structuredClone(template);
         entry.oracleId = `dec2026-test-${idx}-${name.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`;
@@ -851,7 +1165,9 @@ describe("Phase 2: S-25 Engine Discovery, A-31 Batched Audit, A-32 Closure, and 
     );
     expect(pfm1.floorBracket).toBe(4);
     expect(pfm1.permanentFastManaGameChangerCount).toBe(1);
-    expect(pfm1.hits.some((h) => h.rule === "permanent-fast-mana-1-to-3" && h.minimumBracket === 4)).toBe(true);
+    expect(
+      pfm1.hits.some((h) => h.rule === "permanent-fast-mana-1-to-3" && h.minimumBracket === 4),
+    ).toBe(true);
 
     // 2) 4 Permanent Fast Mana GC -> Floor 5 even though total GC = 4
     const pfm4 = assessBracketV2(
@@ -864,7 +1180,9 @@ describe("Phase 2: S-25 Engine Discovery, A-31 Batched Audit, A-32 Closure, and 
     );
     expect(pfm4.floorBracket).toBe(5);
     expect(pfm4.permanentFastManaGameChangerCount).toBe(4);
-    expect(pfm4.hits.some((h) => h.rule === "permanent-fast-mana-4-plus" && h.minimumBracket === 5)).toBe(true);
+    expect(
+      pfm4.hits.some((h) => h.rule === "permanent-fast-mana-4-plus" && h.minimumBracket === 5),
+    ).toBe(true);
 
     // 3) 3 non-fast-mana GC -> Floor 3 (Clash)
     const gc3 = assessBracketV2(
@@ -880,7 +1198,15 @@ describe("Phase 2: S-25 Engine Discovery, A-31 Batched Audit, A-32 Closure, and 
 
     // 4) 7 non-fast-mana GC -> Floor 5 (Unlimited)
     const gc7 = assessBracketV2(
-      withCardNames(["Rhystic Study", "Demonic Tutor", "Vampiric Tutor", "Entomb", "Mana Drain", "Griselbrand", "Sylvan Primordial"]),
+      withCardNames([
+        "Rhystic Study",
+        "Demonic Tutor",
+        "Vampiric Tutor",
+        "Entomb",
+        "Mana Drain",
+        "Griselbrand",
+        "Sylvan Primordial",
+      ]),
       cleanLedger,
       cleanFeas,
       BRACKET_RULE_POLICY_2026_12_14,
@@ -888,7 +1214,9 @@ describe("Phase 2: S-25 Engine Discovery, A-31 Batched Audit, A-32 Closure, and 
       null,
     );
     expect(gc7.floorBracket).toBe(5);
-    expect(gc7.hits.some((h) => h.rule === "game-changers-7-plus" && h.minimumBracket === 5)).toBe(true);
+    expect(gc7.hits.some((h) => h.rule === "game-changers-7-plus" && h.minimumBracket === 5)).toBe(
+      true,
+    );
 
     // 5) Mass Land Denial -> Floor 5 (banned in Bracket 4 High-Power)
     const mld = assessBracketV2(
@@ -900,7 +1228,9 @@ describe("Phase 2: S-25 Engine Discovery, A-31 Batched Audit, A-32 Closure, and 
       null,
     );
     expect(mld.floorBracket).toBe(5);
-    expect(mld.hits.some((h) => h.rule === "mass-land-denial" && h.minimumBracket === 5)).toBe(true);
+    expect(mld.hits.some((h) => h.rule === "mass-land-denial" && h.minimumBracket === 5)).toBe(
+      true,
+    );
 
     // 6) Single standalone extra turn -> Floor 1; 2 extra-turn cards -> Floor 4
     const et1 = assessBracketV2(
@@ -913,10 +1243,10 @@ describe("Phase 2: S-25 Engine Discovery, A-31 Batched Audit, A-32 Closure, and 
     );
     expect(et1.floorBracket).toBe(1);
     const et2 = assessBracketV2(
-      withCardNames(["Time Warp", "Temporal Manipulation"], [
-        "Target player takes an extra turn after this one.",
-        "Take an extra turn after this one.",
-      ]),
+      withCardNames(
+        ["Time Warp", "Temporal Manipulation"],
+        ["Target player takes an extra turn after this one.", "Take an extra turn after this one."],
+      ),
       cleanLedger,
       cleanFeas,
       BRACKET_RULE_POLICY_2026_12_14,
@@ -924,7 +1254,9 @@ describe("Phase 2: S-25 Engine Discovery, A-31 Batched Audit, A-32 Closure, and 
       null,
     );
     expect(et2.floorBracket).toBe(4);
-    expect(et2.hits.some((h) => h.rule === "extra-turn-chaining" && h.minimumBracket === 4)).toBe(true);
+    expect(et2.hits.some((h) => h.rule === "extra-turn-chaining" && h.minimumBracket === 4)).toBe(
+      true,
+    );
 
     // 7) Late-game 2-card combo (T8) STILL triggers Floor 4 (no before-turn-6 loophole)
     const late2CardFeas = {
@@ -945,6 +1277,8 @@ describe("Phase 2: S-25 Engine Discovery, A-31 Batched Audit, A-32 Closure, and 
       null,
     );
     expect(late2Card.floorBracket).toBeGreaterThanOrEqual(4);
-    expect(late2Card.hits.some((h) => h.rule === "two-card-combo" && h.minimumBracket === 4)).toBe(true);
+    expect(late2Card.hits.some((h) => h.rule === "two-card-combo" && h.minimumBracket === 4)).toBe(
+      true,
+    );
   });
 });

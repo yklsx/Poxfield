@@ -13,10 +13,16 @@ import { extractCardFactsV2 } from "@/modules/data-foundation/card-facts-v2";
 import { validateCommanderDeckWithEvidenceV2 } from "@/modules/deck-analysis/01-basic-analysis/construction-v2";
 import { generalCapabilityConsumer } from "@/modules/deck-analysis/01-basic-analysis/foundation-nodes";
 import { SemanticLibraryCatalog } from "../semantics/semantic-catalog";
-import { CatalogVerifiedPackagePool, readCatalogSelectionForConsumer } from "../semantics/catalog-consumer";
+import {
+  CatalogVerifiedPackagePool,
+  readCatalogSelectionForConsumer,
+} from "../semantics/catalog-consumer";
 
 const REPO_ROOT = fs.realpathSync(process.cwd());
-const CATALOG_PATH = path.join(REPO_ROOT, ".runtime/analysis-v2/semantic-library/catalog-v1.sqlite");
+const CATALOG_PATH = path.join(
+  REPO_ROOT,
+  ".runtime/analysis-v2/semantic-library/catalog-v1.sqlite",
+);
 const GUARDED_POLICY_SHA = "20fbdf98b160d7dc79f5b125b0f14066899b407dcb618e72ab6e0f1b30283a0e";
 const COMMANDER_POLICY: CommanderPolicy = {
   version: "commander-v2-dev@1",
@@ -31,12 +37,16 @@ const COMMANDER_POLICY: CommanderPolicy = {
 describe("readCatalogSelectionForConsumer", () => {
   const hasLocalCatalog =
     fs.existsSync(CATALOG_PATH) &&
-    fs.existsSync(path.join(REPO_ROOT, "commander-test-decks-100/first-batch-hard-10/inputs/CS078/deck.txt"));
+    fs.existsSync(
+      path.join(REPO_ROOT, "commander-test-decks-100/first-batch-hard-10/inputs/CS078/deck.txt"),
+    );
 
   it.skipIf(!hasLocalCatalog)(
     "strictly reads multi-package selection including @18/@19 profiles (CS078) and fails closed on tampered selectionHash",
     () => {
-      const pointer = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, "data/cards-active.json"), "utf8")) as {
+      const pointer = JSON.parse(
+        fs.readFileSync(path.join(REPO_ROOT, "data/cards-active.json"), "utf8"),
+      ) as {
         relativePath: string;
         sha256: string;
         dataVersion: string;
@@ -51,7 +61,10 @@ describe("readCatalogSelectionForConsumer", () => {
         const version = cardDatasetVersion(db);
         const cardRepo = createLocalCardRepository(version, db);
         const deckTxt = fs.readFileSync(
-          path.join(REPO_ROOT, "commander-test-decks-100/first-batch-hard-10/inputs/CS078/deck.txt"),
+          path.join(
+            REPO_ROOT,
+            "commander-test-decks-100/first-batch-hard-10/inputs/CS078/deck.txt",
+          ),
           "utf8",
         );
         const ingested = ingestDeckSource({
@@ -119,8 +132,12 @@ describe("readCatalogSelectionForConsumer", () => {
             consumer: generalCapabilityConsumer,
             packagePool: pool,
           });
-          expect(firstPooled.consumptionProof.receiptHash).toBe(consumed.consumptionProof.receiptHash);
-          expect(secondPooled.consumptionProof.receiptHash).toBe(consumed.consumptionProof.receiptHash);
+          expect(firstPooled.consumptionProof.receiptHash).toBe(
+            consumed.consumptionProof.receiptHash,
+          );
+          expect(secondPooled.consumptionProof.receiptHash).toBe(
+            consumed.consumptionProof.receiptHash,
+          );
           expect(pool.stats().misses).toBe(consumed.consumptionProof.packageCount);
           expect(pool.stats().hits).toBe(consumed.consumptionProof.packageCount);
         } finally {

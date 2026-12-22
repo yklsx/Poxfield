@@ -79,7 +79,7 @@ src/modules/                  Implementation, components and tests, organized by
   data-foundation/            Reads card facts and other foundation data
   deck-management/            Deck management
   deck-analysis/              The four analysis modules (01 to 04)
-  workflow-and-evidence/      Shared parts such as workflow progress
+  workflow-and-evidence/      Shared workflow content-identity regression tests
 src/lib/                      Workflow engine, node implementations and shared utilities
 src/legacy/                   Compatibility implementations that have left the main path
 scripts/                      Card data fetching, verification and test commands

@@ -11,7 +11,7 @@ type DeckOperations = {
     deck: Deck,
     zone: "commanders" | "mainboard" | "sideboard" | "maybeboard",
     name: string,
-    quantity: number
+    quantity: number,
   ) => Deck;
 };
 

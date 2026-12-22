@@ -150,3 +150,29 @@ Report31 显式消费 Review39 对应的就绪、共享支援和特征归因。�
 ### 当前数值职能评价的正常入口
 
 `scripts/dev-analysis-v2-driver.ts` 和 `scripts/run-module4-v2-report.ts --case` 使用 Report 35（M4-HANDOFF@1.35.0、P-52@1.36.0）消费 Review 44 的 BasicHandoff@7 数值交接；Review44 已在 D-14/R-40/R-41/R-43 逐级消费带绑定的暂估评价，报告和 AssistantAnalysisPack 保留允许展示的分析结论，不暴露数值记录。Report 34 继续消费带完整采样上下文的 Review 43。`--from-files` 按复核交接版本分流，历史产物继续走原报告版本。
+
+<!-- BEGIN:AUTO-INVENTORY -->
+## 模块全量实现清单（由 `config/implementation-map.json` 自动同步）
+
+| 文件 | 角色 | 放置分类 |
+|---|---|---|
+| [scripts/bench-hard10-m1-m4.ts](../../../../scripts/bench-hard10-m1-m4.ts) | `command` | `module-owned` |
+| [scripts/dev-analysis-v2-driver.ts](../../../../scripts/dev-analysis-v2-driver.ts) | `command` | `preserved-source` |
+| [scripts/run-module4-v2-report.ts](../../../../scripts/run-module4-v2-report.ts) | `command` | `preserved-source` |
+| [scripts/run-phase2-full-chain.ts](../../../../scripts/run-phase2-full-chain.ts) | `command` | `module-owned` |
+| [src/modules/deck-analysis/04-report/__tests__/analysis-report-view.test.ts](../../../../src/modules/deck-analysis/04-report/__tests__/analysis-report-view.test.ts) | `test` | `module-owned` |
+| [src/modules/deck-analysis/04-report/__tests__/assistant-pack-and-diff-v2.test.ts](../../../../src/modules/deck-analysis/04-report/__tests__/assistant-pack-and-diff-v2.test.ts) | `test` | `module-owned` |
+| [src/modules/deck-analysis/04-report/__tests__/m4-optimization.test.ts](../../../../src/modules/deck-analysis/04-report/__tests__/m4-optimization.test.ts) | `test` | `module-owned` |
+| [src/modules/deck-analysis/04-report/__tests__/report-compose-v2.test.ts](../../../../src/modules/deck-analysis/04-report/__tests__/report-compose-v2.test.ts) | `test` | `module-owned` |
+| [src/modules/deck-analysis/04-report/__tests__/workflow-v2-and-privacy.test.ts](../../../../src/modules/deck-analysis/04-report/__tests__/workflow-v2-and-privacy.test.ts) | `test` | `module-owned` |
+| [src/modules/deck-analysis/04-report/assistant-pack-v2.ts](../../../../src/modules/deck-analysis/04-report/assistant-pack-v2.ts) | `implementation` | `module-owned` |
+| [src/modules/deck-analysis/04-report/components/AnalysisReportView.tsx](../../../../src/modules/deck-analysis/04-report/components/AnalysisReportView.tsx) | `implementation` | `module-owned` |
+| [src/modules/deck-analysis/04-report/contracts.ts](../../../../src/modules/deck-analysis/04-report/contracts.ts) | `implementation` | `module-owned` |
+| [src/modules/deck-analysis/04-report/index.ts](../../../../src/modules/deck-analysis/04-report/index.ts) | `implementation` | `module-owned` |
+| [src/modules/deck-analysis/04-report/policies.ts](../../../../src/modules/deck-analysis/04-report/policies.ts) | `implementation` | `module-owned` |
+| [src/modules/deck-analysis/04-report/report-compose-v2.ts](../../../../src/modules/deck-analysis/04-report/report-compose-v2.ts) | `implementation` | `module-owned` |
+| [src/modules/deck-analysis/04-report/report-enrichers-v2.ts](../../../../src/modules/deck-analysis/04-report/report-enrichers-v2.ts) | `implementation` | `module-owned` |
+| [src/modules/deck-analysis/04-report/reusable-workflow-v1.ts](../../../../src/modules/deck-analysis/04-report/reusable-workflow-v1.ts) | `implementation` | `module-owned` |
+| [src/modules/deck-analysis/04-report/version-diff-v2.ts](../../../../src/modules/deck-analysis/04-report/version-diff-v2.ts) | `implementation` | `module-owned` |
+| [src/modules/deck-analysis/04-report/workflow-v2.ts](../../../../src/modules/deck-analysis/04-report/workflow-v2.ts) | `implementation` | `module-owned` |
+<!-- END:AUTO-INVENTORY -->

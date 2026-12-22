@@ -5,7 +5,10 @@ import DeckCards from "@/modules/deck-management/components/DeckCards";
 import DeckToolsDrawer from "@/modules/deck-management/components/DeckToolsDrawer";
 import type { ResolvedCard } from "@/modules/deck-management/deck-cards";
 import { runReviewEvaluationWorkflowV2 } from "../../03-review-and-evaluation";
-import { buildValidReviewPackage, createModule3Fixture } from "../../03-review-and-evaluation/__tests__/test-fixtures";
+import {
+  buildValidReviewPackage,
+  createModule3Fixture,
+} from "../../03-review-and-evaluation/__tests__/test-fixtures";
 import AnalysisReportView from "../components/AnalysisReportView";
 import { REPORT_POLICY_V2, composePlayerReportV2 } from "../index";
 

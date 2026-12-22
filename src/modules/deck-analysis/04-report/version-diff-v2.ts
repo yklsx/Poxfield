@@ -43,19 +43,33 @@ export function compareReportsV2(rawInput: {
     throw new Error("compareReportsV2 requires two distinct deck snapshots.");
   }
 
-  const beforeCmdIds = beforeReport.deckOverview.commanders.map((c) => c.oracleId).sort().join("|");
-  const afterCmdIds = afterReport.deckOverview.commanders.map((c) => c.oracleId).sort().join("|");
+  const beforeCmdIds = beforeReport.deckOverview.commanders
+    .map((c) => c.oracleId)
+    .sort()
+    .join("|");
+  const afterCmdIds = afterReport.deckOverview.commanders
+    .map((c) => c.oracleId)
+    .sort()
+    .join("|");
   const commanderChanged = beforeCmdIds !== afterCmdIds;
 
   const beforeCards = new Map<string, { oracleId: string; name: string; quantity: number }>();
   for (const c of beforePack.deckRoster) {
     const prev = beforeCards.get(c.oracleId);
-    beforeCards.set(c.oracleId, { oracleId: c.oracleId, name: c.name, quantity: (prev?.quantity ?? 0) + c.quantity });
+    beforeCards.set(c.oracleId, {
+      oracleId: c.oracleId,
+      name: c.name,
+      quantity: (prev?.quantity ?? 0) + c.quantity,
+    });
   }
   const afterCards = new Map<string, { oracleId: string; name: string; quantity: number }>();
   for (const c of afterPack.deckRoster) {
     const prev = afterCards.get(c.oracleId);
-    afterCards.set(c.oracleId, { oracleId: c.oracleId, name: c.name, quantity: (prev?.quantity ?? 0) + c.quantity });
+    afterCards.set(c.oracleId, {
+      oracleId: c.oracleId,
+      name: c.name,
+      quantity: (prev?.quantity ?? 0) + c.quantity,
+    });
   }
 
   const added = [...afterCards.values()]
@@ -83,7 +97,9 @@ export function compareReportsV2(rawInput: {
   const beforeCombos = new Set(beforeReport.evidenceIndex.confirmedComboRouteIds);
   const afterCombos = new Set(afterReport.evidenceIndex.confirmedComboRouteIds);
   const addedConfirmedComboRouteIds = [...afterCombos].filter((id) => !beforeCombos.has(id)).sort();
-  const removedConfirmedComboRouteIds = [...beforeCombos].filter((id) => !afterCombos.has(id)).sort();
+  const removedConfirmedComboRouteIds = [...beforeCombos]
+    .filter((id) => !afterCombos.has(id))
+    .sort();
 
   const beforeDiags = new Set(beforeReport.diagnostics.map((d) => d.title));
   const afterDiags = new Set(afterReport.diagnostics.map((d) => d.title));
@@ -107,7 +123,9 @@ export function compareReportsV2(rawInput: {
         consistency: round2(ap.dimensions.consistency - bp.dimensions.consistency),
         interaction: round2(ap.dimensions.interaction - bp.dimensions.interaction),
         resilience: round2(ap.dimensions.resilience - bp.dimensions.resilience),
-        winConditionQuality: round2(ap.dimensions.winConditionQuality - bp.dimensions.winConditionQuality),
+        winConditionQuality: round2(
+          ap.dimensions.winConditionQuality - bp.dimensions.winConditionQuality,
+        ),
         resourcePressure: round2(ap.dimensions.resourcePressure - bp.dimensions.resourcePressure),
       },
       bracketFloorBefore: bb.floorBracket,

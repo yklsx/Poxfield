@@ -94,37 +94,41 @@ export const moxfieldV2DeckSchema = v2Shape.superRefine((deck, context) => {
   }
 });
 
-export const moxfieldV3DeckSchema = z.object({
-  name: z.string().trim().min(1),
-  boards: z.object({
-    commander: boardSchema.optional(),
-    commanders: boardSchema.optional(),
-    mainboard: boardSchema.optional(),
-    sideboard: boardSchema.optional(),
-    maybeboard: boardSchema.optional(),
-    companion: boardSchema.optional(),
-    companions: boardSchema.optional(),
-  }),
-}).superRefine((deck, context) => {
-  const boards = deck.boards;
-  if (boards.commander && boards.commanders) {
-    context.addIssue({
-      code: "custom",
-      message: "payload cannot contain both commander and commanders boards",
-    });
-  }
-  if (boards.companion && boards.companions) {
-    context.addIssue({
-      code: "custom",
-      message: "payload cannot contain both companion and companions boards",
-    });
-  }
-  const entryCount = Object.values(boards)
-    .reduce((total, board) => total + Object.keys(board ?? {}).length, 0);
-  if (entryCount === 0) {
-    context.addIssue({ code: "custom", message: "deck must contain at least one card" });
-  }
-});
+export const moxfieldV3DeckSchema = z
+  .object({
+    name: z.string().trim().min(1),
+    boards: z.object({
+      commander: boardSchema.optional(),
+      commanders: boardSchema.optional(),
+      mainboard: boardSchema.optional(),
+      sideboard: boardSchema.optional(),
+      maybeboard: boardSchema.optional(),
+      companion: boardSchema.optional(),
+      companions: boardSchema.optional(),
+    }),
+  })
+  .superRefine((deck, context) => {
+    const boards = deck.boards;
+    if (boards.commander && boards.commanders) {
+      context.addIssue({
+        code: "custom",
+        message: "payload cannot contain both commander and commanders boards",
+      });
+    }
+    if (boards.companion && boards.companions) {
+      context.addIssue({
+        code: "custom",
+        message: "payload cannot contain both companion and companions boards",
+      });
+    }
+    const entryCount = Object.values(boards).reduce(
+      (total, board) => total + Object.keys(board ?? {}).length,
+      0,
+    );
+    if (entryCount === 0) {
+      context.addIssue({ code: "custom", message: "deck must contain at least one card" });
+    }
+  });
 
 export type ParsedMoxfieldEntry = z.infer<typeof moxfieldEntrySchema>;
 export type ParsedMoxfieldV2Deck = z.infer<typeof moxfieldV2DeckSchema>;

@@ -9,15 +9,29 @@ type XmlNode = {
   text: string;
 };
 class XmlSyntaxError extends Error {
-  constructor(readonly line: number, message: string) { super(message); }
+  constructor(
+    readonly line: number,
+    message: string,
+  ) {
+    super(message);
+  }
 }
 
 function decode(value: string, line: number, token = value, valueOffset = 0): string {
   return value.replace(/&([^;]+);/g, (_whole, entity: string, entityOffset: number) => {
     const named: Record<string, string> = { amp: "&", lt: "<", gt: ">", apos: "'", quot: '"' };
     if (Object.hasOwn(named, entity)) return named[entity];
-    const number = /^#x[0-9a-f]+$/i.test(entity) ? parseInt(entity.slice(2), 16) : /^#\d+$/.test(entity) ? Number(entity.slice(1)) : NaN;
-    if (!Number.isSafeInteger(number) || number <= 0 || number > 0x10ffff || (number >= 0xd800 && number <= 0xdfff)) {
+    const number = /^#x[0-9a-f]+$/i.test(entity)
+      ? parseInt(entity.slice(2), 16)
+      : /^#\d+$/.test(entity)
+        ? Number(entity.slice(1))
+        : NaN;
+    if (
+      !Number.isSafeInteger(number) ||
+      number <= 0 ||
+      number > 0x10ffff ||
+      (number >= 0xd800 && number <= 0xdfff)
+    ) {
       const precedingLines = token.slice(0, valueOffset + entityOffset).match(/\n/g)?.length ?? 0;
       throw new XmlSyntaxError(line + precedingLines, "Unsupported XML entity.");
     }
@@ -28,18 +42,31 @@ function decode(value: string, line: number, token = value, valueOffset = 0): st
 function tree(input: string): XmlNode {
   const forbidden = /<!DOCTYPE|<!ENTITY/i.exec(input);
   if (forbidden) {
-    throw new XmlSyntaxError(input.slice(0, forbidden.index).split("\n").length, "XML DTDs and entity declarations are not supported.");
+    throw new XmlSyntaxError(
+      input.slice(0, forbidden.index).split("\n").length,
+      "XML DTDs and entity declarations are not supported.",
+    );
   }
   const declaration = /^\s*<\?xml[^?]*\?>/.exec(input)?.[0] ?? "";
-  const root: XmlNode = { tag: "root", line: 1, openingTag: "", attributes: {}, children: [], text: "" }, stack = [root];
-  let offset = declaration.length, line = declaration.split("\n").length, count = 0;
+  const root: XmlNode = {
+      tag: "root",
+      line: 1,
+      openingTag: "",
+      attributes: {},
+      children: [],
+      text: "",
+    },
+    stack = [root];
+  let offset = declaration.length,
+    line = declaration.split("\n").length,
+    count = 0;
   // Match comments and CDATA in place so token locations refer to the original file.
-  const token = /(<!--[\s\S]*?-->)|<!\[CDATA\[([\s\S]*?)\]\]>|<(?:[^>"']|"[^"]*"|'[^']*')*>|[^<]+/gy;
+  const token =
+    /(<!--[\s\S]*?-->)|<!\[CDATA\[([\s\S]*?)\]\]>|<(?:[^>"']|"[^"]*"|'[^']*')*>|[^<]+/gy;
   while (offset < input.length) {
     token.lastIndex = offset;
     const match = token.exec(input);
-    if (!match)
-      throw new XmlSyntaxError(line, "Malformed XML.");
+    if (!match) throw new XmlSyntaxError(line, "Malformed XML.");
     offset = token.lastIndex;
     const part = match[0];
     const startLine = line;
@@ -49,7 +76,7 @@ function tree(input: string): XmlNode {
       stack[stack.length - 1].text += match[2];
       continue;
     }
-    if (!part.startsWith('<')) {
+    if (!part.startsWith("<")) {
       stack[stack.length - 1].text += decode(part, startLine);
       continue;
     }
@@ -60,9 +87,9 @@ function tree(input: string): XmlNode {
       continue;
     }
     const open = part.match(/^<([\w:.-]+)((?:\s+[\s\S]*?)?)\s*(\/?)>$/);
-    if (!open)
-      throw new XmlSyntaxError(startLine, "Unsupported XML construct.");
-    const attributes: Record<string, string> = {}, source = open[2].trimEnd();
+    if (!open) throw new XmlSyntaxError(startLine, "Unsupported XML construct.");
+    const attributes: Record<string, string> = {},
+      source = open[2].trimEnd();
     const attributeStart = 1 + open[1].length;
     let at = 0;
     const attribute = /\s*([\w:.-]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/gy;
@@ -75,15 +102,24 @@ function tree(input: string): XmlNode {
       attributes[field[1]] = decode(field[2] ?? field[3], startLine, part, valueStart);
       at = attribute.lastIndex;
     }
-    const node: XmlNode = { tag: open[1], line: startLine, openingTag: part, attributes, children: [], text: "" };
+    const node: XmlNode = {
+      tag: open[1],
+      line: startLine,
+      openingTag: part,
+      attributes,
+      children: [],
+      text: "",
+    };
     stack[stack.length - 1].children.push(node);
     if (++count > 10000 || stack.length > 16)
       throw new XmlSyntaxError(startLine, "XML exceeds the deck-file size/depth limit.");
-    if (!open[3])
-      stack.push(node);
+    if (!open[3]) stack.push(node);
   }
   if (stack.length !== 1 || root.children.length !== 1 || root.text.trim()) {
-    throw new XmlSyntaxError(stack[1]?.line ?? root.children[1]?.line ?? 1, "Incomplete XML deck document.");
+    throw new XmlSyntaxError(
+      stack[1]?.line ?? root.children[1]?.line ?? 1,
+      "Incomplete XML deck document.",
+    );
   }
   return root.children[0];
 }
@@ -102,18 +138,30 @@ export function readDeckXml(text: string, format: "dek" | "cod"): XmlDeck {
     root = tree(text);
   } catch (cause) {
     if (!(cause instanceof XmlSyntaxError)) throw cause;
-    result.issues.push({ line: cause.line, text: text.split(/\r?\n/)[cause.line - 1] ?? "", reason: cause.message });
+    result.issues.push({
+      line: cause.line,
+      text: text.split(/\r?\n/)[cause.line - 1] ?? "",
+      reason: cause.message,
+    });
     return result;
   }
 
-  const card = (node: XmlNode, zone: ImportZone, quantity: string, name: string, categories: string[] = []) => {
+  const card = (
+    node: XmlNode,
+    zone: ImportZone,
+    quantity: string,
+    name: string,
+    categories: string[] = [],
+  ) => {
     if (!/^\d+$/.test(quantity) || !name) {
       report(node, "XML card requires a name and positive quantity.");
       return;
     }
     result.entries.push({
-      zone, entry: { name, quantity: Number(quantity), ...(categories.length ? { categories } : {}) },
-      line: node.line, text: node.openingTag,
+      zone,
+      entry: { name, quantity: Number(quantity), ...(categories.length ? { categories } : {}) },
+      line: node.line,
+      text: node.openingTag,
     });
   };
   if (format === "dek") {
@@ -123,7 +171,10 @@ export function readDeckXml(text: string, format: "dek" | "cod"): XmlDeck {
     }
     for (const child of root.children) {
       if (child.tag !== "Cards") {
-        if (!['NetDeckID', 'PreconstructedDeckID', 'DeckName', 'NetDeckName'].includes(child.tag) || child.children.length) {
+        if (
+          !["NetDeckID", "PreconstructedDeckID", "DeckName", "NetDeckName"].includes(child.tag) ||
+          child.children.length
+        ) {
           report(child, `Unsupported MTGO element: ${child.tag}.`);
         }
         continue;
@@ -133,11 +184,16 @@ export function readDeckXml(text: string, format: "dek" | "cod"): XmlDeck {
         continue;
       }
       const a = child.attributes;
-      if (!['true', 'false'].includes(a.Sideboard)) {
+      if (!["true", "false"].includes(a.Sideboard)) {
         report(child, "MTGO Sideboard must be true or false.");
         continue;
       }
-      card(child, a.Sideboard === "true" ? "sideboard" : "mainboard", a.Quantity ?? "", a.Name ?? "");
+      card(
+        child,
+        a.Sideboard === "true" ? "sideboard" : "mainboard",
+        a.Quantity ?? "",
+        a.Name ?? "",
+      );
     }
     return result;
   }
@@ -145,7 +201,14 @@ export function readDeckXml(text: string, format: "dek" | "cod"): XmlDeck {
     report(root, "Expected a Cockatrice deck document.");
     return result;
   }
-  const boards: Record<string, ImportZone> = { main: "mainboard", side: "sideboard", commander: "commanders", command: "commanders", companion: "companions", maybe: "maybeboard" };
+  const boards: Record<string, ImportZone> = {
+    main: "mainboard",
+    side: "sideboard",
+    commander: "commanders",
+    command: "commanders",
+    companion: "companions",
+    maybe: "maybeboard",
+  };
   const walk = (node: XmlNode, inherited: ImportZone, tags: string[] = []) => {
     if (node.tag === "card") {
       card(node, inherited, node.attributes.number ?? "", node.attributes.name ?? "", tags);
@@ -157,7 +220,8 @@ export function readDeckXml(text: string, format: "dek" | "cod"): XmlDeck {
     }
     const name = node.attributes.name ?? "";
     const board = Object.hasOwn(boards, name) ? boards[name] : undefined;
-    for (const child of node.children) walk(child, board ?? inherited, board ? tags : [...tags, name]);
+    for (const child of node.children)
+      walk(child, board ?? inherited, board ? tags : [...tags, name]);
   };
   for (const child of root.children) {
     if (child.tag === "zone") {
@@ -167,10 +231,10 @@ export function readDeckXml(text: string, format: "dek" | "cod"): XmlDeck {
         continue;
       }
       for (const row of child.children) walk(row, boards[name]);
-    } else if (!['deckname', 'comments'].includes(child.tag) || child.children.length) {
+    } else if (!["deckname", "comments"].includes(child.tag) || child.children.length) {
       report(child, `Unsupported Cockatrice element: ${child.tag}.`);
     }
   }
-  result.name = root.children.find(node => node.tag === "deckname")?.text.trim() || undefined;
+  result.name = root.children.find((node) => node.tag === "deckname")?.text.trim() || undefined;
   return result;
 }

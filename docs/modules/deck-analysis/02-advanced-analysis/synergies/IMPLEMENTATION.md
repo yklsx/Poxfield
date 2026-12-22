@@ -18,3 +18,18 @@
 | [src/lib/analysis-v2/mechanism-candidates.ts](../../../../../src/lib/analysis-v2/mechanism-candidates.ts) | 实现 | 保留原路径及源码身份 |
 
 详细算法和子节点流程继续在本目录维护；移动来源对照及兼容说明见项目结构文档。
+
+<!-- BEGIN:AUTO-INVENTORY -->
+## 模块全量实现清单（由 `config/implementation-map.json` 自动同步）
+
+| 文件 | 角色 | 放置分类 |
+|---|---|---|
+| [scripts/check-analysis-s22-gate.ts](../../../../../scripts/check-analysis-s22-gate.ts) | `command` | `provenance-sensitive-original` |
+| [src/lib/analysis-v2/__fixtures__/mechanism-fixture.ts](../../../../../src/lib/analysis-v2/__fixtures__/mechanism-fixture.ts) | `implementation` | `provenance-sensitive-original` |
+| [src/lib/analysis-v2/mechanism-analysis.test.ts](../../../../../src/lib/analysis-v2/mechanism-analysis.test.ts) | `test` | `provenance-sensitive-original` |
+| [src/lib/analysis-v2/mechanism-analysis.ts](../../../../../src/lib/analysis-v2/mechanism-analysis.ts) | `implementation` | `provenance-sensitive-original` |
+| [src/lib/analysis-v2/mechanism-candidates.test.ts](../../../../../src/lib/analysis-v2/mechanism-candidates.test.ts) | `test` | `provenance-sensitive-original` |
+| [src/lib/analysis-v2/mechanism-candidates.ts](../../../../../src/lib/analysis-v2/mechanism-candidates.ts) | `implementation` | `provenance-sensitive-original` |
+| [src/modules/deck-analysis/02-advanced-analysis/synergies/mechanism-engine-v2.ts](../../../../../src/modules/deck-analysis/02-advanced-analysis/synergies/mechanism-engine-v2.ts) | `implementation` | `module-owned` |
+| [src/modules/deck-analysis/02-advanced-analysis/synergies/synergy-scoring-v2.ts](../../../../../src/modules/deck-analysis/02-advanced-analysis/synergies/synergy-scoring-v2.ts) | `implementation` | `module-owned` |
+<!-- END:AUTO-INVENTORY -->

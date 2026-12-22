@@ -10,7 +10,7 @@ import {
 
 export type MoxfieldFetcher = (
   input: string | URL | Request,
-  init?: RequestInit
+  init?: RequestInit,
 ) => Promise<Response>;
 
 export type MoxfieldEndpointPolicy = Readonly<{
@@ -37,7 +37,7 @@ export class MoxfieldImportError extends Error {
   constructor(
     readonly code: MoxfieldImportErrorCode,
     message: string,
-    options?: ErrorOptions
+    options?: ErrorOptions,
   ) {
     super(message, options);
     this.name = "MoxfieldImportError";
@@ -53,29 +53,30 @@ function parseDeckId(input: string): string {
   }
 
   if (
-    url.protocol !== "https:"
-    || (url.hostname !== "moxfield.com" && url.hostname !== "www.moxfield.com")
-    || url.port !== ""
-    || url.username !== ""
-    || url.password !== ""
+    url.protocol !== "https:" ||
+    (url.hostname !== "moxfield.com" && url.hostname !== "www.moxfield.com") ||
+    url.port !== "" ||
+    url.username !== "" ||
+    url.password !== ""
   ) {
     throw new MoxfieldImportError("INVALID_URL", "not a valid moxfield deck URL");
   }
 
   const segments = url.pathname.split("/").filter(Boolean);
-  if (segments.length !== 2 || segments[0] !== "decks" || !/^[A-Za-z0-9_-]{3,128}$/.test(segments[1])) {
+  if (
+    segments.length !== 2 ||
+    segments[0] !== "decks" ||
+    !/^[A-Za-z0-9_-]{3,128}$/.test(segments[1])
+  ) {
     throw new MoxfieldImportError(
       "INVALID_URL",
-      "not a moxfield deck URL (expected moxfield.com/decks/<id>)"
+      "not a moxfield deck URL (expected moxfield.com/decks/<id>)",
     );
   }
   return segments[1];
 }
 
-function normalizeEntry(
-  entry: ParsedMoxfieldEntry,
-  board: ImportedDeckBoard
-): ImportedDeckEntry {
+function normalizeEntry(entry: ParsedMoxfieldEntry, board: ImportedDeckBoard): ImportedDeckEntry {
   const finish = entry.finish?.toLowerCase();
   return {
     name: entry.card.name,
@@ -91,7 +92,7 @@ function normalizeEntry(
 function appendBoard(
   target: ImportedDeckEntry[],
   board: Record<string, ParsedMoxfieldEntry> | undefined,
-  zone: ImportedDeckBoard
+  zone: ImportedDeckBoard,
 ): void {
   for (const entry of Object.values(board ?? {})) {
     target.push(normalizeEntry(entry, zone));
@@ -112,7 +113,7 @@ function withoutBoard(entry: ImportedDeckEntry): ImportedDeckZoneEntry {
 export function normalizeMoxfieldPayload(
   payload: unknown,
   deckId: string,
-  policy: MoxfieldEndpointPolicy
+  policy: MoxfieldEndpointPolicy,
 ): MoxfieldImportResult {
   let name: string;
   let boards: {
@@ -130,7 +131,7 @@ export function normalizeMoxfieldPayload(
       throw new MoxfieldImportError(
         "INVALID_RESPONSE",
         "moxfield returned an invalid deck payload",
-        { cause: parsed.error }
+        { cause: parsed.error },
       );
     }
     name = parsed.data.name;
@@ -141,7 +142,7 @@ export function normalizeMoxfieldPayload(
       throw new MoxfieldImportError(
         "INVALID_RESPONSE",
         "moxfield returned an invalid deck payload",
-        { cause: parsed.error }
+        { cause: parsed.error },
       );
     }
     name = parsed.data.name;
@@ -154,9 +155,8 @@ export function normalizeMoxfieldPayload(
   appendBoard(entries, boards.maybeboard, "maybeboard");
   appendBoard(entries, boards.companions ?? boards.companion, "companion");
 
-  const zone = (board: ImportedDeckBoard) => entries
-    .filter((entry) => entry.board === board)
-    .map(withoutBoard);
+  const zone = (board: ImportedDeckBoard) =>
+    entries.filter((entry) => entry.board === board).map(withoutBoard);
 
   return {
     name,
@@ -171,14 +171,13 @@ export function normalizeMoxfieldPayload(
 }
 
 function isTimeout(error: unknown): boolean {
-  return error instanceof Error
-    && (error.name === "AbortError" || error.name === "TimeoutError");
+  return error instanceof Error && (error.name === "AbortError" || error.name === "TimeoutError");
 }
 
 export async function importMoxfieldDeck(
   sourceUrl: string,
   fetcher: MoxfieldFetcher = fetch,
-  endpointPolicy: MoxfieldEndpointPolicy = MOXFIELD_V2_ENDPOINT_POLICY
+  endpointPolicy: MoxfieldEndpointPolicy = MOXFIELD_V2_ENDPOINT_POLICY,
 ): Promise<MoxfieldImportResult> {
   const deckId = parseDeckId(sourceUrl);
   let response: Response;
@@ -194,32 +193,23 @@ export async function importMoxfieldDeck(
     if (isTimeout(cause)) {
       throw new MoxfieldImportError("UPSTREAM_TIMEOUT", "moxfield request timed out", { cause });
     }
-    throw new MoxfieldImportError(
-      "UPSTREAM_REQUEST_FAILED",
-      "moxfield request failed",
-      { cause }
-    );
+    throw new MoxfieldImportError("UPSTREAM_REQUEST_FAILED", "moxfield request failed", { cause });
   }
 
   if (response.status === 404) {
     throw new MoxfieldImportError("UPSTREAM_NOT_FOUND", "deck not found on moxfield");
   }
   if (!response.ok) {
-    throw new MoxfieldImportError(
-      "UPSTREAM_REJECTED",
-      `moxfield returned ${response.status}`
-    );
+    throw new MoxfieldImportError("UPSTREAM_REJECTED", `moxfield returned ${response.status}`);
   }
 
   let payload: unknown;
   try {
     payload = await response.json();
   } catch (cause) {
-    throw new MoxfieldImportError(
-      "INVALID_RESPONSE",
-      "moxfield returned an invalid deck payload",
-      { cause }
-    );
+    throw new MoxfieldImportError("INVALID_RESPONSE", "moxfield returned an invalid deck payload", {
+      cause,
+    });
   }
   return normalizeMoxfieldPayload(payload, deckId, endpointPolicy);
 }

@@ -93,7 +93,7 @@ import {
 import {
   a31BatchResponsePackageSchema,
   type A31BatchResponsePackage,
-} from "@/modules/deck-analysis/03-review-and-evaluation/discovered-engine-audit";
+} from "@/modules/deck-analysis/03-review-and-evaluation/audit/discovered-engine-audit";
 import {
   runUnifiedPhase2ReportWorkflow,
   verifyAssistantPackUnlock,

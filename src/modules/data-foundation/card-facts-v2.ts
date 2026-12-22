@@ -27,9 +27,21 @@ export const D10_CARD_FACTS_V2_MANIFEST: NodeManifest = {
 
 const SUPERTYPES = new Set(["Basic", "Legendary", "Snow", "World", "Ongoing"]);
 const CARD_TYPES = new Set([
-  "Artifact", "Battle", "Conspiracy", "Creature", "Dungeon", "Enchantment",
-  "Instant", "Kindred", "Land", "Phenomenon", "Plane", "Planeswalker",
-  "Scheme", "Sorcery", "Vanguard",
+  "Artifact",
+  "Battle",
+  "Conspiracy",
+  "Creature",
+  "Dungeon",
+  "Enchantment",
+  "Instant",
+  "Kindred",
+  "Land",
+  "Phenomenon",
+  "Plane",
+  "Planeswalker",
+  "Scheme",
+  "Sorcery",
+  "Vanguard",
 ]);
 
 const LOYALTY_ACTIVATED_LINE = /^\[?[+−-]?(?:\d+|X)\]?\s*:/i;
@@ -164,7 +176,11 @@ function parseTypeLine(typeLine: string) {
   };
 }
 
-function faceAbilityLinesV2(card: SnapshotCard, face: CardFaceFact, faceIndex: number): AbilityLineFact[] {
+function faceAbilityLinesV2(
+  card: SnapshotCard,
+  face: CardFaceFact,
+  faceIndex: number,
+): AbilityLineFact[] {
   if (face.oracleText === null || face.oracleText.trim() === "") return [];
   const rawLines = face.oracleText
     .split(/\r?\n/)
@@ -212,7 +228,12 @@ export function extractCardFactsV2(
 
   // Reuse v1 structural extraction (faces, fallbackFaces, sorting) and upgrade line classification & subtype parsing.
   const base = extractCardFacts(snapshot, extractorVersion);
-  const byKey = new Map([...snapshot.commanders, ...snapshot.mainboard].map((card) => [`${card.oracleId}:${card.zone}`, card]));
+  const byKey = new Map(
+    [...snapshot.commanders, ...snapshot.mainboard].map((card) => [
+      `${card.oracleId}:${card.zone}`,
+      card,
+    ]),
+  );
 
   return base.map((profile) => {
     const raw = byKey.get(`${profile.oracleId}:${profile.zone}`)!;

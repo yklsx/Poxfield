@@ -85,7 +85,14 @@ export interface CommanderValidationV2Bundle {
 }
 
 const WUBRG = ["W", "U", "B", "R", "G"] as const;
-const PERMANENT_TYPES = ["Artifact", "Battle", "Creature", "Enchantment", "Land", "Planeswalker"] as const;
+const PERMANENT_TYPES = [
+  "Artifact",
+  "Battle",
+  "Creature",
+  "Enchantment",
+  "Land",
+  "Planeswalker",
+] as const;
 const SHAREABLE_NONLAND_TYPES = [
   "Artifact",
   "Battle",
@@ -141,7 +148,12 @@ function parsePositiveIntegerToken(raw: string): number | null {
   if (token in ONES_WORDS) return ONES_WORDS[token];
   if (token in TENS_WORDS) return TENS_WORDS[token];
   const parts = token.split(/[-\s]+/).filter(Boolean);
-  if (parts.length === 2 && parts[0] in TENS_WORDS && parts[1] in ONES_WORDS && ONES_WORDS[parts[1]] < 10) {
+  if (
+    parts.length === 2 &&
+    parts[0] in TENS_WORDS &&
+    parts[1] in ONES_WORDS &&
+    ONES_WORDS[parts[1]] < 10
+  ) {
     return TENS_WORDS[parts[0]] + ONES_WORDS[parts[1]];
   }
   return null;
@@ -188,16 +200,28 @@ function validatePolicy(policy: CommanderPolicy, evaluatedAt: string): void {
     !Number.isInteger(policy.maximumCommanders) ||
     policy.maximumCommanders <= 0
   ) {
-    fail("POLICY_INVALID", "Commander policy is missing required versioned fields.", policy.version);
+    fail(
+      "POLICY_INVALID",
+      "Commander policy is missing required versioned fields.",
+      policy.version,
+    );
   }
   const evaluated = Date.parse(evaluatedAt);
   const from = Date.parse(policy.effectiveFrom);
   const through = policy.effectiveThrough === null ? null : Date.parse(policy.effectiveThrough);
-  if (!Number.isFinite(evaluated) || !Number.isFinite(from) || (through !== null && !Number.isFinite(through))) {
+  if (
+    !Number.isFinite(evaluated) ||
+    !Number.isFinite(from) ||
+    (through !== null && !Number.isFinite(through))
+  ) {
     fail("POLICY_INVALID", "Commander policy contains an invalid effective date.", policy.version);
   }
   if (evaluated < from || (through !== null && evaluated > through)) {
-    fail("POLICY_NOT_EFFECTIVE", "Commander policy is not effective at the evaluation time.", policy.version);
+    fail(
+      "POLICY_NOT_EFFECTIVE",
+      "Commander policy is not effective at the evaluation time.",
+      policy.version,
+    );
   }
 }
 
@@ -235,7 +259,8 @@ function getFrontFace(
 }
 
 function frontOracleLines(
-  card: Pick<ResolvedDeckCard, "name" | "typeLine" | "oracleText"> & Partial<Pick<ResolvedDeckCard, "faceData">>,
+  card: Pick<ResolvedDeckCard, "name" | "typeLine" | "oracleText"> &
+    Partial<Pick<ResolvedDeckCard, "faceData">>,
 ): string[] {
   const raw = getFrontFace(card).oracleText ?? "";
   return stripReminderText(raw)
@@ -253,7 +278,9 @@ function hasFrontSubtype(typeLine: string, subtype: string): boolean {
   const parts = typeLine.split("—");
   if (parts.length < 2) return false;
   const subSection = parts.slice(1).join(" ");
-  return new RegExp(`\\b${subtype.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`, "i").test(subSection);
+  return new RegExp(`\\b${subtype.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`, "i").test(
+    subSection,
+  );
 }
 
 /**
@@ -283,7 +310,8 @@ export function copyLimitForCard(
  * trailing sentence periods and inline reminder text.
  */
 export function partnerWithNameV2(
-  card: Pick<ResolvedDeckCard, "oracleText"> & Partial<Pick<ResolvedDeckCard, "name" | "typeLine" | "faceData">>,
+  card: Pick<ResolvedDeckCard, "oracleText"> &
+    Partial<Pick<ResolvedDeckCard, "name" | "typeLine" | "faceData">>,
 ): string | null {
   const raw = card.faceData?.[0]?.oracleText ?? card.oracleText ?? "";
   const lines = stripReminderText(raw)
@@ -305,7 +333,8 @@ export function partnerWithNameV2(
  * "Partner — Survivors", "Partner—Father & son". Returns normalized lowercase label or null.
  */
 export function partnerVariantV2(
-  card: Pick<ResolvedDeckCard, "oracleText"> & Partial<Pick<ResolvedDeckCard, "name" | "typeLine" | "faceData">>,
+  card: Pick<ResolvedDeckCard, "oracleText"> &
+    Partial<Pick<ResolvedDeckCard, "name" | "typeLine" | "faceData">>,
 ): string | null {
   const raw = card.faceData?.[0]?.oracleText ?? card.oracleText ?? "";
   const lines = stripReminderText(raw)
@@ -333,30 +362,45 @@ function hasGenericPartnerV2(card: ResolvedDeckCard): boolean {
 
 function hasFriendsForeverV2(card: ResolvedDeckCard): boolean {
   const lines = frontOracleLines(card).map((line) => stripQuotedText(line));
-  return lines.some((line) => /(?:^|,\s*)Friends forever(?:\s*,|$)/i.test(line)) || hasExactKeyword(card, "Friends forever");
+  return (
+    lines.some((line) => /(?:^|,\s*)Friends forever(?:\s*,|$)/i.test(line)) ||
+    hasExactKeyword(card, "Friends forever")
+  );
 }
 
 function hasChooseBackgroundV2(card: ResolvedDeckCard): boolean {
   const lines = frontOracleLines(card).map((line) => stripQuotedText(line));
-  return lines.some((line) => /\bChoose a Background\b/i.test(line)) || hasExactKeyword(card, "Choose a Background");
+  return (
+    lines.some((line) => /\bChoose a Background\b/i.test(line)) ||
+    hasExactKeyword(card, "Choose a Background")
+  );
 }
 
 function hasDoctorsCompanionV2(card: ResolvedDeckCard): boolean {
   const lines = frontOracleLines(card).map((line) => stripQuotedText(line));
-  return lines.some((line) => /\bDoctor's companion\b/i.test(line)) || hasExactKeyword(card, "Doctor's companion");
+  return (
+    lines.some((line) => /\bDoctor's companion\b/i.test(line)) ||
+    hasExactKeyword(card, "Doctor's companion")
+  );
 }
 
 function hasChangelingV2(card: ResolvedDeckCard): boolean {
   const lines = frontOracleLines(card).map((line) => stripQuotedText(line));
   return (
-    lines.some((line) => /(?:^|,\s*)Changeling(?:\s*,|$)/i.test(line) || /\bis every creature type\b/i.test(line)) ||
-    hasExactKeyword(card, "Changeling")
+    lines.some(
+      (line) =>
+        /(?:^|,\s*)Changeling(?:\s*,|$)/i.test(line) || /\bis every creature type\b/i.test(line),
+    ) || hasExactKeyword(card, "Changeling")
   );
 }
 
 export function isLegendaryBackgroundV2(card: ResolvedDeckCard): boolean {
   const frontType = getFrontFace(card).typeLine;
-  return /\bLegendary\b/i.test(frontType) && /\bEnchantment\b/i.test(frontType) && hasFrontSubtype(frontType, "Background");
+  return (
+    /\bLegendary\b/i.test(frontType) &&
+    /\bEnchantment\b/i.test(frontType) &&
+    hasFrontSubtype(frontType, "Background")
+  );
 }
 
 /**
@@ -447,7 +491,9 @@ export function isValidCommanderPairV2(first: ResolvedDeckCard, second: Resolved
 
 function hasCompanionAbilityV2(card: ResolvedDeckCard): boolean {
   const lines = frontOracleLines(card).map((line) => stripQuotedText(line));
-  return lines.some((line) => /^Companion\s*[—–-]/i.test(line)) || hasExactKeyword(card, "Companion");
+  return (
+    lines.some((line) => /^Companion\s*[—–-]/i.test(line)) || hasExactKeyword(card, "Companion")
+  );
 }
 
 function isFrontLand(card: ResolvedDeckCard): boolean {
@@ -471,7 +517,9 @@ function cardNonlandTypes(card: ResolvedDeckCard): string[] {
 function deckbuildingManaCostSymbols(card: ResolvedDeckCard): string[] {
   const rawCost =
     card.layout === "split"
-      ? (card.faceData?.length ? card.faceData.map((f) => f.manaCost ?? "").join("") : (card.manaCost ?? ""))
+      ? card.faceData?.length
+        ? card.faceData.map((f) => f.manaCost ?? "").join("")
+        : (card.manaCost ?? "")
       : (getFrontFace(card).manaCost ?? card.manaCost ?? "");
   const matches = rawCost.match(/\{[^}]+\}/g) ?? [];
   return matches.map((sym) => sym.toUpperCase());
@@ -507,7 +555,10 @@ const ACTIVATED_KEYWORD_PATTERNS: readonly RegExp[] = [
 function permanentHasActivatedAbility(card: ResolvedDeckCard): boolean {
   const front = getFrontFace(card);
   if (/\bPlaneswalker\b/i.test(front.typeLine)) return true;
-  if (/\bLand\b/i.test(front.typeLine) && BASIC_LAND_SUBTYPES.some((st) => hasFrontSubtype(front.typeLine, st))) {
+  if (
+    /\bLand\b/i.test(front.typeLine) &&
+    BASIC_LAND_SUBTYPES.some((st) => hasFrontSubtype(front.typeLine, st))
+  ) {
     return true;
   }
   const lines = frontOracleLines(card).map((line) => stripQuotedText(line));
@@ -561,7 +612,8 @@ function validateCompanionDeckbuildingRestriction(
     for (const card of startingDeck) {
       if (!isFrontCreature(card)) continue;
       const frontType = getFrontFace(card).typeLine;
-      const ok = hasChangelingV2(card) || KAHEERA_SUBTYPES.some((st) => hasFrontSubtype(frontType, st));
+      const ok =
+        hasChangelingV2(card) || KAHEERA_SUBTYPES.some((st) => hasFrontSubtype(frontType, st));
       if (!ok) violators.push(card.name);
     }
   } else if (frontName === "umori, the collector") {
@@ -591,7 +643,11 @@ function validateCompanionDeckbuildingRestriction(
       if (isFrontPermanent(card) && !permanentHasActivatedAbility(card)) violators.push(card.name);
     }
   } else if (frontName === "yorion, sky nomad") {
-    const total = startingDeck.reduce((sum, card) => sum + (Number.isSafeInteger(card.quantity) && card.quantity > 0 ? card.quantity : 0), 0);
+    const total = startingDeck.reduce(
+      (sum, card) =>
+        sum + (Number.isSafeInteger(card.quantity) && card.quantity > 0 ? card.quantity : 0),
+      0,
+    );
     if (total < policy.deckSize + 20) {
       errors.push(
         makeIssue(
@@ -662,9 +718,21 @@ export function validateCommanderDeckWithEvidenceV2(
     zone: "command" | "main" | "companion";
     path: string;
   }> = [
-    ...draft.commanders.map((card, index) => ({ card, zone: "command" as const, path: `commanders[${index}]` })),
-    ...draft.mainboard.map((card, index) => ({ card, zone: "main" as const, path: `mainboard[${index}]` })),
-    ...companions.map((card, index) => ({ card, zone: "companion" as const, path: `companions[${index}]` })),
+    ...draft.commanders.map((card, index) => ({
+      card,
+      zone: "command" as const,
+      path: `commanders[${index}]`,
+    })),
+    ...draft.mainboard.map((card, index) => ({
+      card,
+      zone: "main" as const,
+      path: `mainboard[${index}]`,
+    })),
+    ...companions.map((card, index) => ({
+      card,
+      zone: "companion" as const,
+      path: `companions[${index}]`,
+    })),
   ];
 
   // 1. Validate positive integer quantities across all zones.
@@ -687,7 +755,8 @@ export function validateCommanderDeckWithEvidenceV2(
   // 2. Starting deck size (commanders + mainboard; companion is outside the 100-card starting deck).
   const startingDeck = [...draft.commanders, ...draft.mainboard];
   const deckSize = startingDeck.reduce(
-    (sum, card) => sum + (Number.isSafeInteger(card.quantity) && card.quantity > 0 ? card.quantity : 0),
+    (sum, card) =>
+      sum + (Number.isSafeInteger(card.quantity) && card.quantity > 0 ? card.quantity : 0),
     0,
   );
   if (deckSize !== policy.deckSize) {
@@ -719,7 +788,9 @@ export function validateCommanderDeckWithEvidenceV2(
     );
   }
 
-  const validPair = draft.commanders.length === 2 && isValidCommanderPairV2(draft.commanders[0], draft.commanders[1]);
+  const validPair =
+    draft.commanders.length === 2 &&
+    isValidCommanderPairV2(draft.commanders[0], draft.commanders[1]);
   draft.commanders.forEach((card, index) => {
     const path = `commanders[${index}]`;
     if (card.quantity !== 1) {
@@ -851,12 +922,22 @@ export function validateCommanderDeckWithEvidenceV2(
   for (const { card, zone, path } of zoneEntries) {
     if (bannedIds.has(card.oracleId)) {
       errors.push(
-        makeIssue(policy, "error", "BANNED_CARD", `${card.name} is banned by the active policy.`, card, path),
+        makeIssue(
+          policy,
+          "error",
+          "BANNED_CARD",
+          `${card.name} is banned by the active policy.`,
+          card,
+          path,
+        ),
       );
     }
 
     const rawStatus = card.legalities?.commander;
-    if (!rawStatus || !(VALID_COMMANDER_LEGALITY_STATUSES as readonly string[]).includes(rawStatus)) {
+    if (
+      !rawStatus ||
+      !(VALID_COMMANDER_LEGALITY_STATUSES as readonly string[]).includes(rawStatus)
+    ) {
       fail(
         "COMMANDER_LEGALITY_DATA_INVALID",
         `Missing or unrecognized Commander legality for ${card.name}.`,
@@ -896,7 +977,10 @@ export function validateCommanderDeckWithEvidenceV2(
           `${card.name} has Commander legality status "${status}" in the active card database.`,
           card,
           `${path}.legalities.commander`,
-          { status, ...(options.cardDataVersion ? { cardDataVersion: options.cardDataVersion } : {}) },
+          {
+            status,
+            ...(options.cardDataVersion ? { cardDataVersion: options.cardDataVersion } : {}),
+          },
         ),
       );
     }
@@ -960,7 +1044,14 @@ export function validateCommanderDeckWithEvidenceV2(
         );
         return;
       }
-      validateCompanionDeckbuildingRestriction(companion, startingDeck, policy, path, errors, warnings);
+      validateCompanionDeckbuildingRestriction(
+        companion,
+        startingDeck,
+        policy,
+        path,
+        errors,
+        warnings,
+      );
     });
   }
 

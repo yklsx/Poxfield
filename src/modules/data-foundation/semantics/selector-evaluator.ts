@@ -50,12 +50,18 @@ function parseNumeric(raw: string | null | undefined): number | null {
 
 function compareNumeric(actual: number, comparison: string, expected: number): boolean | null {
   switch (comparison) {
-    case "eq": return actual === expected;
-    case "lt": return actual < expected;
-    case "lte": return actual <= expected;
-    case "gt": return actual > expected;
-    case "gte": return actual >= expected;
-    default: return null;
+    case "eq":
+      return actual === expected;
+    case "lt":
+      return actual < expected;
+    case "lte":
+      return actual <= expected;
+    case "gt":
+      return actual > expected;
+    case "gte":
+      return actual >= expected;
+    default:
+      return null;
   }
 }
 
@@ -83,7 +89,9 @@ export function evaluatePredicate(
     const val = String(predicate.value ?? "");
     if (val === "card") return true;
     if (val === "permanent") {
-      return ["Artifact", "Battle", "Creature", "Enchantment", "Land", "Planeswalker"].some((t) => face.cardTypes.includes(t));
+      return ["Artifact", "Battle", "Creature", "Enchantment", "Land", "Planeswalker"].some((t) =>
+        face.cardTypes.includes(t),
+      );
     }
     if (val === "spell") return !face.cardTypes.includes("Land");
     return null;
@@ -95,13 +103,20 @@ export function evaluatePredicate(
   }
 
   if (kind === "source-relation") {
-    if (predicate.value === "source") return context.sourceOracleId ? cardOracleId === context.sourceOracleId : null;
-    if (predicate.value === "other-than-source") return context.sourceOracleId ? cardOracleId !== context.sourceOracleId : null;
+    if (predicate.value === "source")
+      return context.sourceOracleId ? cardOracleId === context.sourceOracleId : null;
+    if (predicate.value === "other-than-source")
+      return context.sourceOracleId ? cardOracleId !== context.sourceOracleId : null;
     if (predicate.value === "event-object") return true;
     return null;
   }
 
-  if (kind === "numeric" && typeof predicate.value === "number" && predicate.field && predicate.comparison) {
+  if (
+    kind === "numeric" &&
+    typeof predicate.value === "number" &&
+    predicate.field &&
+    predicate.comparison
+  ) {
     let actual: number | null = null;
     if (predicate.field === "mana-value") {
       actual = context.manaValue ?? null;
@@ -135,7 +150,12 @@ export function evaluatePredicate(
   }
 
   // @31 numeric-quantity predicate against commander maximum mana value when supplied.
-  if (kind === "numeric-quantity" && predicate.field && predicate.comparison && typeof context.commanderMaxManaValue === "number") {
+  if (
+    kind === "numeric-quantity" &&
+    predicate.field &&
+    predicate.comparison &&
+    typeof context.commanderMaxManaValue === "number"
+  ) {
     let actual: number | null = null;
     if (predicate.field === "mana-value") actual = context.manaValue ?? null;
     else if (predicate.field === "power") actual = parseNumeric(face.power);
@@ -205,7 +225,9 @@ export function queryableFacesForZone(
     return zone && FRONT_FACE_ONLY_NON_PLAY_ZONES.has(zone) ? [front] : card.faces;
   }
   if (card.layout === "adventure") {
-    return zone && (FRONT_FACE_ONLY_NON_PLAY_ZONES.has(zone) || zone === "battlefield") ? [front] : card.faces;
+    return zone && (FRONT_FACE_ONLY_NON_PLAY_ZONES.has(zone) || zone === "battlefield")
+      ? [front]
+      : card.faces;
   }
   if (card.layout === "split" && zone !== "battlefield") {
     return card.faces;
@@ -218,13 +240,16 @@ export function queryableFacesForZone(
  */
 export function matchesSelectorOnCard(
   selector: SelectorAst,
-  card: Pick<CardFactProfile, "oracleId" | "layout" | "manaValue" | "faces"> & { keywords?: readonly string[] },
+  card: Pick<CardFactProfile, "oracleId" | "layout" | "manaValue" | "faces"> & {
+    keywords?: readonly string[];
+  },
   context: SelectorEvalContext = {},
 ): boolean | null {
   const faces = queryableFacesForZone(card, context.zone);
   if (faces.length === 0) return null;
-  const useFaceMvOnStack = context.zone === "stack"
-    && (card.layout === "split" || card.layout === "adventure" || card.layout === "modal_dfc");
+  const useFaceMvOnStack =
+    context.zone === "stack" &&
+    (card.layout === "split" || card.layout === "adventure" || card.layout === "modal_dfc");
   let hasUnsupported = false;
   for (const face of faces) {
     const faceMv = useFaceMvOnStack ? manaValueFromCost(face.manaCost) : null;

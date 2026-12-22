@@ -77,3 +77,73 @@
 ### 历史规则归档路径只读兼容
 
 prepared-snapshot-v3.ts 的 archivedArtifactPathSchema 保留 docs/policies/comprehensive-rules-YYYY-MM-DD.json 作为历史不可变包的精确归档键；当前 config/policies 和 data/rules 路径照常使用。不进行路径重写或迁移，不恢复已删除实体文件，也不绕过 manifest/database/receipt/profile/facts/dependencies 哈希。prepared-path-compatibility.test.ts 覆盖两代固定规则路径与遍历、额外目录、任意 docs 文件、扩展名注入和绝对路径拒绝。此修复用于只读消费旧包，不发起数据生成、卡库更新或重标生产认证。
+
+<!-- BEGIN:AUTO-INVENTORY -->
+## 模块全量实现清单（由 `config/implementation-map.json` 自动同步）
+
+| 文件 | 角色 | 放置分类 |
+|---|---|---|
+| [scripts/activate-card-data.ts](../../../scripts/activate-card-data.ts) | `command` | `provenance-sensitive-original` |
+| [scripts/fetch-scryfall-resources.ts](../../../scripts/fetch-scryfall-resources.ts) | `command` | `provenance-sensitive-original` |
+| [scripts/fetch-scryfall.ts](../../../scripts/fetch-scryfall.ts) | `command` | `provenance-sensitive-original` |
+| [scripts/sync-mana-symbols.ts](../../../scripts/sync-mana-symbols.ts) | `command` | `provenance-sensitive-original` |
+| [scripts/verify-capability-projection.ts](../../../scripts/verify-capability-projection.ts) | `command` | `module-owned` |
+| [src/app/api/cards/details/route.ts](../../../src/app/api/cards/details/route.ts) | `next-entry` | `framework-convention` |
+| [src/app/api/cards/printings/route.ts](../../../src/app/api/cards/printings/route.ts) | `next-entry` | `framework-convention` |
+| [src/app/api/cards/search/route.ts](../../../src/app/api/cards/search/route.ts) | `next-entry` | `framework-convention` |
+| [src/app/api/cards/version/route.ts](../../../src/app/api/cards/version/route.ts) | `next-entry` | `framework-convention` |
+| [src/app/cards/page.tsx](../../../src/app/cards/page.tsx) | `next-entry` | `framework-convention` |
+| [src/legacy/data-foundation/card-printings.ts](../../../src/legacy/data-foundation/card-printings.ts) | `implementation` | `legacy-isolated` |
+| [src/lib/__tests__/cards.test.ts](../../../src/lib/__tests__/cards.test.ts) | `test` | `provenance-sensitive-original` |
+| [src/lib/__tests__/printing-face-render.test.ts](../../../src/lib/__tests__/printing-face-render.test.ts) | `test` | `shared-original` |
+| [src/lib/__tests__/scryfall-card-data.test.ts](../../../src/lib/__tests__/scryfall-card-data.test.ts) | `test` | `shared-original` |
+| [src/lib/__tests__/scryfall-oracle-tags-integrity.test.ts](../../../src/lib/__tests__/scryfall-oracle-tags-integrity.test.ts) | `test` | `shared-original` |
+| [src/lib/__tests__/scryfall-oracle-tags.test.ts](../../../src/lib/__tests__/scryfall-oracle-tags.test.ts) | `test` | `provenance-sensitive-original` |
+| [src/lib/__tests__/scryfall-resources.test.ts](../../../src/lib/__tests__/scryfall-resources.test.ts) | `test` | `shared-original` |
+| [src/lib/analysis-v2/s20-abilities-v2.test.ts](../../../src/lib/analysis-v2/s20-abilities-v2.test.ts) | `test` | `provenance-sensitive-original` |
+| [src/lib/analysis-v2/s20-abilities-v2.ts](../../../src/lib/analysis-v2/s20-abilities-v2.ts) | `implementation` | `provenance-sensitive-original` |
+| [src/lib/analysis-v2/s20-abilities-v3.test.ts](../../../src/lib/analysis-v2/s20-abilities-v3.test.ts) | `test` | `provenance-sensitive-original` |
+| [src/lib/analysis-v2/s20-abilities-v3.ts](../../../src/lib/analysis-v2/s20-abilities-v3.ts) | `implementation` | `provenance-sensitive-original` |
+| [src/lib/analysis-v2/s20-abilities-v4.test.ts](../../../src/lib/analysis-v2/s20-abilities-v4.test.ts) | `test` | `provenance-sensitive-original` |
+| [src/lib/analysis-v2/s20-abilities-v4.ts](../../../src/lib/analysis-v2/s20-abilities-v4.ts) | `implementation` | `provenance-sensitive-original` |
+| [src/lib/analysis-v2/s20-abilities-v5.test.ts](../../../src/lib/analysis-v2/s20-abilities-v5.test.ts) | `test` | `provenance-sensitive-original` |
+| [src/lib/analysis-v2/s20-abilities-v5.ts](../../../src/lib/analysis-v2/s20-abilities-v5.ts) | `implementation` | `provenance-sensitive-original` |
+| [src/lib/analysis-v2/s20-abilities.test.ts](../../../src/lib/analysis-v2/s20-abilities.test.ts) | `test` | `provenance-sensitive-original` |
+| [src/lib/analysis-v2/s20-abilities.ts](../../../src/lib/analysis-v2/s20-abilities.ts) | `implementation` | `provenance-sensitive-original` |
+| [src/lib/card-dataset-location.ts](../../../src/lib/card-dataset-location.ts) | `implementation` | `compatibility-export` |
+| [src/lib/cards.ts](../../../src/lib/cards.ts) | `implementation` | `provenance-sensitive-original` |
+| [src/lib/scryfall-card-data.ts](../../../src/lib/scryfall-card-data.ts) | `implementation` | `compatibility-export` |
+| [src/lib/scryfall-oracle-tags.ts](../../../src/lib/scryfall-oracle-tags.ts) | `implementation` | `provenance-sensitive-original` |
+| [src/lib/scryfall-resources.ts](../../../src/lib/scryfall-resources.ts) | `implementation` | `compatibility-export` |
+| [src/modules/data-foundation/__tests__/capability-projection.test.ts](../../../src/modules/data-foundation/__tests__/capability-projection.test.ts) | `test` | `module-owned` |
+| [src/modules/data-foundation/__tests__/card-browser-routes.test.ts](../../../src/modules/data-foundation/__tests__/card-browser-routes.test.ts) | `test` | `module-owned` |
+| [src/modules/data-foundation/__tests__/card-dataset-location.test.ts](../../../src/modules/data-foundation/__tests__/card-dataset-location.test.ts) | `test` | `module-owned` |
+| [src/modules/data-foundation/__tests__/card-detail-route.test.ts](../../../src/modules/data-foundation/__tests__/card-detail-route.test.ts) | `test` | `module-owned` |
+| [src/modules/data-foundation/__tests__/card-details-render.test.ts](../../../src/modules/data-foundation/__tests__/card-details-render.test.ts) | `test` | `module-owned` |
+| [src/modules/data-foundation/__tests__/card-printings.test.ts](../../../src/modules/data-foundation/__tests__/card-printings.test.ts) | `test` | `module-owned` |
+| [src/modules/data-foundation/__tests__/card-query.test.ts](../../../src/modules/data-foundation/__tests__/card-query.test.ts) | `test` | `module-owned` |
+| [src/modules/data-foundation/__tests__/card-resolution-cache.test.ts](../../../src/modules/data-foundation/__tests__/card-resolution-cache.test.ts) | `test` | `module-owned` |
+| [src/modules/data-foundation/__tests__/cards-lifecycle.test.ts](../../../src/modules/data-foundation/__tests__/cards-lifecycle.test.ts) | `test` | `module-owned` |
+| [src/modules/data-foundation/__tests__/catalog-consumer.test.ts](../../../src/modules/data-foundation/__tests__/catalog-consumer.test.ts) | `test` | `module-owned` |
+| [src/modules/data-foundation/__tests__/editor-default-printing.test.ts](../../../src/modules/data-foundation/__tests__/editor-default-printing.test.ts) | `test` | `module-owned` |
+| [src/modules/data-foundation/__tests__/v2-upgrades.test.ts](../../../src/modules/data-foundation/__tests__/v2-upgrades.test.ts) | `test` | `module-owned` |
+| [src/modules/data-foundation/capability-contracts.ts](../../../src/modules/data-foundation/capability-contracts.ts) | `implementation` | `module-owned` |
+| [src/modules/data-foundation/card-contracts.ts](../../../src/modules/data-foundation/card-contracts.ts) | `implementation` | `module-owned` |
+| [src/modules/data-foundation/card-dataset-location.ts](../../../src/modules/data-foundation/card-dataset-location.ts) | `implementation` | `module-owned` |
+| [src/modules/data-foundation/card-details.ts](../../../src/modules/data-foundation/card-details.ts) | `implementation` | `module-owned` |
+| [src/modules/data-foundation/card-faces.ts](../../../src/modules/data-foundation/card-faces.ts) | `implementation` | `module-owned` |
+| [src/modules/data-foundation/card-facts-v2.ts](../../../src/modules/data-foundation/card-facts-v2.ts) | `implementation` | `module-owned` |
+| [src/modules/data-foundation/card-query.ts](../../../src/modules/data-foundation/card-query.ts) | `implementation` | `module-owned` |
+| [src/modules/data-foundation/card-search.ts](../../../src/modules/data-foundation/card-search.ts) | `implementation` | `module-owned` |
+| [src/modules/data-foundation/components/CardSearch.tsx](../../../src/modules/data-foundation/components/CardSearch.tsx) | `implementation` | `module-owned` |
+| [src/modules/data-foundation/components/ManaSymbols.tsx](../../../src/modules/data-foundation/components/ManaSymbols.tsx) | `implementation` | `module-owned` |
+| [src/modules/data-foundation/index.ts](../../../src/modules/data-foundation/index.ts) | `implementation` | `module-owned` |
+| [src/modules/data-foundation/printing-selection.ts](../../../src/modules/data-foundation/printing-selection.ts) | `implementation` | `module-owned` |
+| [src/modules/data-foundation/scryfall-card-data.ts](../../../src/modules/data-foundation/scryfall-card-data.ts) | `implementation` | `module-owned` |
+| [src/modules/data-foundation/scryfall-resources.ts](../../../src/modules/data-foundation/scryfall-resources.ts) | `implementation` | `module-owned` |
+| [src/modules/data-foundation/semantics/capability-projection-v2.ts](../../../src/modules/data-foundation/semantics/capability-projection-v2.ts) | `implementation` | `module-owned` |
+| [src/modules/data-foundation/semantics/capability-projection.ts](../../../src/modules/data-foundation/semantics/capability-projection.ts) | `implementation` | `module-owned` |
+| [src/modules/data-foundation/semantics/catalog-consumer.ts](../../../src/modules/data-foundation/semantics/catalog-consumer.ts) | `implementation` | `module-owned` |
+| [src/modules/data-foundation/semantics/selector-evaluator.ts](../../../src/modules/data-foundation/semantics/selector-evaluator.ts) | `implementation` | `module-owned` |
+| [src/modules/data-foundation/semantics/semantic-catalog.ts](../../../src/modules/data-foundation/semantics/semantic-catalog.ts) | `implementation` | `module-owned` |
+<!-- END:AUTO-INVENTORY -->

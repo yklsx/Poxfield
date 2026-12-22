@@ -2,10 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { LoadedDeckCorpusEntry } from "@/lib/deck-corpus";
 import { selectOfficialTemplateDecks } from "@/modules/deck-management/deck-template-selection";
 
-function entry(
-  id: string,
-  kind: LoadedDeckCorpusEntry["origin"]["kind"],
-): LoadedDeckCorpusEntry {
+function entry(id: string, kind: LoadedDeckCorpusEntry["origin"]["kind"]): LoadedDeckCorpusEntry {
   return {
     id,
     name: id,
@@ -39,7 +36,8 @@ describe("deck template selection", () => {
     const community = entry("community", "community-submitted");
     const tournament = entry("tournament", "tournament");
 
-    expect(selectOfficialTemplateDecks([official, community, tournament]).map((deck) => deck.id))
-      .toEqual(["official"]);
+    expect(
+      selectOfficialTemplateDecks([official, community, tournament]).map((deck) => deck.id),
+    ).toEqual(["official"]);
   });
 });

@@ -1,7 +1,7 @@
 import { z } from "zod";
 import type { RoleAwareBasicHandoff as BasicAnalysisHandoffV7 } from "../01-basic-analysis/basic-v2";
 import { getCurveDisplayCost } from "../01-basic-analysis/mana-v2";
-import type { FineRole } from "../01-basic-analysis/role-taxonomy-v3";
+import type { FineRole } from "../01-basic-analysis/roles/role-taxonomy-v3";
 
 export const archetypeStyleSchema = z.enum(["Aggro", "Engine", "Control", "Combo"]);
 export type ArchetypeStyle = z.infer<typeof archetypeStyleSchema>;
@@ -92,13 +92,16 @@ const THEME_BY_ID = new Map(THEME_SPECS.map((t) => [t.id, t]));
  * - Enforces density thresholds (Kindred >=11, Superfriends >=5, Stax >=8, Enchantress/Rooms/Lands Matter >=10).
  * - Feeds both A-31 (read-only context) and Module 4 P-51/P-52 for consistent archetype labeling.
  */
-function classifyArchetype(params: {
-  basic: BasicAnalysisHandoffV7;
-  comboRoutes?: ReadonlyArray<{
-    components: readonly string[];
-    maxConditionalValue: number | null;
-  }>;
-}, roleAware = false): ArchetypeClassificationV2 {
+function classifyArchetype(
+  params: {
+    basic: BasicAnalysisHandoffV7;
+    comboRoutes?: ReadonlyArray<{
+      components: readonly string[];
+      maxConditionalValue: number | null;
+    }>;
+  },
+  roleAware = false,
+): ArchetypeClassificationV2 {
   const { basic, comboRoutes = [] } = params;
   const commanderIds = new Set(basic.snapshot.commanders.map((c) => c.oracleId));
   const fineRolesByOracle = new Map<string, Set<FineRole>>();
@@ -172,10 +175,13 @@ function classifyArchetype(params: {
     if (roles.has("enchantress") || allTypes.has("Enchantment")) {
       addVote("enchantress", fact.oracleId, base(roles.has("enchantress") ? 3.2 : 1.1));
     }
-    if (allSubtypes.has("Room") || /\bunlock\s+a\s+(?:locked\s+)?door\b|\bdoors?\b/i.test(fullText)) {
+    if (
+      allSubtypes.has("Room") ||
+      /\bunlock\s+a\s+(?:locked\s+)?door\b|\bdoors?\b/i.test(fullText)
+    ) {
       addVote("rooms", fact.oracleId, base(allSubtypes.has("Room") ? 2.4 : 4.0));
     }
-    if (roles.has("tokens") || roles.has("multipliers") && /\btoken/i.test(fullText)) {
+    if (roles.has("tokens") || (roles.has("multipliers") && /\btoken/i.test(fullText))) {
       addVote("tokens", fact.oracleId, base(roles.has("multipliers") ? 4.5 : 2.6));
     }
     if (roles.has("plus-one-counters")) {
@@ -227,7 +233,9 @@ function classifyArchetype(params: {
     if (roles.has("extra-turns")) addVote("extra-turns", fact.oracleId, base(4.0));
     if (
       /\bstorm\b/i.test(fullText) ||
-      /\bwhenever\s+you\s+cast\s+(?:an\s+)?(?:instant\s+or\s+sorcery|noncreature)\s+spell\b/i.test(fullText) ||
+      /\bwhenever\s+you\s+cast\s+(?:an\s+)?(?:instant\s+or\s+sorcery|noncreature)\s+spell\b/i.test(
+        fullText,
+      ) ||
       /\binstant\s+and\s+sorcery\s+spells\s+you\s+cast\s+cost\b/i.test(fullText)
     ) {
       addVote("spellslinger", fact.oracleId, base(3.4));
@@ -253,9 +261,11 @@ function classifyArchetype(params: {
       stormKeywordCopies += fact.quantity;
     }
     if (
-      /\bwhenever\s+you\s+cast\s+(?:an?\s+)?(?:instant\s+or\s+sorcery|instant|sorcery)\b/i.test(fullText)
-      || /\binstant\s+and\s+sorcery\s+spells?\s+you\s+cast\s+cost\b/i.test(fullText)
-      || /\bmagecraft\b/i.test(fullText)
+      /\bwhenever\s+you\s+cast\s+(?:an?\s+)?(?:instant\s+or\s+sorcery|instant|sorcery)\b/i.test(
+        fullText,
+      ) ||
+      /\binstant\s+and\s+sorcery\s+spells?\s+you\s+cast\s+cost\b/i.test(fullText) ||
+      /\bmagecraft\b/i.test(fullText)
     ) {
       spellslingerPayoffCopies += fact.quantity;
     }
@@ -265,7 +275,8 @@ function classifyArchetype(params: {
 
   // CS Step 8.3 Storm shell rule: 12+ cheap draw/cantrip + 5+ fast mana/rituals + heavy instant/sorcery density.
   if (cheapDrawCopies >= 12 && fastManaCopies >= 5 && instantSorceryCopies >= 30) {
-    const stormCmd = basic.snapshot.commanders[0]?.oracleId ?? basic.cardFacts[0]?.oracleId ?? "deck";
+    const stormCmd =
+      basic.snapshot.commanders[0]?.oracleId ?? basic.cardFacts[0]?.oracleId ?? "deck";
     addVote("storm", stormCmd, 28);
     addVote("spellslinger", stormCmd, 16);
   }
@@ -273,16 +284,26 @@ function classifyArchetype(params: {
   // CS Step 8.3 Kindred subtype rule: >10 creatures of one type, STRICTLY gated against incidental utility subtypes
   // (e.g. 12-16 Humans in a Mardu Equipment or Esper Reanimator deck with 0 Human-tribal payoffs).
   const UBIQUITOUS_INCIDENTAL_SUBTYPES = new Set([
-    "Human", "Wizard", "Warrior", "Soldier", "Cleric", "Rogue", "Advisor", "Shaman", "Druid", "Scout",
+    "Human",
+    "Wizard",
+    "Warrior",
+    "Soldier",
+    "Cleric",
+    "Rogue",
+    "Advisor",
+    "Shaman",
+    "Druid",
+    "Scout",
   ]);
-  const topSubtype = [...creatureSubtypeCounts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0];
+  const topSubtype = [...creatureSubtypeCounts.entries()].sort(
+    (a, b) => b[1] - a[1] || a[0].localeCompare(b[0]),
+  )[0];
   const hasRealKindredShell = Boolean(
-    topSubtype
-    && topSubtype[1] >= 11
-    && (
-      kindredPayoffCopies >= 3
-      || (!UBIQUITOUS_INCIDENTAL_SUBTYPES.has(topSubtype[0]) && (kindredPayoffCopies >= 1 || topSubtype[1] >= 18))
-    ),
+    topSubtype &&
+    topSubtype[1] >= 11 &&
+    (kindredPayoffCopies >= 3 ||
+      (!UBIQUITOUS_INCIDENTAL_SUBTYPES.has(topSubtype[0]) &&
+        (kindredPayoffCopies >= 1 || topSubtype[1] >= 18))),
   );
   const dominantCreatureType = hasRealKindredShell && topSubtype ? topSubtype[0] : null;
   if (dominantCreatureType && topSubtype) {
@@ -304,8 +325,10 @@ function classifyArchetype(params: {
     }
   }
   if (winComboCount > 0 || helperComboCount > 0) {
-    const anchorId = comboRoutes[0]?.components[0] ?? basic.snapshot.commanders[0]?.oracleId ?? "deck";
-    const isDedicatedComboShell = commanderInCombo || winComboCount >= 2 || (winComboCount >= 1 && tutorCopies >= 4);
+    const anchorId =
+      comboRoutes[0]?.components[0] ?? basic.snapshot.commanders[0]?.oracleId ?? "deck";
+    const isDedicatedComboShell =
+      commanderInCombo || winComboCount >= 2 || (winComboCount >= 1 && tutorCopies >= 4);
     const boost = isDedicatedComboShell
       ? winComboCount * 12 +
         (winComboCount >= 3 ? 18 : 0) +
@@ -319,13 +342,19 @@ function classifyArchetype(params: {
   if (!dominantCreatureType) votes.delete("kindred");
   if (groupHugCopies < 4) votes.delete("group-hug");
   // Prevent turbo-ramp creature decks with rituals (e.g. cEDH Etali) from being misclassified as Storm / Spellslinger.
-  if (roleAware
-    ? stormKeywordCopies < 1 || cheapDrawCopies < ARCHETYPE_POLICY_V3.minimumCheapDrawCopies
-      || fastManaCopies < ARCHETYPE_POLICY_V3.minimumBurstCopies
-    : stormKeywordCopies < 2 && (instantSorceryCopies < 28 || cheapDrawCopies < 8)) {
+  if (
+    roleAware
+      ? stormKeywordCopies < 1 ||
+        cheapDrawCopies < ARCHETYPE_POLICY_V3.minimumCheapDrawCopies ||
+        fastManaCopies < ARCHETYPE_POLICY_V3.minimumBurstCopies
+      : stormKeywordCopies < 2 && (instantSorceryCopies < 28 || cheapDrawCopies < 8)
+  ) {
     votes.delete("storm");
   }
-  if (instantSorceryCopies < 28 || (spellslingerPayoffCopies < 3 && stormKeywordCopies < 2 && instantSorceryCopies < 34)) {
+  if (
+    instantSorceryCopies < 28 ||
+    (spellslingerPayoffCopies < 3 && stormKeywordCopies < 2 && instantSorceryCopies < 34)
+  ) {
     votes.delete("spellslinger");
   }
   if (planeswalkerCopies < 5) votes.delete("superfriends");
@@ -335,7 +364,11 @@ function classifyArchetype(params: {
     if (staxTaxCopies < 5) votes.delete("taxes");
   }
   // Control archetype requires real control shell density (counters/wipes/locks), never just generic spot removal!
-  if (counterspellCopies < 7 && boardWipeCopies < 5 && (counterspellCopies + boardWipeCopies + staxTaxCopies) < 12) {
+  if (
+    counterspellCopies < 7 &&
+    boardWipeCopies < 5 &&
+    counterspellCopies + boardWipeCopies + staxTaxCopies < 12
+  ) {
     votes.delete("control");
   }
   if (enchantmentCopies < 10) votes.delete("enchantress");
@@ -368,24 +401,27 @@ function classifyArchetype(params: {
     Combo: styleSum > 0 ? Math.round((styleTotals.Combo / styleSum) * 10_000) / 10_000 : 0,
   };
 
-  const rankedStyles: ArchetypeStyle[] = (["Aggro", "Engine", "Control", "Combo"] as ArchetypeStyle[]).sort(
-    (a, b) => styleTotals[b] - styleTotals[a] || a.localeCompare(b),
-  );
+  const rankedStyles: ArchetypeStyle[] = (
+    ["Aggro", "Engine", "Control", "Combo"] as ArchetypeStyle[]
+  ).sort((a, b) => styleTotals[b] - styleTotals[a] || a.localeCompare(b));
   const topStyle = scoredThemes[0]?.style ?? rankedStyles[0];
   const topStyleThemes = scoredThemes.filter((t) => t.style === topStyle);
-  let primary = topStyleThemes[0] ?? scoredThemes[0] ?? {
-    style: "Engine" as const,
-    theme: "synergy-engine",
-    label: "Synergy Engine",
-    points: 1,
-    supportingOracleIds: [],
-  };
+  let primary = topStyleThemes[0] ??
+    scoredThemes[0] ?? {
+      style: "Engine" as const,
+      theme: "synergy-engine",
+      label: "Synergy Engine",
+      points: 1,
+      supportingOracleIds: [],
+    };
   if (primary.theme === "combo") {
     const specificCombo = topStyleThemes.find((t) => t.theme !== "combo" && t.points >= 35);
     if (specificCombo) primary = specificCombo;
   }
   const runnerUp =
-    scoredThemes.find((t) => t.theme !== primary.theme && !(primary.style === "Combo" && t.theme === "combo")) ??
+    scoredThemes.find(
+      (t) => t.theme !== primary.theme && !(primary.style === "Combo" && t.theme === "combo"),
+    ) ??
     scoredThemes.find((t) => t.theme !== primary.theme) ??
     null;
 
@@ -394,7 +430,9 @@ function classifyArchetype(params: {
     runnerUp !== null && (runnerUp.points >= primary.points * 0.35 || runnerUp.points >= 18);
   const runnerUpDisplay = runnerUp ? runnerUp.label : null;
   const primaryLabel =
-    hasStrongRunnerUp && runnerUpDisplay && runnerUpDisplay.toLowerCase() !== primary.label.toLowerCase()
+    hasStrongRunnerUp &&
+    runnerUpDisplay &&
+    runnerUpDisplay.toLowerCase() !== primary.label.toLowerCase()
       ? `${primary.label} / ${runnerUpDisplay}`
       : primary.label;
 
@@ -439,11 +477,24 @@ export function classifyDeckArchetypeV3(params: Parameters<typeof classifyArchet
   for (const route of params.comboRoutes ?? []) {
     const key = [...new Set(route.components)].sort().join("|");
     const previous = byComponents.get(key);
-    if (!previous || (route.maxConditionalValue ?? 0) > (previous.maxConditionalValue ?? 0)) byComponents.set(key, route);
+    if (!previous || (route.maxConditionalValue ?? 0) > (previous.maxConditionalValue ?? 0))
+      byComponents.set(key, route);
   }
-  const candidate = classifyArchetype({ ...params, comboRoutes: [...byComponents.values()].sort((a, b) =>
-    [...a.components].sort().join("|").localeCompare([...b.components].sort().join("|"))) }, true);
+  const candidate = classifyArchetype(
+    {
+      ...params,
+      comboRoutes: [...byComponents.values()].sort((a, b) =>
+        [...a.components]
+          .sort()
+          .join("|")
+          .localeCompare([...b.components].sort().join("|")),
+      ),
+    },
+    true,
+  );
   return archetypeClassificationV3Schema.parse({
-    ...candidate, schemaVersion: "ArchetypeClassification@3", policyVersion: ARCHETYPE_POLICY_V3.version,
+    ...candidate,
+    schemaVersion: "ArchetypeClassification@3",
+    policyVersion: ARCHETYPE_POLICY_V3.version,
   });
 }

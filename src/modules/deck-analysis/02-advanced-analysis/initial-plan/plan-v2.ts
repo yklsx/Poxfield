@@ -1,10 +1,18 @@
 import { z } from "zod";
 import { createWorkflowContentHash as hash } from "@/lib/workflow/content-hash";
-import { evidenceRefSchema, type CardFactProfile, type NodeManifest } from "@/lib/workflow/contracts";
+import {
+  evidenceRefSchema,
+  type CardFactProfile,
+  type NodeManifest,
+} from "@/lib/workflow/contracts";
 import type { ModelGenerateResponse, ModelProvider } from "@/lib/workflow/model-provider-contracts";
 import type { RoleAwareBasicHandoff as BasicAnalysisHandoffV7 } from "../../01-basic-analysis/basic-v2";
 import { getCurveDisplayCost } from "../../01-basic-analysis/mana-v2";
-import { abilityReferenceSchema, boundAbilityReferenceSchema, type AbilityReference } from "./fixed-plan";
+import {
+  abilityReferenceSchema,
+  boundAbilityReferenceSchema,
+  type AbilityReference,
+} from "./fixed-plan";
 
 export const S24_INITIAL_PLAN_V2_VERSION = "4.4.0" as const;
 export const S24_DRAFT_PROMPT_VERSION = "s24-initial-plan-v2-draft@4.4.0" as const;
@@ -25,7 +33,16 @@ export const S24_INITIAL_PLAN_V2_SEMANTIC_MANIFEST: NodeManifest = {
 };
 
 const text = z.string().trim().min(1).max(3000);
-const zone = z.enum(["library", "hand", "battlefield", "graveyard", "exile", "command", "stack", "outside-game"]);
+const zone = z.enum([
+  "library",
+  "hand",
+  "battlefield",
+  "graveyard",
+  "exile",
+  "command",
+  "stack",
+  "outside-game",
+]);
 
 const claim = z.strictObject({
   description: text,
@@ -52,12 +69,15 @@ export const initialPlanPathV2Schema = claim.extend({
   recovery: text,
   reviewQuestions: z.array(text).max(12).default([]),
   // Structured hints for Module 3 joint feasibility mapping (optional so LLM never fabricates fake numbers).
-  targetTurnWindow: z.strictObject({
-    earliestTurn: z.number().int().min(1).max(20),
-    typicalTurn: z.number().int().min(1).max(20),
-  }).refine((w) => w.earliestTurn <= w.typicalTurn, {
-    message: "targetTurnWindow.earliestTurn must not exceed typicalTurn.",
-  }).optional(),
+  targetTurnWindow: z
+    .strictObject({
+      earliestTurn: z.number().int().min(1).max(20),
+      typicalTurn: z.number().int().min(1).max(20),
+    })
+    .refine((w) => w.earliestTurn <= w.typicalTurn, {
+      message: "targetTurnWindow.earliestTurn must not exceed typicalTurn.",
+    })
+    .optional(),
   manaThreshold: z.number().int().min(0).max(30).optional(),
   mechanismTags: z.array(text).max(12).optional(),
   keySlotOracleIds: z.array(text).max(12).optional(),
@@ -73,7 +93,10 @@ export const initialPlanResponseV2Schema = z.strictObject({
 
 export type InitialPlanResponseV2 = z.infer<typeof initialPlanResponseV2Schema>;
 
-const boundEvidenceArray = z.array(boundAbilityReferenceSchema.extend({ oracleEvidence: z.array(evidenceRefSchema) })).min(1).max(32);
+const boundEvidenceArray = z
+  .array(boundAbilityReferenceSchema.extend({ oracleEvidence: z.array(evidenceRefSchema) }))
+  .min(1)
+  .max(32);
 
 const candidateBase = {
   claimId: z.string().regex(/^initial-plan-v2:[a-f0-9]{64}$/),
@@ -84,12 +107,18 @@ const candidateBase = {
 export const boundMulliganGuideSchema = z.strictObject({
   keepCriteria: z.array(text.max(450)).min(1).max(4),
   shipCriteria: z.array(text.max(450)).min(1).max(4),
-  evidence: z.array(boundAbilityReferenceSchema.extend({ oracleEvidence: z.array(evidenceRefSchema) })).min(1).max(16),
+  evidence: z
+    .array(boundAbilityReferenceSchema.extend({ oracleEvidence: z.array(evidenceRefSchema) }))
+    .min(1)
+    .max(16),
 });
 
 export const boundSequencingTipSchema = z.strictObject({
   tip: text.max(500),
-  evidence: z.array(boundAbilityReferenceSchema.extend({ oracleEvidence: z.array(evidenceRefSchema) })).min(1).max(12),
+  evidence: z
+    .array(boundAbilityReferenceSchema.extend({ oracleEvidence: z.array(evidenceRefSchema) }))
+    .min(1)
+    .max(12),
 });
 
 export const initialPlanCandidatesV2Schema = z.strictObject({
@@ -176,19 +205,26 @@ export function findMissingNamedEvidenceV2(
     maskedBody = maskCardNameWithBoundary(maskedBody, candidate.token);
   }
 
-  return cards
-    .filter((card) => missingOracleIds.has(card.oracleId))
-    .map((card) => card.name);
+  return cards.filter((card) => missingOracleIds.has(card.oracleId)).map((card) => card.name);
 }
 
-function resolveProfilePointer(profile: unknown, pointer: string): Record<string, unknown> | undefined {
-  const resolved = pointer.split("/").slice(1).reduce<unknown>(
-    (value, key) => (value !== null && typeof value === "object" && Object.hasOwn(value, key)
-      ? (value as Record<string, unknown>)[key]
-      : undefined),
-    profile,
-  );
-  return resolved !== null && typeof resolved === "object" ? (resolved as Record<string, unknown>) : undefined;
+function resolveProfilePointer(
+  profile: unknown,
+  pointer: string,
+): Record<string, unknown> | undefined {
+  const resolved = pointer
+    .split("/")
+    .slice(1)
+    .reduce<unknown>(
+      (value, key) =>
+        value !== null && typeof value === "object" && Object.hasOwn(value, key)
+          ? (value as Record<string, unknown>)[key]
+          : undefined,
+      profile,
+    );
+  return resolved !== null && typeof resolved === "object"
+    ? (resolved as Record<string, unknown>)
+    : undefined;
 }
 
 /**
@@ -200,7 +236,16 @@ function resolveProfilePointer(profile: unknown, pointer: string): Record<string
  * - Compacts staticSearchPools to card names + sample targets.
  */
 export function projectInitialPlanInputV2(basic: BasicAnalysisHandoffV7) {
-  const nonlandCurve: Record<string, number> = { "0": 0, "1": 0, "2": 0, "3": 0, "4": 0, "5": 0, "6": 0, "7+": 0 };
+  const nonlandCurve: Record<string, number> = {
+    "0": 0,
+    "1": 0,
+    "2": 0,
+    "3": 0,
+    "4": 0,
+    "5": 0,
+    "6": 0,
+    "7+": 0,
+  };
   const cardTypeCounts: Record<string, number> = {};
   let mainboardCreatures = 0;
   let nonlandCount = 0;
@@ -208,7 +253,18 @@ export function projectInitialPlanInputV2(basic: BasicAnalysisHandoffV7) {
   for (const card of basic.cardFacts) {
     const frontTypes = card.faces[0]?.cardTypes ?? [];
     for (const ct of frontTypes) {
-      if (["Creature", "Instant", "Sorcery", "Artifact", "Enchantment", "Planeswalker", "Battle", "Land"].includes(ct)) {
+      if (
+        [
+          "Creature",
+          "Instant",
+          "Sorcery",
+          "Artifact",
+          "Enchantment",
+          "Planeswalker",
+          "Battle",
+          "Land",
+        ].includes(ct)
+      ) {
         cardTypeCounts[ct] = (cardTypeCounts[ct] ?? 0) + card.quantity;
       }
     }
@@ -226,7 +282,8 @@ export function projectInitialPlanInputV2(basic: BasicAnalysisHandoffV7) {
     nonlandCount += card.quantity;
     nonlandMvSum += castMv * card.quantity;
   }
-  const averageNonlandManaValue = nonlandCount > 0 ? Math.round((nonlandMvSum / nonlandCount) * 100) / 100 : 0;
+  const averageNonlandManaValue =
+    nonlandCount > 0 ? Math.round((nonlandMvSum / nonlandCount) * 100) / 100 : 0;
 
   const commanderOnCurve = basic.manaAnalysis.cards
     .filter((c) => c.zone === "command")
@@ -264,13 +321,21 @@ export function projectInitialPlanInputV2(basic: BasicAnalysisHandoffV7) {
     deckSummary: {
       cardTypeCounts: { ...cardTypeCounts, mainboardCreatures },
       roleTotals: basic.capabilityFeatures.roleTotals,
-      ...(basic.capabilityFeatures.majorCategoryTotals ? { majorCategoryTotals: basic.capabilityFeatures.majorCategoryTotals } : {}),
-      ...(basic.capabilityFeatures.fineRoleTotals ? { fineRoleTotals: basic.capabilityFeatures.fineRoleTotals } : {}),
+      ...(basic.capabilityFeatures.majorCategoryTotals
+        ? { majorCategoryTotals: basic.capabilityFeatures.majorCategoryTotals }
+        : {}),
+      ...(basic.capabilityFeatures.fineRoleTotals
+        ? { fineRoleTotals: basic.capabilityFeatures.fineRoleTotals }
+        : {}),
       nonlandCurve,
       averageNonlandManaValue,
       manaQuantities: basic.manaAnalysis.quantities,
-      ...(basic.manaAnalysis.openingManaProfile ? { openingManaProfile: basic.manaAnalysis.openingManaProfile } : {}),
-      ...(basic.manaAnalysis.manaValueProfile ? { manaValueProfile: basic.manaAnalysis.manaValueProfile } : {}),
+      ...(basic.manaAnalysis.openingManaProfile
+        ? { openingManaProfile: basic.manaAnalysis.openingManaProfile }
+        : {}),
+      ...(basic.manaAnalysis.manaValueProfile
+        ? { manaValueProfile: basic.manaAnalysis.manaValueProfile }
+        : {}),
       pipDemand: basic.manaAnalysis.pipDemand,
       landSources: basic.manaAnalysis.landSources,
       producerSources: basic.manaAnalysis.producerSources,
@@ -295,10 +360,12 @@ export function projectInitialPlanInputV2(basic: BasicAnalysisHandoffV7) {
         const origin = node?.origin as { faceIndex?: number; lineIndexes?: number[] } | undefined;
         const scope = node?.functionScope as { zones?: string[] } | undefined;
         const nonDefaultZones =
-          Array.isArray(scope?.zones) && !(scope.zones.length === 1 && scope.zones[0] === "battlefield")
+          Array.isArray(scope?.zones) &&
+          !(scope.zones.length === 1 && scope.zones[0] === "battlefield")
             ? scope.zones
             : undefined;
-        const timing = typeof node?.activationTiming === "string" ? node.activationTiming : undefined;
+        const timing =
+          typeof node?.activationTiming === "string" ? node.activationTiming : undefined;
         const limit = node?.limit !== undefined && node?.limit !== null ? node.limit : undefined;
         return {
           definitionId: entry.definitionId,
@@ -325,8 +392,10 @@ export function projectInitialPlanInputV2(basic: BasicAnalysisHandoffV7) {
         };
       });
 
-      const unmodeledLines = Array.isArray((cap?.profile as { unmodeledLines?: unknown[] } | undefined)?.unmodeledLines)
-        ? ((cap?.profile as { unmodeledLines: unknown[] }).unmodeledLines)
+      const unmodeledLines = Array.isArray(
+        (cap?.profile as { unmodeledLines?: unknown[] } | undefined)?.unmodeledLines,
+      )
+        ? (cap?.profile as { unmodeledLines: unknown[] }).unmodeledLines
         : [];
 
       return {
@@ -338,7 +407,12 @@ export function projectInitialPlanInputV2(basic: BasicAnalysisHandoffV7) {
         ...(castableManaValue !== manaValue ? { castableManaValue } : {}),
         ...(fineRoles && fineRoles.length > 0 ? { fineRoles } : {}),
         ...(roles && roles.length > 0 ? { roles } : {}),
-        faces: faces.map(({ faceIndex, typeLine, manaCost, oracleText }) => ({ faceIndex, typeLine, manaCost, oracleText })),
+        faces: faces.map(({ faceIndex, typeLine, manaCost, oracleText }) => ({
+          faceIndex,
+          typeLine,
+          manaCost,
+          oracleText,
+        })),
         abilities,
         ...(ruleProcedures.length > 0 ? { ruleProcedures } : {}),
         ...(unmodeledLines.length > 0 ? { unmodeledLines } : {}),
@@ -352,7 +426,9 @@ export function projectInitialPlanInputV2(basic: BasicAnalysisHandoffV7) {
       qualifier: sp.qualifier,
       status: sp.status,
       count: sp.count,
-      sampleTargets: (sp.candidateOracleIds ?? []).slice(0, 8).map((id) => nameByOracle.get(id) ?? id),
+      sampleTargets: (sp.candidateOracleIds ?? [])
+        .slice(0, 8)
+        .map((id) => nameByOracle.get(id) ?? id),
     })),
   };
 }
@@ -360,32 +436,56 @@ export function projectInitialPlanInputV2(basic: BasicAnalysisHandoffV7) {
 function resolveReferenceFromV7(basic: BasicAnalysisHandoffV7, reference: AbilityReference) {
   const card = basic.intrinsicCapabilities.cards.find((c) => c.oracleId === reference.oracleId);
   const facts = basic.cardFacts.find((f) => f.oracleId === reference.oracleId);
-  const definition = [...(card?.abilities ?? []), ...(card?.ruleProcedures ?? [])]
-    .find((entry) => entry.definitionId === reference.definitionId);
-  if (!card || !facts || !definition || (reference.pointer !== definition.pointer && !reference.pointer.startsWith(`${definition.pointer}/`))) {
+  const definition = [...(card?.abilities ?? []), ...(card?.ruleProcedures ?? [])].find(
+    (entry) => entry.definitionId === reference.definitionId,
+  );
+  if (
+    !card ||
+    !facts ||
+    !definition ||
+    (reference.pointer !== definition.pointer &&
+      !reference.pointer.startsWith(`${definition.pointer}/`))
+  ) {
     throw new Error(`Foreign plan evidence: ${reference.oracleId}/${reference.definitionId}.`);
   }
-  const resolve = (pointer: string) => pointer.split("/").slice(1).reduce<unknown>(
-    (value, key) => value !== null && typeof value === "object" && Object.hasOwn(value, key)
-      ? (value as Record<string, unknown>)[key] : undefined,
-    card.profile,
-  );
-  const origin = z.object({ faceIndex: z.number().int().nonnegative(), lineIndexes: z.array(z.number().int().nonnegative()) })
+  const resolve = (pointer: string) =>
+    pointer
+      .split("/")
+      .slice(1)
+      .reduce<unknown>(
+        (value, key) =>
+          value !== null && typeof value === "object" && Object.hasOwn(value, key)
+            ? (value as Record<string, unknown>)[key]
+            : undefined,
+        card.profile,
+      );
+  const origin = z
+    .object({
+      faceIndex: z.number().int().nonnegative(),
+      lineIndexes: z.array(z.number().int().nonnegative()),
+    })
     .parse((resolve(definition.pointer) as { origin: unknown }).origin);
-  if (resolve(reference.pointer) === undefined) throw new Error(`Unknown plan evidence pointer: ${reference.pointer}.`);
+  if (resolve(reference.pointer) === undefined)
+    throw new Error(`Unknown plan evidence pointer: ${reference.pointer}.`);
   const lines = facts.faces.find((face) => face.faceIndex === origin.faceIndex)?.abilityLines ?? [];
   const uniqueLineIndexes = [...new Set(origin.lineIndexes)];
   const oracleEvidence = uniqueLineIndexes.map((index) => {
     const line = lines.find((l) => l.lineIndex === index);
-    if (!line) throw new Error(`Missing Oracle evidence for ${reference.oracleId} at line ${index}.`);
+    if (!line)
+      throw new Error(`Missing Oracle evidence for ${reference.oracleId} at line ${index}.`);
     return line.evidence;
   });
   return { ...reference, oracleEvidence };
 }
 
-export function assembleInitialPlanV2(basic: BasicAnalysisHandoffV7, raw: unknown): InitialPlanCandidatesV2 {
+export function assembleInitialPlanV2(
+  basic: BasicAnalysisHandoffV7,
+  raw: unknown,
+): InitialPlanCandidatesV2 {
   const response = initialPlanResponseV2Schema.parse(raw);
-  const nonbasicCards = basic.cardFacts.filter((card) => !card.faces[0].supertypes.includes("Basic"));
+  const nonbasicCards = basic.cardFacts.filter(
+    (card) => !card.faces[0].supertypes.includes("Basic"),
+  );
   const commanders = new Set(basic.snapshot.commanders.map((card) => card.oracleId));
   const validOracleIds = new Set(basic.cardFacts.map((f) => f.oracleId));
 
@@ -393,9 +493,15 @@ export function assembleInitialPlanV2(basic: BasicAnalysisHandoffV7, raw: unknow
     if (new Set(entry.evidence.map((ref) => hash(ref))).size !== entry.evidence.length) {
       throw new Error("Duplicate plan evidence.");
     }
-    const missing = findMissingNamedEvidenceV2(nonbasicCards, [entry.description, ...details], entry.evidence.map((ref) => ref.oracleId));
+    const missing = findMissingNamedEvidenceV2(
+      nonbasicCards,
+      [entry.description, ...details],
+      entry.evidence.map((ref) => ref.oracleId),
+    );
     if (missing.length) {
-      throw new Error(`Named plan cards lack evidence on their own candidate: ${missing.join(", ")}.`);
+      throw new Error(
+        `Named plan cards lack evidence on their own candidate: ${missing.join(", ")}.`,
+      );
     }
     return {
       ...entry,
@@ -406,7 +512,10 @@ export function assembleInitialPlanV2(basic: BasicAnalysisHandoffV7, raw: unknow
   };
 
   for (const path of response.paths) {
-    if (path.commanderDependence === "required" && !path.evidence.some((ref) => commanders.has(ref.oracleId))) {
+    if (
+      path.commanderDependence === "required" &&
+      !path.evidence.some((ref) => commanders.has(ref.oracleId))
+    ) {
       throw new Error("A commander-required plan path requires actual commander evidence.");
     }
     if (new Set(path.requiredZones).size !== path.requiredZones.length) {
@@ -425,10 +534,7 @@ export function assembleInitialPlanV2(basic: BasicAnalysisHandoffV7, raw: unknow
     }
   }
 
-  const bindGuidanceEvidence = (
-    evidence: readonly AbilityReference[],
-    label: string,
-  ) => {
+  const bindGuidanceEvidence = (evidence: readonly AbilityReference[], label: string) => {
     if (new Set(evidence.map((ref) => hash(ref))).size !== evidence.length) {
       throw new Error(`Duplicate plan evidence in ${label}.`);
     }
@@ -438,9 +544,7 @@ export function assembleInitialPlanV2(basic: BasicAnalysisHandoffV7, raw: unknow
   // Enforce strict per-card-mention evidence on core plan statements (description + actions);
   // peripheral tactical notes (interruptions / recovery / reviewQuestions / mulliganGuide / sequencingTips)
   // still require valid deck ability references without aborting when a real deck card is mentioned in passing.
-  const boundPaths = response.paths.map((entry) =>
-    bind(entry, [...entry.actions]),
-  );
+  const boundPaths = response.paths.map((entry) => bind(entry, [...entry.actions]));
   if (new Set(boundPaths.map((p) => p.claimId)).size !== boundPaths.length) {
     throw new Error("Duplicate plan path claimId detected.");
   }
@@ -449,19 +553,17 @@ export function assembleInitialPlanV2(basic: BasicAnalysisHandoffV7, raw: unknow
     ? {
         keepCriteria: response.mulliganGuide.keepCriteria,
         shipCriteria: response.mulliganGuide.shipCriteria,
-        evidence: bindGuidanceEvidence(
-          response.mulliganGuide.evidence,
-          "mulliganGuide",
-        ),
+        evidence: bindGuidanceEvidence(response.mulliganGuide.evidence, "mulliganGuide"),
       }
     : undefined;
 
-  const boundSequencingTips = response.sequencingTips && response.sequencingTips.length > 0
-    ? response.sequencingTips.map((item, idx) => ({
-        tip: item.tip,
-        evidence: bindGuidanceEvidence(item.evidence, `sequencingTips[${idx}]`),
-      }))
-    : undefined;
+  const boundSequencingTips =
+    response.sequencingTips && response.sequencingTips.length > 0
+      ? response.sequencingTips.map((item, idx) => ({
+          tip: item.tip,
+          evidence: bindGuidanceEvidence(item.evidence, `sequencingTips[${idx}]`),
+        }))
+      : undefined;
 
   return initialPlanCandidatesV2Schema.parse({
     schemaVersion: "InitialPlanCandidates@2",
@@ -509,12 +611,15 @@ export const s24DraftPathSchema = draftClaim.extend({
   interruptions: z.array(text).min(1).max(12),
   recovery: text,
   reviewQuestions: z.array(text).max(12).default([]),
-  targetTurnWindow: z.strictObject({
-    earliestTurn: z.number().int().min(1).max(20),
-    typicalTurn: z.number().int().min(1).max(20),
-  }).refine((w) => w.earliestTurn <= w.typicalTurn, {
-    message: "targetTurnWindow.earliestTurn must not exceed typicalTurn.",
-  }).optional(),
+  targetTurnWindow: z
+    .strictObject({
+      earliestTurn: z.number().int().min(1).max(20),
+      typicalTurn: z.number().int().min(1).max(20),
+    })
+    .refine((w) => w.earliestTurn <= w.typicalTurn, {
+      message: "targetTurnWindow.earliestTurn must not exceed typicalTurn.",
+    })
+    .optional(),
   manaThreshold: z.number().int().min(0).max(30).optional(),
   mechanismTags: z.array(text).max(12).optional(),
   keySlotCardRefs: z.array(shortCardRef).max(12).optional(),
@@ -522,7 +627,12 @@ export const s24DraftPathSchema = draftClaim.extend({
 
 export const s24DraftResponseSchema = z.strictObject({
   schemaVersion: z.literal("S24DraftResponse@1"),
-  phases: z.tuple([draftPhase("opening"), draftPhase("development"), draftPhase("conversion"), draftPhase("closing")]),
+  phases: z.tuple([
+    draftPhase("opening"),
+    draftPhase("development"),
+    draftPhase("conversion"),
+    draftPhase("closing"),
+  ]),
   paths: z.array(s24DraftPathSchema).min(1).max(8),
   mulliganGuide: s24DraftMulliganGuideSchema.optional(),
   sequencingTips: z.array(s24DraftSequencingTipSchema).max(4).optional(),
@@ -534,13 +644,21 @@ export type S24DraftResponse = z.infer<typeof s24DraftResponseSchema>;
  * so the caller supplies it deterministically and tightens `keySlotCardRefs` to max 4.
  */
 export const s24ModelDraftV2Schema = z.strictObject({
-  phases: z.tuple([draftPhase("opening"), draftPhase("development"), draftPhase("conversion"), draftPhase("closing")]),
-  paths: z.array(
-    s24DraftPathSchema.extend({
-      reviewQuestions: z.array(text).max(4).default([]),
-      keySlotCardRefs: z.array(shortCardRef).max(4).optional(),
-    }),
-  ).min(1).max(8),
+  phases: z.tuple([
+    draftPhase("opening"),
+    draftPhase("development"),
+    draftPhase("conversion"),
+    draftPhase("closing"),
+  ]),
+  paths: z
+    .array(
+      s24DraftPathSchema.extend({
+        reviewQuestions: z.array(text).max(4).default([]),
+        keySlotCardRefs: z.array(shortCardRef).max(4).optional(),
+      }),
+    )
+    .min(1)
+    .max(8),
   mulliganGuide: s24DraftMulliganGuideSchema,
   sequencingTips: z.array(s24DraftSequencingTipSchema).min(1).max(4),
 });
@@ -560,22 +678,34 @@ export const S24_DRAFT_OUTPUT_SCHEMA_HINT = {
     {
       phase: "opening | development | conversion | closing (exact 4-tuple in order)",
       description: "2-3 crisp English sentences; name 3-6 defining cards",
-      evidenceRefs: ["C1.a0", "C12.a1 (emit LAST: include >=1 ref for EVERY nonbasic card named in description)"],
+      evidenceRefs: [
+        "C1.a0",
+        "C12.a1 (emit LAST: include >=1 ref for EVERY nonbasic card named in description)",
+      ],
     },
   ],
   paths: [
     {
       description: "concise path summary",
       commanderDependence: "required | helps | independent",
-      requiredZones: ["library | hand | battlefield | graveyard | exile | command | stack | outside-game (unique)"],
+      requiredZones: [
+        "library | hand | battlefield | graveyard | exile | command | stack | outside-game (unique)",
+      ],
       actions: ["2-4 concise concrete steps"],
-      interruptions: ["2-3 key disruption points (use generic terms like 'board wipe' unless citing a deck card)"],
+      interruptions: [
+        "2-3 key disruption points (use generic terms like 'board wipe' unless citing a deck card)",
+      ],
       recovery: "1-2 sentences on rebuild/backup",
-      reviewQuestions: ["0-2 genuine rules/feasibility questions for consistency review (use [] if none)"],
+      reviewQuestions: [
+        "0-2 genuine rules/feasibility questions for consistency review (use [] if none)",
+      ],
       targetTurnWindow: { earliestTurn: 4, typicalTurn: 7 },
       manaThreshold: 6,
       mechanismTags: ["unique-short-tags"],
-      keySlotCardRefs: ["C1", "C25 (ONLY 1-3 truly irreplaceable engine/payoff cards for this path)"],
+      keySlotCardRefs: [
+        "C1",
+        "C25 (ONLY 1-3 truly irreplaceable engine/payoff cards for this path)",
+      ],
       evidenceRefs: [
         "C1.a0",
         "C25.a0 (emit LAST: MUST include >=1 ref for EVERY nonbasic card named in description/actions/interruptions/recovery/reviewQuestions, AND a commander ref whenever commanderDependence is required or helps)",
@@ -585,12 +715,18 @@ export const S24_DRAFT_OUTPUT_SCHEMA_HINT = {
   mulliganGuide: {
     keepCriteria: ["2-3 concrete keepable opening-hand patterns for this deck"],
     shipCriteria: ["2-3 concrete trap hands to mulligan even with 3+ lands"],
-    evidenceRefs: ["C1.a0", "C5.a0 (emit LAST: include >=1 ref for EVERY nonbasic card named above)"],
+    evidenceRefs: [
+      "C1.a0",
+      "C5.a0 (emit LAST: include >=1 ref for EVERY nonbasic card named above)",
+    ],
   },
   sequencingTips: [
     {
       tip: "1-2 sentences on a critical play-order / timing / resource-sequencing decision",
-      evidenceRefs: ["C1.a0", "C14.a0 (emit LAST: include >=1 ref for EVERY nonbasic card named in tip)"],
+      evidenceRefs: [
+        "C1.a0",
+        "C14.a0 (emit LAST: include >=1 ref for EVERY nonbasic card named in tip)",
+      ],
     },
   ],
 } as const;
@@ -605,7 +741,7 @@ export const generalInitialPlanDraftPromptV2 = [
   "For reviewQuestions, ask 0-3 genuinely uncertain rules or cross-card feasibility questions that need downstream consistency review; pass [] instead of generic filler.",
   "Include a concise mulliganGuide (2-3 concrete keepCriteria and 2-3 shipCriteria) and 2-4 high-impact sequencingTips tailored to this exact deck.",
   "When commanderDependence is required or helps, cite an actual commander ability ref in that same path's evidenceRefs.",
-  "STRICT CITATION RULE: Put short refs (e.g. \"C12.a0\", \"C12.r0\", \"C1\") ONLY inside evidenceRefs / keySlotCardRefs arrays — in ALL prose text fields, ALWAYS write exact English card names and NEVER write raw refs like \"C12\" or \"(C12)\". Every named nonbasic card in ANY phase, path (including actions, interruptions, recovery, reviewQuestions), mulliganGuide, or sequencingTips text MUST have at least one of its refs in THAT SAME item's evidenceRefs (no duplicate refs). Example: if recovery mentions \"Swords to Plowshares\", do NOT name it unless it is in the deck AND its ref is in that same path's evidenceRefs; otherwise write \"exile spot removal\".",
+  'STRICT CITATION RULE: Put short refs (e.g. "C12.a0", "C12.r0", "C1") ONLY inside evidenceRefs / keySlotCardRefs arrays — in ALL prose text fields, ALWAYS write exact English card names and NEVER write raw refs like "C12" or "(C12)". Every named nonbasic card in ANY phase, path (including actions, interruptions, recovery, reviewQuestions), mulliganGuide, or sequencingTips text MUST have at least one of its refs in THAT SAME item\'s evidenceRefs (no duplicate refs). Example: if recovery mentions "Swords to Plowshares", do NOT name it unless it is in the deck AND its ref is in that same path\'s evidenceRefs; otherwise write "exile spot removal".',
   "Return valid JSON (no extra keys, no markdown fences) strictly conforming to the required output schema.",
 ].join("\n");
 
@@ -622,7 +758,8 @@ function formatCompactAbilityDescriptor(entry: {
   const parts: string[] = [];
   if (entry.kind) parts.push(entry.kind);
   if (typeof entry.faceIndex === "number" && entry.faceIndex > 0) parts.push(`F${entry.faceIndex}`);
-  if (Array.isArray(entry.lineIndexes) && entry.lineIndexes.length > 0) parts.push(`L${entry.lineIndexes.join(",")}`);
+  if (Array.isArray(entry.lineIndexes) && entry.lineIndexes.length > 0)
+    parts.push(`L${entry.lineIndexes.join(",")}`);
   if (entry.zones && entry.zones.length > 0) parts.push(`z=${entry.zones.join("/")}`);
   if (entry.timing && entry.timing !== "mana-ability-windows") parts.push(`t=${entry.timing}`);
   if (entry.limit && typeof entry.limit === "object") {
@@ -646,12 +783,18 @@ function isPureManaNonbasicLand(
   if (front.cardTypes.some((t) => t !== "Land")) return false;
   const nonManaRoles = (card.roles ?? []).filter((r) => !r.startsWith("mana-acceleration"));
   if (nonManaRoles.length > 0) return false;
-  const nonManaFineRoles = (card.fineRoles ?? []).filter((r) => !r.startsWith("mana-acceleration:"));
+  const nonManaFineRoles = (card.fineRoles ?? []).filter(
+    (r) => !r.startsWith("mana-acceleration:"),
+  );
   if (nonManaFineRoles.length > 0) return false;
   const textLen = (front.oracleText ?? "").length;
   if (textLen > 160) return false;
   // Exclude utility/triggered/non-mana lands cleanly.
-  if (/(?:draw|create|destroy|exile|sacrifice a|damage|counter|copy|graveyard|library|token|return|mill|scry|surveil|proliferate|tutor|win the game|no maximum hand size|combat|attack|block)/i.test(front.oracleText ?? "")) {
+  if (
+    /(?:draw|create|destroy|exile|sacrifice a|damage|counter|copy|graveyard|library|token|return|mill|scry|surveil|proliferate|tutor|win the game|no maximum hand size|combat|attack|block)/i.test(
+      front.oracleText ?? "",
+    )
+  ) {
     // Allow simple basic-land fetchlands (search library for a basic/land type) to remain in full cards so fetch synergies stay explicit.
     return false;
   }
@@ -715,17 +858,22 @@ export function projectInitialPlanDraftInputV2(basic: BasicAnalysisHandoffV7) {
     schemaVersion: "InitialPlanDraftInput@1" as const,
     snapshotHash: full.snapshotHash,
     deck: full.deck,
-    commanders: full.commanders.map(({ oracleId, name }) => ({ cardRef: requireCardRef(oracleId), name })),
+    commanders: full.commanders.map(({ oracleId, name }) => ({
+      cardRef: requireCardRef(oracleId),
+      name,
+    })),
     deckSummary: {
       ...full.deckSummary,
       commanderOnCurve: full.deckSummary.commanderOnCurve.map(({ oracleId, ...rest }) => ({
         cardRef: requireCardRef(oracleId),
         ...rest,
       })),
-      battlefieldLandGrants: full.deckSummary.battlefieldLandGrants.map(({ sourceOracleId, ...rest }) => ({
-        sourceCardRef: requireCardRef(sourceOracleId),
-        ...rest,
-      })),
+      battlefieldLandGrants: full.deckSummary.battlefieldLandGrants.map(
+        ({ sourceOracleId, ...rest }) => ({
+          sourceCardRef: requireCardRef(sourceOracleId),
+          ...rest,
+        }),
+      ),
     },
     cards: draftCards,
     manaProducers: full.manaProducers.map(({ oracleId, ...rest }) => ({
@@ -787,7 +935,13 @@ export function projectInitialPlanCompactInputV2(basic: BasicAnalysisHandoffV7) 
   };
 
   const basicLands: string[] = [];
-  const manaLands: Array<{ cardRef: string; name: string; quantity?: number; abilities: Array<{ r: string; d: string }>; text: string }> = [];
+  const manaLands: Array<{
+    cardRef: string;
+    name: string;
+    quantity?: number;
+    abilities: Array<{ r: string; d: string }>;
+    text: string;
+  }> = [];
   const cards: Array<{
     cardRef: string;
     name: string;
@@ -850,9 +1004,15 @@ export function projectInitialPlanCompactInputV2(basic: BasicAnalysisHandoffV7) 
       zone: card.zone,
       ...(card.quantity > 1 ? { quantity: card.quantity } : {}),
       manaValue: card.manaValue,
-      ...(card.castableManaValue !== undefined ? { castableManaValue: card.castableManaValue } : {}),
+      ...(card.castableManaValue !== undefined
+        ? { castableManaValue: card.castableManaValue }
+        : {}),
       ...(mergedRoles.length > 0 ? { roles: mergedRoles } : {}),
-      faces: card.faces.map(({ typeLine, manaCost, oracleText }) => ({ typeLine, manaCost, oracleText })),
+      faces: card.faces.map(({ typeLine, manaCost, oracleText }) => ({
+        typeLine,
+        manaCost,
+        oracleText,
+      })),
       abilities: abilityDescriptors,
       ...(procDescriptors.length > 0 ? { ruleProcedures: procDescriptors } : {}),
     });
@@ -860,20 +1020,30 @@ export function projectInitialPlanCompactInputV2(basic: BasicAnalysisHandoffV7) 
 
   const nonZeroFineRoles = (full.deckSummary.fineRoleTotals ?? [])
     .filter((entry) => entry.entities > 0)
-    .map((entry) => `${entry.fineRole}:${entry.entities}${entry.repeatableEntities > 0 ? `(rep:${entry.repeatableEntities})` : ""}`);
+    .map(
+      (entry) =>
+        `${entry.fineRole}:${entry.entities}${entry.repeatableEntities > 0 ? `(rep:${entry.repeatableEntities})` : ""}`,
+    );
 
   const compactInput = {
     schemaVersion: "InitialPlanCompactInput@2" as const,
     deck: full.deck,
-    commanders: full.commanders.map(({ oracleId, name }) => ({ cardRef: requireCardRef(oracleId), name })),
+    commanders: full.commanders.map(({ oracleId, name }) => ({
+      cardRef: requireCardRef(oracleId),
+      name,
+    })),
     deckSummary: {
       cardTypeCounts: full.deckSummary.cardTypeCounts,
-      roleTotals: full.deckSummary.roleTotals.map((r) => `${r.role}:${r.entities}(rep:${r.repeatableEntities})`),
+      roleTotals: full.deckSummary.roleTotals.map(
+        (r) => `${r.role}:${r.entities}(rep:${r.repeatableEntities})`,
+      ),
       ...(nonZeroFineRoles.length > 0 ? { fineRoles: nonZeroFineRoles } : {}),
       nonlandCurve: full.deckSummary.nonlandCurve,
       averageNonlandManaValue: full.deckSummary.averageNonlandManaValue,
       manaQuantities: full.deckSummary.manaQuantities,
-      ...(full.deckSummary.openingManaProfile ? { openingManaProfile: full.deckSummary.openingManaProfile } : {}),
+      ...(full.deckSummary.openingManaProfile
+        ? { openingManaProfile: full.deckSummary.openingManaProfile }
+        : {}),
       pipDemand: full.deckSummary.pipDemand,
       landSources: full.deckSummary.landSources,
       producerSources: full.deckSummary.producerSources,
@@ -883,10 +1053,12 @@ export function projectInitialPlanCompactInputV2(basic: BasicAnalysisHandoffV7) 
       })),
       ...(full.deckSummary.battlefieldLandGrants.length > 0
         ? {
-            battlefieldLandGrants: full.deckSummary.battlefieldLandGrants.map(({ sourceOracleId, ...rest }) => ({
-              sourceCardRef: requireCardRef(sourceOracleId),
-              ...rest,
-            })),
+            battlefieldLandGrants: full.deckSummary.battlefieldLandGrants.map(
+              ({ sourceOracleId, ...rest }) => ({
+                sourceCardRef: requireCardRef(sourceOracleId),
+                ...rest,
+              }),
+            ),
           }
         : {}),
     },
@@ -926,7 +1098,10 @@ export function projectInitialPlanCompactInputV2(basic: BasicAnalysisHandoffV7) 
  * Deterministically bind an `S24DraftResponse@1` or provider `S24ModelDraftV2` (short refs like "C12.a0" / "C1")
  * into a standard `InitialPlanResponse@2` using the read-only `S24RefMap@1`. Fail-fast on any unknown or duplicate ref.
  */
-export function bindS24DraftToResponseV2(refMap: S24RefMap, rawDraft: unknown): InitialPlanResponseV2 {
+export function bindS24DraftToResponseV2(
+  refMap: S24RefMap,
+  rawDraft: unknown,
+): InitialPlanResponseV2 {
   const parsedMap = s24RefMapSchema.parse(refMap);
   const normalizedDraft =
     rawDraft !== null && typeof rawDraft === "object" && !("schemaVersion" in rawDraft)
@@ -949,7 +1124,10 @@ export function bindS24DraftToResponseV2(refMap: S24RefMap, rawDraft: unknown): 
     });
   };
 
-  const resolveCardRefs = (refs: readonly string[] | undefined, label: string): string[] | undefined => {
+  const resolveCardRefs = (
+    refs: readonly string[] | undefined,
+    label: string,
+  ): string[] | undefined => {
     if (!refs) return undefined;
     const seen = new Set<string>();
     return refs.map((ref) => {
@@ -987,12 +1165,13 @@ export function bindS24DraftToResponseV2(refMap: S24RefMap, rawDraft: unknown): 
       }
     : undefined;
 
-  const sequencingTips = draft.sequencingTips && draft.sequencingTips.length > 0
-    ? draft.sequencingTips.map((item, idx) => ({
-        tip: item.tip,
-        evidence: resolveEvidenceRefs(item.evidenceRefs, `sequencingTips[${idx}]`),
-      }))
-    : undefined;
+  const sequencingTips =
+    draft.sequencingTips && draft.sequencingTips.length > 0
+      ? draft.sequencingTips.map((item, idx) => ({
+          tip: item.tip,
+          evidence: resolveEvidenceRefs(item.evidenceRefs, `sequencingTips[${idx}]`),
+        }))
+      : undefined;
 
   return initialPlanResponseV2Schema.parse({
     schemaVersion: "InitialPlanResponse@2",
@@ -1022,10 +1201,13 @@ export async function executeS24WithModelProvider(params: {
   maximumOutputTokens?: number;
   timeoutMs?: number;
 }): Promise<S24ProviderExecutionResult> {
-  const { compactInput, refMap, promptVersion, draftPrompt, outputSchemaHint } = projectInitialPlanCompactInputV2(params.basic);
+  const { compactInput, refMap, promptVersion, draftPrompt, outputSchemaHint } =
+    projectInitialPlanCompactInputV2(params.basic);
   const { schemaVersion: _omittedSchemaVersion, ...modelSchemaHint } = outputSchemaHint;
   void _omittedSchemaVersion;
-  const commanderRefList = compactInput.commanders.map((c) => `${c.cardRef} (${c.name})`).join(", ");
+  const commanderRefList = compactInput.commanders
+    .map((c) => `${c.cardRef} (${c.name})`)
+    .join(", ");
   const systemMessage = [
     draftPrompt,
     `ABILITY REF FORMAT: Each card's abilities array uses {"r":"C1.a0","d":"..."}. Inside evidenceRefs, output ONLY the bare "r" string (e.g. "C1.a0", "C12.r0") — NEVER append descriptions or brackets.`,

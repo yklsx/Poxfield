@@ -18,7 +18,7 @@ function createCorpusFixture(): string {
   fs.mkdirSync(path.join(root, "decks"));
   fs.writeFileSync(
     path.join(root, "decks", "fixture.txt"),
-    ["Commander", "1 Kess, Dissident Mage", "Deck", "98 Island", "1 Sol Ring"].join("\n")
+    ["Commander", "1 Kess, Dissident Mage", "Deck", "98 Island", "1 Sol Ring"].join("\n"),
   );
   return root;
 }
@@ -118,7 +118,7 @@ describe("Deck Corpus manifest", () => {
     manifest.entries[1].id = manifest.entries[0].id;
 
     expect(() => validateDeckCorpusManifest(manifest)).toThrowError(
-      expect.objectContaining<Partial<DeckCorpusError>>({ code: "DUPLICATE_ENTRY_ID" })
+      expect.objectContaining<Partial<DeckCorpusError>>({ code: "DUPLICATE_ENTRY_ID" }),
     );
   });
 
@@ -127,7 +127,7 @@ describe("Deck Corpus manifest", () => {
     manifest.entries = manifest.entries.filter((entry) => entry.split !== "holdout");
 
     expect(() => validateDeckCorpusManifest(manifest)).toThrowError(
-      expect.objectContaining<Partial<DeckCorpusError>>({ code: "MISSING_REQUIRED_SPLIT" })
+      expect.objectContaining<Partial<DeckCorpusError>>({ code: "MISSING_REQUIRED_SPLIT" }),
     );
   });
 
@@ -136,7 +136,7 @@ describe("Deck Corpus manifest", () => {
     manifest.entries[0].deckFile = "../outside.txt";
 
     expect(() => validateDeckCorpusManifest(manifest)).toThrowError(
-      expect.objectContaining<Partial<DeckCorpusError>>({ code: "INVALID_DECK_PATH" })
+      expect.objectContaining<Partial<DeckCorpusError>>({ code: "INVALID_DECK_PATH" }),
     );
   });
 });
@@ -172,7 +172,7 @@ describe("Deck Corpus loader", () => {
       expect.objectContaining<Partial<DeckCorpusError>>({
         code: "CARD_COUNT_MISMATCH",
         entryId: "official-fixture",
-      })
+      }),
     );
   });
 
@@ -185,7 +185,7 @@ describe("Deck Corpus loader", () => {
       expect.objectContaining<Partial<DeckCorpusError>>({
         code: "MISSING_VISIBILITY",
         entryId: "official-fixture",
-      })
+      }),
     );
   });
 
@@ -200,7 +200,7 @@ describe("Deck Corpus loader", () => {
         "Deck",
         "97 Island",
         "1 Sol Ring",
-      ].join("\n")
+      ].join("\n"),
     );
     const manifest = validManifest();
     manifest.entries = manifest.entries.map((entry) => ({
@@ -248,7 +248,7 @@ describe("Deck Corpus loader", () => {
         "Deck",
         "97 Island",
         "1 Sol Ring",
-      ].join("\n")
+      ].join("\n"),
     );
     const manifest = validManifest();
     manifest.entries = manifest.entries.map((entry) => ({
@@ -281,38 +281,74 @@ describe("Deck Corpus loader", () => {
       expect.objectContaining<Partial<DeckCorpusError>>({
         code: "COMMANDER_IDENTITY_MISMATCH",
         entryId: "official-fixture",
-      })
+      }),
     );
   });
 });
 
 describe("Deck Corpus gate evidence", () => {
   it("accepts versioned evidence only for the exact Corpus", () => {
-    const root=createCorpusFixture();fs.writeFileSync(path.join(root,"manifest.json"),JSON.stringify(validManifest()));const corpus=loadDeckCorpus(root);
-    expect(()=>validateDeckCorpusEvidence(corpus,{schemaVersion:"1.1.0",corpusVersion:"stale"})).toThrowError(expect.objectContaining({code:"STALE_CORPUS_EVIDENCE"}));
+    const root = createCorpusFixture();
+    fs.writeFileSync(path.join(root, "manifest.json"), JSON.stringify(validManifest()));
+    const corpus = loadDeckCorpus(root);
+    expect(() =>
+      validateDeckCorpusEvidence(corpus, { schemaVersion: "1.1.0", corpusVersion: "stale" }),
+    ).toThrowError(expect.objectContaining({ code: "STALE_CORPUS_EVIDENCE" }));
   });
-  it("records data identity in v1.1 and rejects an omitted identity",()=>{
-    const root=createCorpusFixture();fs.writeFileSync(path.join(root,"manifest.json"),JSON.stringify(validManifest()));const corpus=loadDeckCorpus(root);
-    const evidence={schemaVersion:"1.1.0",corpusVersion:corpus.corpusVersion,cardDataVersion:"source-hash|schema-policy",verifiedAt:"2026-10-27",status:"passed",total:3,passed:3,oracleTagDataVersion:"tags",totalTaggingCount:0,privateAggregate:{deckCount:0,passed:0,taggedCardCount:0,untaggedCardCount:0,directOracleTaggingCount:0},entries:corpus.entries.map(entry=>({id:entry.id}))};
-    expect(validateDeckCorpusEvidence(corpus,evidence).cardDataVersion).toBe(evidence.cardDataVersion);
-    expect(()=>validateDeckCorpusEvidence(corpus,{...evidence,cardDataVersion:undefined})).toThrow();
-    expect(validateDeckCorpusEvidence(corpus,{...evidence,schemaVersion:"1.0.0",cardDataVersion:undefined}).schemaVersion).toBe("1.0.0");
+  it("records data identity in v1.1 and rejects an omitted identity", () => {
+    const root = createCorpusFixture();
+    fs.writeFileSync(path.join(root, "manifest.json"), JSON.stringify(validManifest()));
+    const corpus = loadDeckCorpus(root);
+    const evidence = {
+      schemaVersion: "1.1.0",
+      corpusVersion: corpus.corpusVersion,
+      cardDataVersion: "source-hash|schema-policy",
+      verifiedAt: "2026-10-27",
+      status: "passed",
+      total: 3,
+      passed: 3,
+      oracleTagDataVersion: "tags",
+      totalTaggingCount: 0,
+      privateAggregate: {
+        deckCount: 0,
+        passed: 0,
+        taggedCardCount: 0,
+        untaggedCardCount: 0,
+        directOracleTaggingCount: 0,
+      },
+      entries: corpus.entries.map((entry) => ({ id: entry.id })),
+    };
+    expect(validateDeckCorpusEvidence(corpus, evidence).cardDataVersion).toBe(
+      evidence.cardDataVersion,
+    );
+    expect(() =>
+      validateDeckCorpusEvidence(corpus, { ...evidence, cardDataVersion: undefined }),
+    ).toThrow();
+    expect(
+      validateDeckCorpusEvidence(corpus, {
+        ...evidence,
+        schemaVersion: "1.0.0",
+        cardDataVersion: undefined,
+      }).schemaVersion,
+    ).toBe("1.0.0");
   });
   it("rejects a passing report created for a different corpus version", () => {
     const root = createCorpusFixture();
     fs.writeFileSync(path.join(root, "manifest.json"), JSON.stringify(validManifest()));
     const corpus = loadDeckCorpus(root);
 
-    expect(() => validateDeckCorpusEvidence(corpus, {
-      schemaVersion: "1.0.0",
-      corpusVersion: "stale-version",
-      verifiedAt: "2026-08-18T00:00:00.000Z",
-      status: "passed",
-      total: 3,
-      passed: 3,
-      entries: corpus.entries.map((entry) => ({ id: entry.id })),
-    })).toThrowError(
-      expect.objectContaining<Partial<DeckCorpusError>>({ code: "STALE_CORPUS_EVIDENCE" })
+    expect(() =>
+      validateDeckCorpusEvidence(corpus, {
+        schemaVersion: "1.0.0",
+        corpusVersion: "stale-version",
+        verifiedAt: "2026-08-18T00:00:00.000Z",
+        status: "passed",
+        total: 3,
+        passed: 3,
+        entries: corpus.entries.map((entry) => ({ id: entry.id })),
+      }),
+    ).toThrowError(
+      expect.objectContaining<Partial<DeckCorpusError>>({ code: "STALE_CORPUS_EVIDENCE" }),
     );
   });
 });

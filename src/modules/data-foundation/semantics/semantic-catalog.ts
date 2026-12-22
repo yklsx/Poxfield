@@ -345,7 +345,9 @@ export class SemanticLibraryCatalog {
       .get() as { value: string } | undefined;
     if (!existingSchema) {
       this.db
-        .prepare("INSERT INTO catalog_metadata (key, value) VALUES ('schema_version', ?), ('lint_version', ?)")
+        .prepare(
+          "INSERT INTO catalog_metadata (key, value) VALUES ('schema_version', ?), ('lint_version', ?)",
+        )
         .run(SEMANTIC_CATALOG_SCHEMA_VERSION, SEMANTIC_LINT_VERSION);
     } else if (existingSchema.value !== SEMANTIC_CATALOG_SCHEMA_VERSION) {
       throw new Error(
@@ -643,7 +645,11 @@ export class SemanticLibraryCatalog {
   registerPolicy(
     rawPolicy: SemanticReusePolicy,
     registeredAt = new Date().toISOString(),
-  ): { policySha: string; status: "registered" | "already-registered"; policy: SemanticReusePolicy } {
+  ): {
+    policySha: string;
+    status: "registered" | "already-registered";
+    policy: SemanticReusePolicy;
+  } {
     const policy = semanticReusePolicySchema.parse(rawPolicy);
     const policySha = hash(policy);
     const canonicalJson = JSON.stringify(policy);
@@ -834,12 +840,23 @@ export class SemanticLibraryCatalog {
         continue;
       }
 
-      const quarantinedInfo: Array<{ manifestSha: string; profileHash: string; reason: string; ruleBasis: string }> = [];
-      const lintBlockedInfo: Array<{ manifestSha: string; profileHash: string; findings: SemanticLintFinding[] }> = [];
+      const quarantinedInfo: Array<{
+        manifestSha: string;
+        profileHash: string;
+        reason: string;
+        ruleBasis: string;
+      }> = [];
+      const lintBlockedInfo: Array<{
+        manifestSha: string;
+        profileHash: string;
+        findings: SemanticLintFinding[];
+      }> = [];
       const usableRows: CandidateRow[] = [];
 
       for (const candidate of compatibleRows) {
-        const qRule = policy.quarantinedRecords.find((rule) => matchesQuarantineRule(candidate, rule));
+        const qRule = policy.quarantinedRecords.find((rule) =>
+          matchesQuarantineRule(candidate, rule),
+        );
         if (qRule) {
           quarantinedInfo.push({
             manifestSha: candidate.manifest_sha,
@@ -850,7 +867,10 @@ export class SemanticLibraryCatalog {
           continue;
         }
 
-        const findingRows = queryFindings.all(candidate.manifest_sha, candidate.oracle_id) as Array<{
+        const findingRows = queryFindings.all(
+          candidate.manifest_sha,
+          candidate.oracle_id,
+        ) as Array<{
           finding_json: string;
         }>;
         const blockingFindings = findingRows
@@ -1025,10 +1045,15 @@ export class SemanticLibraryCatalog {
         "SELECT name, oracle_text FROM cards WHERE oracle_id = ?",
       );
       for (const oracleId of indexedOracles) {
-        const card = lookupCard.get(oracleId) as { name: string; oracle_text: string | null } | undefined;
+        const card = lookupCard.get(oracleId) as
+          { name: string; oracle_text: string | null } | undefined;
         if (!card) continue;
         nameByOracle.set(oracleId, card.name);
-        if (options.oracleTextRegex && card.oracle_text && options.oracleTextRegex.test(card.oracle_text)) {
+        if (
+          options.oracleTextRegex &&
+          card.oracle_text &&
+          options.oracleTextRegex.test(card.oracle_text)
+        ) {
           matchedByText.add(oracleId);
         }
       }
@@ -1099,12 +1124,14 @@ export class SemanticLibraryCatalog {
 
   listLintFindings(cardDb?: Database.Database) {
     const rows = this.db
-      .prepare(`
+      .prepare(
+        `
         SELECT f.manifest_sha, p.manifest_path, f.oracle_id, f.code, f.severity, f.pointer, f.rule_basis, f.finding_json
         FROM card_lint_findings f
         INNER JOIN packages p ON p.manifest_sha = f.manifest_sha
         ORDER BY f.code, f.oracle_id, f.manifest_sha, f.finding_index
-      `)
+      `,
+      )
       .all() as Array<{
       manifest_sha: string;
       manifest_path: string;
@@ -1122,7 +1149,8 @@ export class SemanticLibraryCatalog {
 
     return rows.map((row) => {
       const card = nameLookup
-        ? (nameLookup.get(row.oracle_id) as { name: string; edhrec_rank: number | null } | undefined)
+        ? (nameLookup.get(row.oracle_id) as
+            { name: string; edhrec_rank: number | null } | undefined)
         : undefined;
       return {
         manifestSha: row.manifest_sha,
@@ -1154,7 +1182,8 @@ export class SemanticLibraryCatalog {
     const blockedLintCodes = new Set<SemanticLintCode>(policy.blockedLintCodes);
 
     const rows = this.db
-      .prepare(`
+      .prepare(
+        `
         SELECT
           c.manifest_sha,
           p.manifest_path,
@@ -1176,7 +1205,8 @@ export class SemanticLibraryCatalog {
         FROM cards c
         INNER JOIN packages p ON p.manifest_sha = c.manifest_sha
         WHERE c.eligible = 1
-      `)
+      `,
+      )
       .all() as CandidateRow[];
 
     const blockedPairs = new Set<string>();
@@ -1206,7 +1236,8 @@ export class SemanticLibraryCatalog {
 
   stats(): CatalogStats {
     const base = this.db
-      .prepare(`
+      .prepare(
+        `
         SELECT
           (SELECT COUNT(*) FROM packages) AS packages,
           (SELECT COUNT(*) FROM cards) AS card_rows,
@@ -1216,7 +1247,8 @@ export class SemanticLibraryCatalog {
           (SELECT COUNT(*) FROM card_tags) AS tag_rows,
           (SELECT COUNT(*) FROM card_lint_findings) AS lint_finding_rows,
           (SELECT COUNT(DISTINCT oracle_id) FROM card_lint_findings) AS oracles_with_lint_findings
-      `)
+      `,
+      )
       .get() as {
       packages: number;
       card_rows: number;
@@ -1229,20 +1261,24 @@ export class SemanticLibraryCatalog {
     };
 
     const lintRows = this.db
-      .prepare("SELECT code, COUNT(*) AS cnt FROM card_lint_findings GROUP BY code ORDER BY cnt DESC, code ASC")
+      .prepare(
+        "SELECT code, COUNT(*) AS cnt FROM card_lint_findings GROUP BY code ORDER BY cnt DESC, code ASC",
+      )
       .all() as Array<{ code: string; cnt: number }>;
     const lintCountsByCode: Record<string, number> = {};
     for (const row of lintRows) lintCountsByCode[row.code] = row.cnt;
 
     const topOps = this.db
-      .prepare(`
+      .prepare(
+        `
         SELECT tag_value AS operation, COUNT(*) AS card_rows, COUNT(DISTINCT oracle_id) AS unique_oracles
         FROM card_tags
         WHERE tag_kind = 'operation'
         GROUP BY tag_value
         ORDER BY unique_oracles DESC, tag_value ASC
         LIMIT 25
-      `)
+      `,
+      )
       .all() as Array<{ operation: string; card_rows: number; unique_oracles: number }>;
 
     return {

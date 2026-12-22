@@ -17,7 +17,10 @@ import {
   engineOutletKindSchema,
 } from "../02-advanced-analysis/engine-discovery/engine-discovery-v1";
 import { comboPrerequisiteBucketSchema } from "../02-advanced-analysis/combos/combo-v2";
-import { mechanismFamilyV2, synergyAnchorSchema } from "../02-advanced-analysis/synergies/mechanism-engine-v2";
+import {
+  mechanismFamilyV2,
+  synergyAnchorSchema,
+} from "../02-advanced-analysis/synergies/mechanism-engine-v2";
 
 const sha256Schema = z.string().regex(/^[a-f0-9]{64}$/);
 const nonEmptyText = z.string().min(1);
@@ -87,8 +90,13 @@ export const module4AlignedInputV1Schema = z.strictObject({
   safeCards: z.array(safeCardSummarySchema).min(1),
   publicSummary: reviewEvaluationPublicSummarySchema,
 });
-export const module4AlignedInputV2Schema = module4AlignedInputV1Schema.extend({ schemaVersion: z.literal("Module4AlignedInput@2") });
-export const module4AlignedInputSchema = z.union([module4AlignedInputV1Schema, module4AlignedInputV2Schema]);
+export const module4AlignedInputV2Schema = module4AlignedInputV1Schema.extend({
+  schemaVersion: z.literal("Module4AlignedInput@2"),
+});
+export const module4AlignedInputSchema = z.union([
+  module4AlignedInputV1Schema,
+  module4AlignedInputV2Schema,
+]);
 export type Module4AlignedInput = z.infer<typeof module4AlignedInputSchema>;
 
 export const resolvedCardRefSchema = z.strictObject({
@@ -242,30 +250,34 @@ export const reportDeckWinLineReachabilitySchema = z.strictObject({
   mergedFamilyCount: nonNegInt,
   sharedBottleneckCards: z.array(resolvedCardRefSchema),
   deckOutletCards: z.array(resolvedCardRefSchema),
-  families: z.array(z.strictObject({
-    familyId: nonEmptyText,
-    outletCategory: comboOutletCategorySchema,
-    routeCount: positiveInt,
-    coreCards: z.array(resolvedCardRefSchema),
-    interchangeableSlots: z.array(z.array(resolvedCardRefSchema)),
-    needsOutletToWin: z.boolean(),
-    manaThreshold: nonNegInt,
-    turn5EngineProbability: unitInterval,
-    turn7EngineProbability: unitInterval,
-    turn10EngineProbability: unitInterval,
-    turn5WinProbability: unitInterval,
-    turn7WinProbability: unitInterval,
-    turn10WinProbability: unitInterval,
-  })),
-  timeline: z.array(z.strictObject({
-    turn: positiveInt,
-    anyEngineLowerBound: unitInterval,
-    anyEngineEstimate: unitInterval,
-    anyEngineUpperBound: unitInterval,
-    anyWinLineLowerBound: unitInterval,
-    anyWinLineEstimate: unitInterval,
-    anyWinLineUpperBound: unitInterval,
-  })),
+  families: z.array(
+    z.strictObject({
+      familyId: nonEmptyText,
+      outletCategory: comboOutletCategorySchema,
+      routeCount: positiveInt,
+      coreCards: z.array(resolvedCardRefSchema),
+      interchangeableSlots: z.array(z.array(resolvedCardRefSchema)),
+      needsOutletToWin: z.boolean(),
+      manaThreshold: nonNegInt,
+      turn5EngineProbability: unitInterval,
+      turn7EngineProbability: unitInterval,
+      turn10EngineProbability: unitInterval,
+      turn5WinProbability: unitInterval,
+      turn7WinProbability: unitInterval,
+      turn10WinProbability: unitInterval,
+    }),
+  ),
+  timeline: z.array(
+    z.strictObject({
+      turn: positiveInt,
+      anyEngineLowerBound: unitInterval,
+      anyEngineEstimate: unitInterval,
+      anyEngineUpperBound: unitInterval,
+      anyWinLineLowerBound: unitInterval,
+      anyWinLineEstimate: unitInterval,
+      anyWinLineUpperBound: unitInterval,
+    }),
+  ),
   earliestAnyEngineTurn: positiveInt.nullable(),
   typicalAnyEngineTurn: positiveInt.nullable(),
   earliestAnyWinLineTurn: positiveInt.nullable(),
@@ -282,14 +294,18 @@ export const situationalCostSpellReportSchema = z.strictObject({
   reductionTarget: nonEmptyText,
   minColoredMana: nonNegInt,
   unconditionalOnCurveProbability: unitInterval,
-  scenarios: z.array(z.strictObject({
-    label: nonEmptyText,
-    assumedCount: nonNegInt,
-    effectiveManaCost: nonEmptyText,
-    effectiveManaValue: nonNegInt,
-    targetTurn: positiveInt,
-    producerAwareProbability: unitInterval,
-  })).min(1),
+  scenarios: z
+    .array(
+      z.strictObject({
+        label: nonEmptyText,
+        assumedCount: nonNegInt,
+        effectiveManaCost: nonEmptyText,
+        effectiveManaValue: nonNegInt,
+        targetTurn: positiveInt,
+        producerAwareProbability: unitInterval,
+      }),
+    )
+    .min(1),
 });
 export type SituationalCostSpellReport = z.infer<typeof situationalCostSpellReportSchema>;
 
@@ -391,44 +407,56 @@ export const enrichedDiagnosticSchema = z.strictObject({
   title: nonEmptyText,
   summary: nonEmptyText,
   affectedCards: z.array(resolvedCardRefSchema),
-  goalFocusTags: z.array(z.enum([
-    "improve-consistency",
-    "lower-bracket-or-power",
-    "preserve-theme",
-    "increase-resilience",
-    "mana-tempo",
-    "combo-reliability",
-  ])).min(1),
+  goalFocusTags: z
+    .array(
+      z.enum([
+        "improve-consistency",
+        "lower-bracket-or-power",
+        "preserve-theme",
+        "increase-resilience",
+        "mana-tempo",
+        "combo-reliability",
+      ]),
+    )
+    .min(1),
 });
 export type EnrichedDiagnostic = z.infer<typeof enrichedDiagnosticSchema>;
 
 export const manaBaseDeepDiveSchema = z.strictObject({
-  manaCurve: z.array(z.strictObject({
-    bucket: z.enum(["0", "1", "2", "3", "4", "5", "6", "7+"]),
-    count: nonNegInt,
-    share: unitInterval,
-  })),
+  manaCurve: z.array(
+    z.strictObject({
+      bucket: z.enum(["0", "1", "2", "3", "4", "5", "6", "7+"]),
+      count: nonNegInt,
+      share: unitInterval,
+    }),
+  ),
   averageNonlandManaValue: z.number().nonnegative(),
   medianNonlandManaValue: z.number().nonnegative(),
   earlySpellDensity: unitInterval,
   freeAlternativeCostSpells: z.array(resolvedCardRefSchema),
-  typeBreakdown: z.array(z.strictObject({
-    cardType: nonEmptyText,
-    count: nonNegInt,
-    share: unitInterval,
-  })),
-  landDropTimeline: z.array(z.strictObject({
-    turn: positiveInt,
-    probability: unitInterval,
-  })),
-  colorBreakdown: z.array(z.strictObject({
-    color: manaColorEnum,
-    pipDemand: z.number().nonnegative(),
-    pipShare: unitInterval,
-    landSources: nonNegInt,
-    producerSources: nonNegInt,
-    totalSources: nonNegInt,
-  })),
+  typeBreakdown: z.array(
+    z.strictObject({
+      cardType: nonEmptyText,
+      count: nonNegInt,
+      share: unitInterval,
+    }),
+  ),
+  landDropTimeline: z.array(
+    z.strictObject({
+      turn: positiveInt,
+      probability: unitInterval,
+    }),
+  ),
+  colorBreakdown: z.array(
+    z.strictObject({
+      color: manaColorEnum,
+      pipDemand: z.number().nonnegative(),
+      pipShare: unitInterval,
+      landSources: nonNegInt,
+      producerSources: nonNegInt,
+      totalSources: nonNegInt,
+    }),
+  ),
   landSummary: z.strictObject({
     totalLandSources: nonNegInt,
     frontLandCount: nonNegInt,
@@ -442,21 +470,25 @@ export const manaBaseDeepDiveSchema = z.strictObject({
     turn4LandDropProbability: unitInterval,
     alwaysTappedLandCards: z.array(resolvedCardRefSchema),
     entryUntappers: z.array(resolvedCardRefSchema),
-    battlefieldLandGrants: z.array(z.strictObject({
-      source: resolvedCardRefSchema,
-      effectKind: nonEmptyText,
-      grantedSubtypes: z.array(nonEmptyText),
-      statement: nonEmptyText,
-    })),
+    battlefieldLandGrants: z.array(
+      z.strictObject({
+        source: resolvedCardRefSchema,
+        effectKind: nonEmptyText,
+        grantedSubtypes: z.array(nonEmptyText),
+        statement: nonEmptyText,
+      }),
+    ),
   }),
-  castabilityBottlenecks: z.array(z.strictObject({
-    card: resolvedCardRefSchema,
-    manaCost: z.string().nullable(),
-    targetTurn: positiveInt,
-    landOnlyOnCurve: unitInterval.optional(),
-    tappedAdjustedOnCurve: unitInterval.optional(),
-    producerAwareOnCurve: unitInterval,
-  })),
+  castabilityBottlenecks: z.array(
+    z.strictObject({
+      card: resolvedCardRefSchema,
+      manaCost: z.string().nullable(),
+      targetTurn: positiveInt,
+      landOnlyOnCurve: unitInterval.optional(),
+      tappedAdjustedOnCurve: unitInterval.optional(),
+      producerAwareOnCurve: unitInterval,
+    }),
+  ),
   situationalCostSpells: z.array(situationalCostSpellReportSchema).optional(),
   openingManaProfile: reportOpeningManaProfileSchema.optional(),
   manaValueProfile: reportManaValueProfileSchema.optional(),
@@ -467,13 +499,15 @@ export const manaBaseDeepDiveSchema = z.strictObject({
     ritualBurstCount: nonNegInt,
     costReductionCount: nonNegInt,
     fastManaCards: z.array(resolvedCardRefSchema),
-    costReductionSummaries: z.array(z.strictObject({
-      card: resolvedCardRefSchema,
-      genericAmount: nonNegInt,
-      matchingCardCount: nonNegInt,
-      matchingCopyCount: nonNegInt.optional(),
-      statement: nonEmptyText,
-    })),
+    costReductionSummaries: z.array(
+      z.strictObject({
+        card: resolvedCardRefSchema,
+        genericAmount: nonNegInt,
+        matchingCardCount: nonNegInt,
+        matchingCopyCount: nonNegInt.optional(),
+        statement: nonEmptyText,
+      }),
+    ),
   }),
 });
 export type ManaBaseDeepDive = z.infer<typeof manaBaseDeepDiveSchema>;
@@ -489,7 +523,14 @@ export const functionalRoleCardEntrySchema = z.strictObject({
   subRoles: z.array(nonEmptyText),
   fineRoles: z.array(nonEmptyText).optional(),
   agency: z.enum(["self-contained", "opponent-driven", "setup-dependent"]).optional(),
-  drawQuality: z.enum(["selection-plus-draw", "blind-draw", "pure-topdeck-selection", "impulse-or-topdeck-play"]).optional(),
+  drawQuality: z
+    .enum([
+      "selection-plus-draw",
+      "blind-draw",
+      "pure-topdeck-selection",
+      "impulse-or-topdeck-play",
+    ])
+    .optional(),
 });
 export type FunctionalRoleCardEntry = z.infer<typeof functionalRoleCardEntrySchema>;
 
@@ -523,11 +564,13 @@ export const functionalRoleBreakdownSchema = z.strictObject({
     instantOrFlashRatio: unitInterval,
     averageEffectiveManaValue: z.number().nonnegative(),
     coveredAxes: z.array(nonEmptyText),
-    bySubRole: z.array(z.strictObject({
-      subRole: nonEmptyText,
-      count: nonNegInt,
-      cards: z.array(resolvedCardRefSchema),
-    })),
+    bySubRole: z.array(
+      z.strictObject({
+        subRole: nonEmptyText,
+        count: nonNegInt,
+        cards: z.array(resolvedCardRefSchema),
+      }),
+    ),
     freeInteractionCards: z.array(resolvedCardRefSchema),
     cards: z.array(functionalRoleCardEntrySchema),
   }),
@@ -538,20 +581,22 @@ export const functionalRoleBreakdownSchema = z.strictObject({
     searchPools: z.array(tutorSearchPoolEntrySchema),
     recursionCards: z.array(functionalRoleCardEntrySchema),
   }),
-  decisiveNonComboClosers: z.array(z.strictObject({
-    card: resolvedCardRefSchema,
-    category: z.enum([
-      "alternate-win",
-      "scalable-x-finisher",
-      "extra-turn-haymaker",
-      "mass-overrun",
-      "storm-finisher",
-      "polymorph-cheat-finisher",
-      "asymmetric-reset-closer",
-    ]),
-    manaCost: z.string().nullable(),
-    tutorableInDeck: z.boolean(),
-  })),
+  decisiveNonComboClosers: z.array(
+    z.strictObject({
+      card: resolvedCardRefSchema,
+      category: z.enum([
+        "alternate-win",
+        "scalable-x-finisher",
+        "extra-turn-haymaker",
+        "mass-overrun",
+        "storm-finisher",
+        "polymorph-cheat-finisher",
+        "asymmetric-reset-closer",
+      ]),
+      manaCost: z.string().nullable(),
+      tutorableInDeck: z.boolean(),
+    }),
+  ),
   fineRoleSummary: z.array(fineRoleSummaryEntrySchema).optional(),
 });
 export type FunctionalRoleBreakdown = z.infer<typeof functionalRoleBreakdownSchema>;
@@ -575,18 +620,22 @@ export const archetypeProfileSchema = z.strictObject({
   primaryArchetype: nonEmptyText,
   primaryStyle: z.enum(["Aggro", "Engine", "Control", "Combo"]).optional(),
   clarity: z.enum(["strong", "moderate", "mixed"]).optional(),
-  styleShares: z.strictObject({
-    Aggro: unitInterval,
-    Engine: unitInterval,
-    Control: unitInterval,
-    Combo: unitInterval,
-  }).optional(),
+  styleShares: z
+    .strictObject({
+      Aggro: unitInterval,
+      Engine: unitInterval,
+      Control: unitInterval,
+      Combo: unitInterval,
+    })
+    .optional(),
   secondaryArchetypes: z.array(nonEmptyText),
-  dominantSubtype: z.strictObject({
-    subtype: nonEmptyText,
-    count: positiveInt,
-    share: unitInterval,
-  }).nullable(),
+  dominantSubtype: z
+    .strictObject({
+      subtype: nonEmptyText,
+      count: positiveInt,
+      share: unitInterval,
+    })
+    .nullable(),
   themeTags: z.array(nonEmptyText),
 });
 export type ArchetypeProfile = z.infer<typeof archetypeProfileSchema>;
@@ -626,43 +675,55 @@ export const openingHandProfileSchema = z.strictObject({
     twoToFour: unitInterval,
     fivePlus: unitInterval,
   }),
-  keepableHandProbabilities: z.array(z.strictObject({
-    metric: nonEmptyText,
-    label: nonEmptyText,
-    countInLibrary: nonNegInt,
-    raw7CardProbability: unitInterval,
-    withFreeMulliganProbability: unitInterval,
-  })),
-  expectedManaTimeline: z.array(z.strictObject({
-    turn: positiveInt,
-    expectedLands: z.number().nonnegative(),
-    expectedFastManaBonus: z.number().nonnegative(),
-    expectedTotalMana: z.number().nonnegative(),
-  })),
-  commanderCastTurns: z.array(z.strictObject({
-    card: resolvedCardRefSchema,
-    manaCost: z.string().nullable(),
-    targetTurn: positiveInt,
-    byTurnMinus1Probability: unitInterval.nullable().optional(),
-    onCurveProbability: unitInterval,
-    byTurnPlus1Probability: unitInterval,
-    byTurnPlus2Probability: unitInterval,
-    byTurn: z.array(z.strictObject({
+  keepableHandProbabilities: z.array(
+    z.strictObject({
+      metric: nonEmptyText,
+      label: nonEmptyText,
+      countInLibrary: nonNegInt,
+      raw7CardProbability: unitInterval,
+      withFreeMulliganProbability: unitInterval,
+    }),
+  ),
+  expectedManaTimeline: z.array(
+    z.strictObject({
       turn: positiveInt,
-      probability: unitInterval,
-    })).optional(),
-  })),
+      expectedLands: z.number().nonnegative(),
+      expectedFastManaBonus: z.number().nonnegative(),
+      expectedTotalMana: z.number().nonnegative(),
+    }),
+  ),
+  commanderCastTurns: z.array(
+    z.strictObject({
+      card: resolvedCardRefSchema,
+      manaCost: z.string().nullable(),
+      targetTurn: positiveInt,
+      byTurnMinus1Probability: unitInterval.nullable().optional(),
+      onCurveProbability: unitInterval,
+      byTurnPlus1Probability: unitInterval,
+      byTurnPlus2Probability: unitInterval,
+      byTurn: z
+        .array(
+          z.strictObject({
+            turn: positiveInt,
+            probability: unitInterval,
+          }),
+        )
+        .optional(),
+    }),
+  ),
 });
 export type OpeningHandProfile = z.infer<typeof openingHandProfileSchema>;
 
 export const velocityProfileSchema = z.strictObject({
   weightedAverageCastableTurn: z.number().nonnegative(),
-  byTurn: z.array(z.strictObject({
-    turn: positiveInt,
-    castableSpellCount: nonNegInt,
-    castableShare: unitInterval,
-    averageCastProbability: unitInterval,
-  })),
+  byTurn: z.array(
+    z.strictObject({
+      turn: positiveInt,
+      castableSpellCount: nonNegInt,
+      castableShare: unitInterval,
+      averageCastProbability: unitInterval,
+    }),
+  ),
 });
 export type VelocityProfile = z.infer<typeof velocityProfileSchema>;
 
@@ -699,17 +760,23 @@ export const cardDirectoryEntrySchema = z.strictObject({
   isLand: z.boolean(),
   isAlwaysTappedLand: z.boolean(),
   isFreeAltCost: z.boolean(),
-  roles: z.array(z.enum(["draw-selection", "tutor", "recursion", "mana-acceleration", "interaction"])),
-  interactionSubRoles: z.array(z.enum([
-    "single-removal",
-    "board-wipe",
-    "counterspell",
-    "graveyard-hate",
-    "stax-lock",
-    "protection",
-    "theft-control",
-  ])),
-  bracketFlags: z.array(z.enum(["game-changer", "extra-turn", "mass-land-denial", "active-two-card-combo"])),
+  roles: z.array(
+    z.enum(["draw-selection", "tutor", "recursion", "mana-acceleration", "interaction"]),
+  ),
+  interactionSubRoles: z.array(
+    z.enum([
+      "single-removal",
+      "board-wipe",
+      "counterspell",
+      "graveyard-hate",
+      "stax-lock",
+      "protection",
+      "theft-control",
+    ]),
+  ),
+  bracketFlags: z.array(
+    z.enum(["game-changer", "extra-turn", "mass-land-denial", "active-two-card-combo"]),
+  ),
   confirmedComboCount: nonNegInt,
   synergyConnectionCount: nonNegInt,
   onCurveCastability: unitInterval.nullable(),
@@ -721,7 +788,15 @@ export type CardDirectoryEntry = z.infer<typeof cardDirectoryEntrySchema>;
 
 export const reportHighlightGroupSchema = z.strictObject({
   groupId: nonEmptyText,
-  section: z.enum(["roles", "mana", "bracket", "combos", "synergy", "play-experience", "vulnerability"]),
+  section: z.enum([
+    "roles",
+    "mana",
+    "bracket",
+    "combos",
+    "synergy",
+    "play-experience",
+    "vulnerability",
+  ]),
   label: nonEmptyText,
   description: nonEmptyText,
   oracleIds: z.array(nonEmptyText),
@@ -750,12 +825,40 @@ export const reportActionableWatchoutSchema = z.strictObject({
 });
 export type ReportActionableWatchout = z.infer<typeof reportActionableWatchoutSchema>;
 
-
-function measurementScopeMatches(rows:Array<{earliestViableTurn:number|null;typicalViableTurn:number|null;turn7JointProbability:number|null;turn3JointProbability?:number|null;turn5JointProbability?:number|null;turn10JointProbability?:number|null;commanderTaxFragility?:number|null;commanderTaxBaseline?:number|null;commanderTaxAfterOneRemoval?:number|null;commanderTaxAfterTwoRemovals?:number|null;timeline?:unknown[]}>,conditional:boolean){
- return rows.every(row=>{
-  const measurements=[row.turn3JointProbability,row.turn5JointProbability,row.turn7JointProbability,row.turn10JointProbability,row.commanderTaxFragility,row.commanderTaxBaseline,row.commanderTaxAfterOneRemoval,row.commanderTaxAfterTwoRemovals];
-  return conditional?measurements.every(value=>value===undefined||value===null)&&row.earliestViableTurn===null&&row.typicalViableTurn===null&&(!row.timeline||!row.timeline.length):measurements.every(value=>value!==null);
- });
+function measurementScopeMatches(
+  rows: Array<{
+    earliestViableTurn: number | null;
+    typicalViableTurn: number | null;
+    turn7JointProbability: number | null;
+    turn3JointProbability?: number | null;
+    turn5JointProbability?: number | null;
+    turn10JointProbability?: number | null;
+    commanderTaxFragility?: number | null;
+    commanderTaxBaseline?: number | null;
+    commanderTaxAfterOneRemoval?: number | null;
+    commanderTaxAfterTwoRemovals?: number | null;
+    timeline?: unknown[];
+  }>,
+  conditional: boolean,
+) {
+  return rows.every((row) => {
+    const measurements = [
+      row.turn3JointProbability,
+      row.turn5JointProbability,
+      row.turn7JointProbability,
+      row.turn10JointProbability,
+      row.commanderTaxFragility,
+      row.commanderTaxBaseline,
+      row.commanderTaxAfterOneRemoval,
+      row.commanderTaxAfterTwoRemovals,
+    ];
+    return conditional
+      ? measurements.every((value) => value === undefined || value === null) &&
+          row.earliestViableTurn === null &&
+          row.typicalViableTurn === null &&
+          (!row.timeline || !row.timeline.length)
+      : measurements.every((value) => value !== null);
+  });
 }
 
 export const reportDiscoveredEngineSchema = z.strictObject({
@@ -773,175 +876,196 @@ export const reportDiscoveredEngineSchema = z.strictObject({
 });
 export type ReportDiscoveredEngine = z.infer<typeof reportDiscoveredEngineSchema>;
 
-export const playerAnalysisReportV2Schema = z.strictObject({
-  schemaVersion: z.literal("PlayerAnalysisReportV2@1"),
-  nodeVersion: z.enum(["2.1.0", "2.2.0", "2.3.0", "2.4.0", "2.5.0", "2.6.0"]),
-  reportVersion: z.enum(["2.2.0", "2.3.0", "2.4.0", "2.5.0", "2.6.0"]),
-  visibility: z.literal("player-safe"),
-  locale: z.literal("en-US"),
-  deckOverview: z.strictObject({
-    snapshotId: nonEmptyText,
-    snapshotHash: sha256Schema,
-    deckName: nonEmptyText,
-    commanders: z.array(resolvedCardRefSchema).min(1).max(2),
-    colorIdentity: z.array(identityColorEnum),
-    totalCards: positiveInt,
-    landSummary: z.strictObject({
-      totalLandSources: nonNegInt,
-      frontLandCount: nonNegInt,
-      mdfcBackLandCount: nonNegInt,
-      untappedLands: nonNegInt,
-      conditionalTappedLands: nonNegInt,
-      alwaysTappedLands: nonNegInt,
-      fetchLands: nonNegInt,
-      nonlandProducers: nonNegInt,
-      turn4LandDropProbability: unitInterval,
-    }),
-    averageNonlandManaValue: z.number().nonnegative(),
-    roleCounts: z.strictObject({
-      drawSelection: nonNegInt,
-      manaAcceleration: nonNegInt,
-      interaction: nonNegInt,
-      tutorRecursion: nonNegInt,
-    }),
-  }),
-  archetypeProfile: archetypeProfileSchema,
-  playExperienceProfile: playExperienceProfileSchema,
-  rule0Brief: rule0BriefSchema,
-  manaBaseAnalysis: manaBaseDeepDiveSchema,
-  openingHandProfile: openingHandProfileSchema,
-  velocityProfile: velocityProfileSchema,
-  functionalRoles: functionalRoleBreakdownSchema,
-  gamePlan: z.strictObject({
-    planSpeedTier: z.enum(["fast", "midrange", "late"]),
-    commanderFragilityOverall: unitInterval,
-    acceptedPathCount: nonNegInt,
-    playstyleSummary: nonEmptyText.optional(),
-    phases: z.array(enrichedGamePlanPhaseSchema),
-    paths: z.array(enrichedGamePlanPathSchema),
-    mulliganGuide: reportMulliganGuideSchema.optional(),
-    sequencingTips: z.array(reportSequencingTipSchema).optional(),
-    actionableWatchouts: z.array(reportActionableWatchoutSchema).optional(),
-    revisionNotes: z.array(nonEmptyText),
-    crossBranchCaveats: z.array(nonEmptyText).optional(),
-  }),
-  mechanismsAndCombos: z.strictObject({
-    summary: z.strictObject({
-      totalSynergyRelations: nonNegInt,
-      absorbedSynergyRelations: nonNegInt,
-      totalAntiSynergyRelations: nonNegInt,
-      totalEquivalenceGroups: nonNegInt,
-      totalMultiHopChains: nonNegInt,
-      familyBreakdown: z.array(z.strictObject({
-        family: mechanismFamilyV2,
-        polarity: z.enum(["synergy", "anti-synergy"]),
-        relationCount: nonNegInt,
-      })),
-    }),
-    deckWinLineReachability: reportDeckWinLineReachabilitySchema.optional(),
-    confirmedCombos: z.array(reportComboEntrySchema),
-    infeasibleOrExcludedCombos: z.array(reportExcludedComboSchema),
-    unverifiedCandidateLoops: z.array(reportCandidateLoopSchema),
-    synergyAnchors: z.array(reportSynergyAnchorSchema).optional(),
-    synergyThemes: z.array(reportSynergyThemeSchema),
-    topSynergyChains: z.array(reportSynergyChainSchema),
-    antiSynergyHighlights: z.array(reportAntiSynergyHighlightSchema),
-  }),
-  vulnerabilityProfile: vulnerabilityProfileSchema,
-  assessments: z.strictObject({
-    power: z.strictObject({
-      calibrationStatus: z.literal("uncalibrated"),
-      evaluationMode: z.enum(["full-evaluation", "structural-only-degraded"]),
-      pointEstimate: score10,
-      interval: z.strictObject({ low: score10, high: score10 }),
-      rangeDrivers: powerRangeDriversSchema.optional(),
-      dimensions: powerEstimateV2Schema.shape.dimensions,
-      dimensionExplanations: z.array(dimensionExplanationSchema).length(6),
-    }),
-    bracket: z.strictObject({
-      policySnapshotId: nonEmptyText,
-      floorBracket: bracketNumber,
-      gameplayBracket: bracketNumber.optional(),
-      recommendedBracket: bracketNumber,
-      ruleFloorMismatchNote: z.string().nullable().optional(),
-      gameChangerCount: nonNegInt,
-      gameChangerCards: z.array(resolvedCardRefSchema),
-      activeTwoCardComboCount: nonNegInt,
-      cedhProfileMetrics: z.strictObject({
-        qualified: z.boolean(),
-        gameChangers: nonNegInt,
-        averageNonlandManaValue: z.number().nonnegative(),
-        fastManaZeroOneMvCount: nonNegInt,
-        cheapOrFreeInteractionCount: nonNegInt,
-        hasFastWinClock: z.boolean(),
+export const playerAnalysisReportV2Schema = z
+  .strictObject({
+    schemaVersion: z.literal("PlayerAnalysisReportV2@1"),
+    nodeVersion: z.enum(["2.1.0", "2.2.0", "2.3.0", "2.4.0", "2.5.0", "2.6.0"]),
+    reportVersion: z.enum(["2.2.0", "2.3.0", "2.4.0", "2.5.0", "2.6.0"]),
+    visibility: z.literal("player-safe"),
+    locale: z.literal("en-US"),
+    deckOverview: z.strictObject({
+      snapshotId: nonEmptyText,
+      snapshotHash: sha256Schema,
+      deckName: nonEmptyText,
+      commanders: z.array(resolvedCardRefSchema).min(1).max(2),
+      colorIdentity: z.array(identityColorEnum),
+      totalCards: positiveInt,
+      landSummary: z.strictObject({
+        totalLandSources: nonNegInt,
+        frontLandCount: nonNegInt,
+        mdfcBackLandCount: nonNegInt,
+        untappedLands: nonNegInt,
+        conditionalTappedLands: nonNegInt,
+        alwaysTappedLands: nonNegInt,
+        fetchLands: nonNegInt,
+        nonlandProducers: nonNegInt,
+        turn4LandDropProbability: unitInterval,
       }),
-      hits: z.array(z.strictObject({
-        rule: bracketAssessmentV2Schema.shape.hits.element.shape.rule,
-        minimumBracket: bracketNumber,
-        description: nonEmptyText,
+      averageNonlandManaValue: z.number().nonnegative(),
+      roleCounts: z.strictObject({
+        drawSelection: nonNegInt,
+        manaAcceleration: nonNegInt,
+        interaction: nonNegInt,
+        tutorRecursion: nonNegInt,
+      }),
+    }),
+    archetypeProfile: archetypeProfileSchema,
+    playExperienceProfile: playExperienceProfileSchema,
+    rule0Brief: rule0BriefSchema,
+    manaBaseAnalysis: manaBaseDeepDiveSchema,
+    openingHandProfile: openingHandProfileSchema,
+    velocityProfile: velocityProfileSchema,
+    functionalRoles: functionalRoleBreakdownSchema,
+    gamePlan: z.strictObject({
+      planSpeedTier: z.enum(["fast", "midrange", "late"]),
+      commanderFragilityOverall: unitInterval,
+      acceptedPathCount: nonNegInt,
+      playstyleSummary: nonEmptyText.optional(),
+      phases: z.array(enrichedGamePlanPhaseSchema),
+      paths: z.array(enrichedGamePlanPathSchema),
+      mulliganGuide: reportMulliganGuideSchema.optional(),
+      sequencingTips: z.array(reportSequencingTipSchema).optional(),
+      actionableWatchouts: z.array(reportActionableWatchoutSchema).optional(),
+      revisionNotes: z.array(nonEmptyText),
+      crossBranchCaveats: z.array(nonEmptyText).optional(),
+    }),
+    mechanismsAndCombos: z.strictObject({
+      summary: z.strictObject({
+        totalSynergyRelations: nonNegInt,
+        absorbedSynergyRelations: nonNegInt,
+        totalAntiSynergyRelations: nonNegInt,
+        totalEquivalenceGroups: nonNegInt,
+        totalMultiHopChains: nonNegInt,
+        familyBreakdown: z.array(
+          z.strictObject({
+            family: mechanismFamilyV2,
+            polarity: z.enum(["synergy", "anti-synergy"]),
+            relationCount: nonNegInt,
+          }),
+        ),
+      }),
+      deckWinLineReachability: reportDeckWinLineReachabilitySchema.optional(),
+      confirmedCombos: z.array(reportComboEntrySchema),
+      infeasibleOrExcludedCombos: z.array(reportExcludedComboSchema),
+      unverifiedCandidateLoops: z.array(reportCandidateLoopSchema),
+      synergyAnchors: z.array(reportSynergyAnchorSchema).optional(),
+      synergyThemes: z.array(reportSynergyThemeSchema),
+      topSynergyChains: z.array(reportSynergyChainSchema),
+      antiSynergyHighlights: z.array(reportAntiSynergyHighlightSchema),
+    }),
+    vulnerabilityProfile: vulnerabilityProfileSchema,
+    assessments: z.strictObject({
+      power: z.strictObject({
+        calibrationStatus: z.literal("uncalibrated"),
+        evaluationMode: z.enum(["full-evaluation", "structural-only-degraded"]),
+        pointEstimate: score10,
+        interval: z.strictObject({ low: score10, high: score10 }),
+        rangeDrivers: powerRangeDriversSchema.optional(),
+        dimensions: powerEstimateV2Schema.shape.dimensions,
+        dimensionExplanations: z.array(dimensionExplanationSchema).length(6),
+      }),
+      bracket: z.strictObject({
+        policySnapshotId: nonEmptyText,
+        floorBracket: bracketNumber,
+        gameplayBracket: bracketNumber.optional(),
+        recommendedBracket: bracketNumber,
+        ruleFloorMismatchNote: z.string().nullable().optional(),
+        gameChangerCount: nonNegInt,
+        gameChangerCards: z.array(resolvedCardRefSchema),
+        activeTwoCardComboCount: nonNegInt,
+        cedhProfileMetrics: z.strictObject({
+          qualified: z.boolean(),
+          gameChangers: nonNegInt,
+          averageNonlandManaValue: z.number().nonnegative(),
+          fastManaZeroOneMvCount: nonNegInt,
+          cheapOrFreeInteractionCount: nonNegInt,
+          hasFastWinClock: z.boolean(),
+        }),
+        hits: z.array(
+          z.strictObject({
+            rule: bracketAssessmentV2Schema.shape.hits.element.shape.rule,
+            minimumBracket: bracketNumber,
+            description: nonEmptyText,
+            cards: z.array(resolvedCardRefSchema),
+          }),
+        ),
+        playerIntentNote: z.string().nullable(),
+        adjustmentLevers: z.array(bracketAdjustmentLeverSchema),
+      }),
+      confidence: z.strictObject({
+        calibrationStatus: z.literal("uncalibrated"),
+        level: evidenceConfidenceAssessmentV2Schema.shape.level,
+        score: unitInterval,
+        playerSummary: nonEmptyText.optional(),
+        pillars: z.strictObject({
+          auditResolution: unitInterval,
+          projectionCoverage: unitInterval,
+          feasibilitySupport: unitInterval,
+          perturbationStability: unitInterval,
+        }),
+        auditCounts: z.strictObject({
+          totalItems: nonNegInt,
+          accepted: nonNegInt,
+          rejected: nonNegInt,
+          unresolved: nonNegInt,
+        }),
+        limitations: z.array(nonEmptyText),
+      }),
+    }),
+    diagnostics: z.array(enrichedDiagnosticSchema),
+    tuningHighlights: z.array(
+      z.strictObject({
+        goal: z.enum([
+          "improve-consistency",
+          "lower-bracket-or-power",
+          "preserve-theme",
+          "increase-resilience",
+          "mana-tempo",
+        ]),
+        title: nonEmptyText,
+        detail: nonEmptyText,
         cards: z.array(resolvedCardRefSchema),
-      })),
-      playerIntentNote: z.string().nullable(),
-      adjustmentLevers: z.array(bracketAdjustmentLeverSchema),
-    }),
-    confidence: z.strictObject({
-      calibrationStatus: z.literal("uncalibrated"),
-      level: evidenceConfidenceAssessmentV2Schema.shape.level,
-      score: unitInterval,
-      playerSummary: nonEmptyText.optional(),
-      pillars: z.strictObject({
-        auditResolution: unitInterval,
-        projectionCoverage: unitInterval,
-        feasibilitySupport: unitInterval,
-        perturbationStability: unitInterval,
       }),
-      auditCounts: z.strictObject({
-        totalItems: nonNegInt,
-        accepted: nonNegInt,
-        rejected: nonNegInt,
-        unresolved: nonNegInt,
-      }),
-      limitations: z.array(nonEmptyText),
+    ),
+    cardDirectory: z.array(cardDirectoryEntrySchema).min(1),
+    highlightGroups: z.array(reportHighlightGroupSchema),
+    discoveredEngines: z.array(reportDiscoveredEngineSchema).optional(),
+    evidenceIndex: z.strictObject({
+      deckOracleIds: z.array(nonEmptyText).min(1),
+      confirmedComboRouteIds: z.array(nonEmptyText),
+      excludedComboRouteIds: z.array(nonEmptyText),
+      planClaimIds: z.array(nonEmptyText),
+      diagnosticIds: z.array(nonEmptyText),
+      versions: reviewEvaluationPublicSummarySchema.shape.versions,
+      reportPolicyVersion: nonEmptyText,
     }),
-  }),
-  diagnostics: z.array(enrichedDiagnosticSchema),
-  tuningHighlights: z.array(z.strictObject({
-    goal: z.enum([
-      "improve-consistency",
-      "lower-bracket-or-power",
-      "preserve-theme",
-      "increase-resilience",
-      "mana-tempo",
-    ]),
-    title: nonEmptyText,
-    detail: nonEmptyText,
-    cards: z.array(resolvedCardRefSchema),
-  })),
-  cardDirectory: z.array(cardDirectoryEntrySchema).min(1),
-  highlightGroups: z.array(reportHighlightGroupSchema),
-  discoveredEngines: z.array(reportDiscoveredEngineSchema).optional(),
-  evidenceIndex: z.strictObject({
-    deckOracleIds: z.array(nonEmptyText).min(1),
-    confirmedComboRouteIds: z.array(nonEmptyText),
-    excludedComboRouteIds: z.array(nonEmptyText),
-    planClaimIds: z.array(nonEmptyText),
-    diagnosticIds: z.array(nonEmptyText),
-    versions: reviewEvaluationPublicSummarySchema.shape.versions,
-    reportPolicyVersion: nonEmptyText,
-  }),
-  optionalNarrative: z.strictObject({
-    mode: z.enum(["deterministic-structured", "grounded-narrative"]),
-    executiveSummary: z.string().nullable(),
-    playPatternNotes: z.array(nonEmptyText),
-    authorLabel: z.string().nullable(),
-  }),
-  limitations: z.strictObject({
-    powerIsHeuristic: z.literal(true),
-    confidenceIsUncalibrated: z.literal(true),
-    modificationsRequireReanalysis: z.literal(true),
-    notes: z.array(nonEmptyText),
-  }),
-}).refine(value=>(value.nodeVersion==="2.5.0")===(value.reportVersion==="2.5.0")&&measurementScopeMatches([...value.gamePlan.paths.map(path=>path.feasibility),...value.mechanismsAndCombos.confirmedCombos],value.nodeVersion==="2.5.0")&&(value.nodeVersion!=="2.5.0"||value.mechanismsAndCombos.deckWinLineReachability===undefined),"Report measurement scope and node version disagree");
+    optionalNarrative: z.strictObject({
+      mode: z.enum(["deterministic-structured", "grounded-narrative"]),
+      executiveSummary: z.string().nullable(),
+      playPatternNotes: z.array(nonEmptyText),
+      authorLabel: z.string().nullable(),
+    }),
+    limitations: z.strictObject({
+      powerIsHeuristic: z.literal(true),
+      confidenceIsUncalibrated: z.literal(true),
+      modificationsRequireReanalysis: z.literal(true),
+      notes: z.array(nonEmptyText),
+    }),
+  })
+  .refine(
+    (value) =>
+      (value.nodeVersion === "2.5.0") === (value.reportVersion === "2.5.0") &&
+      measurementScopeMatches(
+        [
+          ...value.gamePlan.paths.map((path) => path.feasibility),
+          ...value.mechanismsAndCombos.confirmedCombos,
+        ],
+        value.nodeVersion === "2.5.0",
+      ) &&
+      (value.nodeVersion !== "2.5.0" ||
+        value.mechanismsAndCombos.deckWinLineReachability === undefined),
+    "Report measurement scope and node version disagree",
+  );
 export type PlayerAnalysisReportV2 = z.infer<typeof playerAnalysisReportV2Schema>;
 
 export const assistantRosterCardSchema = z.strictObject({
@@ -955,18 +1079,24 @@ export const assistantRosterCardSchema = z.strictObject({
   colorIdentity: z.array(identityColorEnum),
   isLand: z.boolean(),
   isAlwaysTappedLand: z.boolean(),
-  roles: z.array(z.enum(["draw-selection", "tutor", "recursion", "mana-acceleration", "interaction"])),
+  roles: z.array(
+    z.enum(["draw-selection", "tutor", "recursion", "mana-acceleration", "interaction"]),
+  ),
   fineRoles: z.array(nonEmptyText).optional(),
-  interactionSubRoles: z.array(z.enum([
-    "single-removal",
-    "board-wipe",
-    "counterspell",
-    "graveyard-hate",
-    "stax-lock",
-    "protection",
-    "theft-control",
-  ])),
-  bracketFlags: z.array(z.enum(["game-changer", "extra-turn", "mass-land-denial", "active-two-card-combo"])),
+  interactionSubRoles: z.array(
+    z.enum([
+      "single-removal",
+      "board-wipe",
+      "counterspell",
+      "graveyard-hate",
+      "stax-lock",
+      "protection",
+      "theft-control",
+    ]),
+  ),
+  bracketFlags: z.array(
+    z.enum(["game-changer", "extra-turn", "mass-land-denial", "active-two-card-combo"]),
+  ),
   confirmedComboRouteIds: z.array(nonEmptyText),
   planPathIds: z.array(nonEmptyText),
   synergyHubSupportCount: nonNegInt,
@@ -999,100 +1129,220 @@ export const assistantGoalTargetSchema = z.strictObject({
 });
 export type AssistantGoalTarget = z.infer<typeof assistantGoalTargetSchema>;
 
-export const assistantAnalysisPackSchema = z.strictObject({
-  schemaVersion: z.literal("AssistantAnalysisPack@1"),
-  nodeVersion: z.enum(["1.1.0", "1.2.0", "1.3.0", "1.4.0", "1.5.0", "1.6.0", "1.7.0", "1.8.0", "1.9.0", "1.10.0", "1.11.0", "1.12.0", "1.13.0", "1.14.0", "1.15.0", "1.16.0", "1.17.0", "1.18.0", "1.19.0", "1.20.0", "1.21.0", "1.22.0", "1.23.0", "1.24.0", "1.25.0","1.26.0","1.27.0","1.28.0","1.29.0","1.30.0","1.31.0","1.32.0","1.33.0","1.34.0","1.35.0","1.36.0","1.37.0"]),
-  visibility: z.literal("player-safe"),
-  unlockGuard: z.strictObject({
-    snapshotId: nonEmptyText,
-    snapshotHash: sha256Schema,
-    reportStatus: z.literal("complete"),
-    unlocksAssistantForExactSnapshotOnly: z.literal(true),
-  }),
-  deckIdentity: z.strictObject({
-    deckName: nonEmptyText,
-    commanders: z.array(resolvedCardRefSchema).min(1).max(2),
-    colorIdentity: z.array(identityColorEnum),
-    totalCards: positiveInt,
-    commanderPolicyVersion: nonEmptyText,
-    cardDataVersion: nonEmptyText,
-    archetypeProfile: archetypeProfileSchema,
-    playstyleSummary: nonEmptyText.optional(),
-  }),
-  deckRoster: z.array(assistantRosterCardSchema).min(1),
-  vulnerabilityProfile: vulnerabilityProfileSchema,
-  assessmentSummary: z.strictObject({
-    powerPointEstimate: score10,
-    powerInterval: z.strictObject({ low: score10, high: score10 }),
-    powerRangeDrivers: powerRangeDriversSchema.optional(),
-    dimensions: powerEstimateV2Schema.shape.dimensions,
-    bracketFloor: bracketNumber,
-    bracketRecommended: bracketNumber,
-    gameChangerCount: nonNegInt,
-    activeTwoCardComboCount: nonNegInt,
-    confidenceLevel: evidenceConfidenceAssessmentV2Schema.shape.level,
-    confidenceScore: unitInterval,
-    confidenceSummary: nonEmptyText.optional(),
-  }),
-  retainedMechanisms: z.strictObject({
-    roleTotals: z.array(z.strictObject({
-      role: z.enum(["draw-selection", "tutor", "recursion", "mana-acceleration", "interaction"]),
-      entities: nonNegInt,
-      oracles: nonNegInt,
-      repeatableEntities: nonNegInt,
-      oneShotEntities: nonNegInt,
-    })),
-    fineRoleSummary: z.array(fineRoleSummaryEntrySchema).optional(),
-    synergyAnchors: z.array(reportSynergyAnchorSchema).optional(),
-    synergyGroups: z.array(z.strictObject({
-      equivalenceKey: sha256Schema,
-      family: mechanismFamilyV2,
-      target: resolvedCardRefSchema,
-      event: nonEmptyText,
-      activeSupportCount: nonNegInt,
-      absorbedIntoComboCount: nonNegInt,
-      memberCards: z.array(resolvedCardRefSchema),
-    })),
-    confirmedCombos: z.array(z.strictObject({
-      routeId: nonEmptyText,
-      components: z.array(resolvedCardRefSchema).min(1),
-      feasibilityStatus: z.enum(["feasible", "conditional-feasible"]),
-      prerequisiteBucket: comboPrerequisiteBucketSchema.optional(),
-      earliestViableTurn: positiveInt.nullable(),
-      typicalViableTurn: positiveInt.nullable(),
-      turn7JointProbability: unitInterval.nullable(),
-      sharedBottleneckCards: z.array(resolvedCardRefSchema),
-    })),
-    antiSynergyClusters: z.array(reportAntiSynergyHighlightSchema),
-    discoveredEngines: z.array(reportDiscoveredEngineSchema).optional(),
-    excludedOrUnverifiedDiagnostics: z.array(assistantExcludedDiagnosticSchema),
-  }),
-  feasibilityProfile: z.strictObject({
-    planSpeedTier: z.enum(["fast", "midrange", "late"]),
-    commanderFragilityOverall: unitInterval,
-    manaScrewProfile: manaScrewProfileSchema.optional(),
-    paths: z.array(enrichedGamePlanPathSchema),
-    diagnostics: z.array(enrichedDiagnosticSchema),
-    mulliganGuide: reportMulliganGuideSchema.optional(),
-    sequencingTips: z.array(reportSequencingTipSchema).optional(),
-  }),
-  goalActionCatalog: z.strictObject({
-    improveConsistency: z.array(assistantGoalTargetSchema),
-    lowerBracketOrPower: z.array(assistantGoalTargetSchema),
-    preserveTheme: z.array(assistantGoalTargetSchema),
-    increaseResilience: z.array(assistantGoalTargetSchema),
-    structuralSwapCandidates: z.array(assistantGoalTargetSchema),
-    semanticWatchouts: z.array(assistantGoalTargetSchema).optional(),
-  }),
-  assistantConstraints: z.strictObject({
-    allowedColorIdentity: z.array(identityColorEnum),
-    singletonEnforced: z.literal(true),
-    noPrePromisedScoreOrBracket: z.literal(true),
-    modificationsRequireReanalysis: z.literal(true),
-    forbidInternalScoreReferences: z.literal(true),
-  }),
-  versions: reviewEvaluationPublicSummarySchema.shape.versions,
-}).refine(value => (["1.5.0","1.6.0","1.7.0","1.8.0","1.9.0","1.10.0", "1.11.0", "1.12.0", "1.13.0", "1.14.0", "1.15.0", "1.16.0", "1.17.0", "1.18.0", "1.19.0", "1.20.0", "1.21.0", "1.22.0", "1.23.0", "1.24.0", "1.25.0","1.26.0","1.27.0","1.28.0","1.29.0","1.30.0","1.31.0","1.32.0","1.33.0","1.34.0","1.35.0"].includes(value.nodeVersion)) === Boolean(value.assessmentSummary.confidenceSummary), "Assistant support summary and node version disagree").refine(value=>measurementScopeMatches([...value.feasibilityProfile.paths.map(path=>path.feasibility),...value.retainedMechanisms.confirmedCombos],["1.16.0","1.17.0","1.18.0","1.19.0","1.20.0","1.21.0", "1.22.0", "1.23.0", "1.24.0", "1.25.0","1.26.0","1.27.0","1.28.0","1.29.0","1.30.0","1.31.0","1.32.0","1.33.0","1.34.0","1.35.0"].includes(value.nodeVersion)),"Assistant measurement scope and node version disagree");
+export const assistantAnalysisPackSchema = z
+  .strictObject({
+    schemaVersion: z.literal("AssistantAnalysisPack@1"),
+    nodeVersion: z.enum([
+      "1.1.0",
+      "1.2.0",
+      "1.3.0",
+      "1.4.0",
+      "1.5.0",
+      "1.6.0",
+      "1.7.0",
+      "1.8.0",
+      "1.9.0",
+      "1.10.0",
+      "1.11.0",
+      "1.12.0",
+      "1.13.0",
+      "1.14.0",
+      "1.15.0",
+      "1.16.0",
+      "1.17.0",
+      "1.18.0",
+      "1.19.0",
+      "1.20.0",
+      "1.21.0",
+      "1.22.0",
+      "1.23.0",
+      "1.24.0",
+      "1.25.0",
+      "1.26.0",
+      "1.27.0",
+      "1.28.0",
+      "1.29.0",
+      "1.30.0",
+      "1.31.0",
+      "1.32.0",
+      "1.33.0",
+      "1.34.0",
+      "1.35.0",
+      "1.36.0",
+      "1.37.0",
+    ]),
+    visibility: z.literal("player-safe"),
+    unlockGuard: z.strictObject({
+      snapshotId: nonEmptyText,
+      snapshotHash: sha256Schema,
+      reportStatus: z.literal("complete"),
+      unlocksAssistantForExactSnapshotOnly: z.literal(true),
+    }),
+    deckIdentity: z.strictObject({
+      deckName: nonEmptyText,
+      commanders: z.array(resolvedCardRefSchema).min(1).max(2),
+      colorIdentity: z.array(identityColorEnum),
+      totalCards: positiveInt,
+      commanderPolicyVersion: nonEmptyText,
+      cardDataVersion: nonEmptyText,
+      archetypeProfile: archetypeProfileSchema,
+      playstyleSummary: nonEmptyText.optional(),
+    }),
+    deckRoster: z.array(assistantRosterCardSchema).min(1),
+    vulnerabilityProfile: vulnerabilityProfileSchema,
+    assessmentSummary: z.strictObject({
+      powerPointEstimate: score10,
+      powerInterval: z.strictObject({ low: score10, high: score10 }),
+      powerRangeDrivers: powerRangeDriversSchema.optional(),
+      dimensions: powerEstimateV2Schema.shape.dimensions,
+      bracketFloor: bracketNumber,
+      bracketRecommended: bracketNumber,
+      gameChangerCount: nonNegInt,
+      activeTwoCardComboCount: nonNegInt,
+      confidenceLevel: evidenceConfidenceAssessmentV2Schema.shape.level,
+      confidenceScore: unitInterval,
+      confidenceSummary: nonEmptyText.optional(),
+    }),
+    retainedMechanisms: z.strictObject({
+      roleTotals: z.array(
+        z.strictObject({
+          role: z.enum([
+            "draw-selection",
+            "tutor",
+            "recursion",
+            "mana-acceleration",
+            "interaction",
+          ]),
+          entities: nonNegInt,
+          oracles: nonNegInt,
+          repeatableEntities: nonNegInt,
+          oneShotEntities: nonNegInt,
+        }),
+      ),
+      fineRoleSummary: z.array(fineRoleSummaryEntrySchema).optional(),
+      synergyAnchors: z.array(reportSynergyAnchorSchema).optional(),
+      synergyGroups: z.array(
+        z.strictObject({
+          equivalenceKey: sha256Schema,
+          family: mechanismFamilyV2,
+          target: resolvedCardRefSchema,
+          event: nonEmptyText,
+          activeSupportCount: nonNegInt,
+          absorbedIntoComboCount: nonNegInt,
+          memberCards: z.array(resolvedCardRefSchema),
+        }),
+      ),
+      confirmedCombos: z.array(
+        z.strictObject({
+          routeId: nonEmptyText,
+          components: z.array(resolvedCardRefSchema).min(1),
+          feasibilityStatus: z.enum(["feasible", "conditional-feasible"]),
+          prerequisiteBucket: comboPrerequisiteBucketSchema.optional(),
+          earliestViableTurn: positiveInt.nullable(),
+          typicalViableTurn: positiveInt.nullable(),
+          turn7JointProbability: unitInterval.nullable(),
+          sharedBottleneckCards: z.array(resolvedCardRefSchema),
+        }),
+      ),
+      antiSynergyClusters: z.array(reportAntiSynergyHighlightSchema),
+      discoveredEngines: z.array(reportDiscoveredEngineSchema).optional(),
+      excludedOrUnverifiedDiagnostics: z.array(assistantExcludedDiagnosticSchema),
+    }),
+    feasibilityProfile: z.strictObject({
+      planSpeedTier: z.enum(["fast", "midrange", "late"]),
+      commanderFragilityOverall: unitInterval,
+      manaScrewProfile: manaScrewProfileSchema.optional(),
+      paths: z.array(enrichedGamePlanPathSchema),
+      diagnostics: z.array(enrichedDiagnosticSchema),
+      mulliganGuide: reportMulliganGuideSchema.optional(),
+      sequencingTips: z.array(reportSequencingTipSchema).optional(),
+    }),
+    goalActionCatalog: z.strictObject({
+      improveConsistency: z.array(assistantGoalTargetSchema),
+      lowerBracketOrPower: z.array(assistantGoalTargetSchema),
+      preserveTheme: z.array(assistantGoalTargetSchema),
+      increaseResilience: z.array(assistantGoalTargetSchema),
+      structuralSwapCandidates: z.array(assistantGoalTargetSchema),
+      semanticWatchouts: z.array(assistantGoalTargetSchema).optional(),
+    }),
+    assistantConstraints: z.strictObject({
+      allowedColorIdentity: z.array(identityColorEnum),
+      singletonEnforced: z.literal(true),
+      noPrePromisedScoreOrBracket: z.literal(true),
+      modificationsRequireReanalysis: z.literal(true),
+      forbidInternalScoreReferences: z.literal(true),
+    }),
+    versions: reviewEvaluationPublicSummarySchema.shape.versions,
+  })
+  .refine(
+    (value) =>
+      [
+        "1.5.0",
+        "1.6.0",
+        "1.7.0",
+        "1.8.0",
+        "1.9.0",
+        "1.10.0",
+        "1.11.0",
+        "1.12.0",
+        "1.13.0",
+        "1.14.0",
+        "1.15.0",
+        "1.16.0",
+        "1.17.0",
+        "1.18.0",
+        "1.19.0",
+        "1.20.0",
+        "1.21.0",
+        "1.22.0",
+        "1.23.0",
+        "1.24.0",
+        "1.25.0",
+        "1.26.0",
+        "1.27.0",
+        "1.28.0",
+        "1.29.0",
+        "1.30.0",
+        "1.31.0",
+        "1.32.0",
+        "1.33.0",
+        "1.34.0",
+        "1.35.0",
+      ].includes(value.nodeVersion) === Boolean(value.assessmentSummary.confidenceSummary),
+    "Assistant support summary and node version disagree",
+  )
+  .refine(
+    (value) =>
+      measurementScopeMatches(
+        [
+          ...value.feasibilityProfile.paths.map((path) => path.feasibility),
+          ...value.retainedMechanisms.confirmedCombos,
+        ],
+        [
+          "1.16.0",
+          "1.17.0",
+          "1.18.0",
+          "1.19.0",
+          "1.20.0",
+          "1.21.0",
+          "1.22.0",
+          "1.23.0",
+          "1.24.0",
+          "1.25.0",
+          "1.26.0",
+          "1.27.0",
+          "1.28.0",
+          "1.29.0",
+          "1.30.0",
+          "1.31.0",
+          "1.32.0",
+          "1.33.0",
+          "1.34.0",
+          "1.35.0",
+        ].includes(value.nodeVersion),
+      ),
+    "Assistant measurement scope and node version disagree",
+  );
 export type AssistantAnalysisPack = z.infer<typeof assistantAnalysisPackSchema>;
 
 export const deckVersionDiffV2Schema = z.strictObject({
@@ -1103,14 +1353,20 @@ export const deckVersionDiffV2Schema = z.strictObject({
   afterSnapshotHash: sha256Schema,
   commanderChanged: z.boolean(),
   cards: z.strictObject({
-    added: z.array(z.strictObject({ oracleId: nonEmptyText, name: nonEmptyText, quantity: positiveInt })),
-    removed: z.array(z.strictObject({ oracleId: nonEmptyText, name: nonEmptyText, quantity: positiveInt })),
-    quantityChanged: z.array(z.strictObject({
-      oracleId: nonEmptyText,
-      name: nonEmptyText,
-      before: nonNegInt,
-      after: nonNegInt,
-    })),
+    added: z.array(
+      z.strictObject({ oracleId: nonEmptyText, name: nonEmptyText, quantity: positiveInt }),
+    ),
+    removed: z.array(
+      z.strictObject({ oracleId: nonEmptyText, name: nonEmptyText, quantity: positiveInt }),
+    ),
+    quantityChanged: z.array(
+      z.strictObject({
+        oracleId: nonEmptyText,
+        name: nonEmptyText,
+        before: nonNegInt,
+        after: nonNegInt,
+      }),
+    ),
   }),
   assessments: z.strictObject({
     powerPointBefore: score10,
@@ -1143,7 +1399,44 @@ export type DeckVersionDiffV2 = z.infer<typeof deckVersionDiffV2Schema>;
 
 export const module4HandoffSchema = z.strictObject({
   schemaVersion: z.literal("Module4Handoff@1"),
-  nodeVersion: z.enum(["1.1.0", "1.2.0", "1.3.0", "1.4.0", "1.5.0", "1.6.0", "1.7.0", "1.8.0", "1.9.0", "1.10.0", "1.11.0", "1.12.0", "1.13.0", "1.14.0", "1.15.0", "1.16.0", "1.17.0", "1.18.0", "1.19.0", "1.20.0", "1.21.0", "1.22.0", "1.23.0", "1.24.0","1.25.0","1.26.0","1.27.0","1.28.0","1.29.0","1.30.0","1.31.0","1.32.0","1.33.0","1.34.0","1.35.0","1.36.0"]),
+  nodeVersion: z.enum([
+    "1.1.0",
+    "1.2.0",
+    "1.3.0",
+    "1.4.0",
+    "1.5.0",
+    "1.6.0",
+    "1.7.0",
+    "1.8.0",
+    "1.9.0",
+    "1.10.0",
+    "1.11.0",
+    "1.12.0",
+    "1.13.0",
+    "1.14.0",
+    "1.15.0",
+    "1.16.0",
+    "1.17.0",
+    "1.18.0",
+    "1.19.0",
+    "1.20.0",
+    "1.21.0",
+    "1.22.0",
+    "1.23.0",
+    "1.24.0",
+    "1.25.0",
+    "1.26.0",
+    "1.27.0",
+    "1.28.0",
+    "1.29.0",
+    "1.30.0",
+    "1.31.0",
+    "1.32.0",
+    "1.33.0",
+    "1.34.0",
+    "1.35.0",
+    "1.36.0",
+  ]),
   visibility: z.literal("player-safe"),
   snapshotId: nonEmptyText,
   snapshotHash: sha256Schema,

@@ -57,12 +57,14 @@ export const d13RetrievalV3ResultSchema = z.strictObject({
   nodeVersion: z.literal(D13_RETRIEVAL_V3_VERSION),
   deckSnapshotHash: sha,
   candidates: z.array(comboCandidateV3Schema),
-  excludedTemplates: z.array(z.strictObject({
-    sourceRecordId: text,
-    missingTemplateNames: z.array(text).min(1),
-    unrecognizedPredicates: z.array(text).optional(),
-    exclusionReason: z.enum(["unmatched-template", "insufficient-distinct-copies"]).optional(),
-  })),
+  excludedTemplates: z.array(
+    z.strictObject({
+      sourceRecordId: text,
+      missingTemplateNames: z.array(text).min(1),
+      unrecognizedPredicates: z.array(text).optional(),
+      exclusionReason: z.enum(["unmatched-template", "insufficient-distinct-copies"]).optional(),
+    }),
+  ),
 });
 
 export type D13RetrievalV3Result = z.infer<typeof d13RetrievalV3ResultSchema>;
@@ -144,7 +146,14 @@ function tokenizeScryfallQuery(query: string): QueryToken[] {
   return tokens;
 }
 
-const PERMANENT_CARD_TYPES = new Set(["artifact", "battle", "creature", "enchantment", "land", "planeswalker"]);
+const PERMANENT_CARD_TYPES = new Set([
+  "artifact",
+  "battle",
+  "creature",
+  "enchantment",
+  "land",
+  "planeswalker",
+]);
 const MANA_COLOR_SET = new Set(["W", "U", "B", "R", "G"]);
 
 type ParsedManaCost = {
@@ -216,7 +225,11 @@ function manaCostGte(a: ParsedManaCost | null, b: ParsedManaCost | null): boolea
   return true;
 }
 
-function compareManaCost(cardCost: ParsedManaCost | null, op: string, queryCost: ParsedManaCost): boolean {
+function compareManaCost(
+  cardCost: ParsedManaCost | null,
+  op: string,
+  queryCost: ParsedManaCost,
+): boolean {
   if (op === "=" || op === "==") return manaCostEquals(cardCost, queryCost);
   if (op === "!=") return !manaCostEquals(cardCost, queryCost);
   if (op === ":" || op === ">=") return manaCostGte(cardCost, queryCost);
@@ -230,11 +243,18 @@ function escapeRegExp(s: string): string {
   return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
-function faceMatchesTypeToken(face: CardFactProfile["faces"][number], targetLower: string): boolean {
+function faceMatchesTypeToken(
+  face: CardFactProfile["faces"][number],
+  targetLower: string,
+): boolean {
   for (const s of face.supertypes) if (s.toLowerCase() === targetLower) return true;
   for (const t of face.cardTypes) if (t.toLowerCase() === targetLower) return true;
   for (const st of face.subtypes) if (st.toLowerCase() === targetLower) return true;
-  const normalizedLine = face.typeLine.toLowerCase().replace(/[—–\-/]/g, " ").replace(/\s+/g, " ").trim();
+  const normalizedLine = face.typeLine
+    .toLowerCase()
+    .replace(/[—–\-/]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
   const rx = new RegExp(`(?:^|\\s)${escapeRegExp(targetLower)}(?:\\s|$)`);
   return rx.test(normalizedLine);
 }
@@ -265,7 +285,12 @@ function parseColorSet(raw: string): Set<string> {
   return out;
 }
 
-function compareColorSet(actual: ReadonlySet<string>, op: string, query: ReadonlySet<string>, isColorlessQuery: boolean): boolean {
+function compareColorSet(
+  actual: ReadonlySet<string>,
+  op: string,
+  query: ReadonlySet<string>,
+  isColorlessQuery: boolean,
+): boolean {
   if (isColorlessQuery) {
     if (op === "=" || op === ":" || op === "<=") return actual.size === 0;
     if (op === "!=" || op === ">") return actual.size > 0;
@@ -284,21 +309,29 @@ function compareColorSet(actual: ReadonlySet<string>, op: string, query: Readonl
   return false;
 }
 
-function compileScryfallTerm(raw: string): { pred: (fact: CardFactProfile) => TriState; recognized: boolean; rawTerm: string } {
+function compileScryfallTerm(raw: string): {
+  pred: (fact: CardFactProfile) => TriState;
+  recognized: boolean;
+  rawTerm: string;
+} {
   const negated = raw.startsWith("-");
   const body = negated ? raw.slice(1) : raw;
   const unquote = (s: string) => s.replace(/^"(.*)"$/, "$1").toLowerCase();
-  const wrapBool = (fn: (fact: CardFactProfile) => boolean): ((fact: CardFactProfile) => TriState) => (fact) => {
-    const val = fn(fact);
-    return (negated ? !val : val) ? "true" : "false";
-  };
+  const wrapBool =
+    (fn: (fact: CardFactProfile) => boolean): ((fact: CardFactProfile) => TriState) =>
+    (fact) => {
+      const val = fn(fact);
+      return (negated ? !val : val) ? "true" : "false";
+    };
 
   if (body.startsWith("!")) {
     const exact = unquote(body.slice(1));
     if (exact.length > 0) {
       return {
-        pred: wrapBool((fact) =>
-          fact.name.toLowerCase() === exact || fact.faces.some((f) => f.name.toLowerCase() === exact),
+        pred: wrapBool(
+          (fact) =>
+            fact.name.toLowerCase() === exact ||
+            fact.faces.some((f) => f.name.toLowerCase() === exact),
         ),
         recognized: true,
         rawTerm: raw,
@@ -313,8 +346,10 @@ function compileScryfallTerm(raw: string): { pred: (fact: CardFactProfile) => Tr
     return {
       pred: wrapBool((fact) =>
         op === "="
-          ? fact.name.toLowerCase() === target || fact.faces.some((f) => f.name.toLowerCase() === target)
-          : fact.name.toLowerCase().includes(target) || fact.faces.some((f) => f.name.toLowerCase().includes(target)),
+          ? fact.name.toLowerCase() === target ||
+            fact.faces.some((f) => f.name.toLowerCase() === target)
+          : fact.name.toLowerCase().includes(target) ||
+            fact.faces.some((f) => f.name.toLowerCase().includes(target)),
       ),
       recognized: true,
       rawTerm: raw,
@@ -338,7 +373,10 @@ function compileScryfallTerm(raw: string): { pred: (fact: CardFactProfile) => Tr
       pred: wrapBool((fact) =>
         fact.faces.some((face) => {
           const oracleLower = (face.oracleText ?? "").toLowerCase();
-          return oracleLower.includes(phrase) || oracleLower.includes(phrase.replace(/~/g, face.name.toLowerCase()));
+          return (
+            oracleLower.includes(phrase) ||
+            oracleLower.includes(phrase.replace(/~/g, face.name.toLowerCase()))
+          );
         }),
       ),
       recognized: true,
@@ -383,7 +421,8 @@ function compileScryfallTerm(raw: string): { pred: (fact: CardFactProfile) => Tr
         pred: wrapBool((fact) => {
           const parsedFaceCosts = fact.faces.map((f) => parseManaCostString(f.manaCost));
           const castableCosts = parsedFaceCosts.filter((c): c is ParsedManaCost => c !== null);
-          const costsToTest: Array<ParsedManaCost | null> = castableCosts.length > 0 ? castableCosts : [null];
+          const costsToTest: Array<ParsedManaCost | null> =
+            castableCosts.length > 0 ? castableCosts : [null];
           return costsToTest.some((cost) => compareManaCost(cost, op, queryCost));
         }),
         recognized: true,
@@ -392,7 +431,8 @@ function compileScryfallTerm(raw: string): { pred: (fact: CardFactProfile) => Tr
     }
   }
 
-  const statMatch = /^(power|pow|toughness|tou|loyalty|loy)(!=|<=|>=|<|>|=|:)(-?\d+(?:\.\d+)?)$/i.exec(body);
+  const statMatch =
+    /^(power|pow|toughness|tou|loyalty|loy)(!=|<=|>=|<|>|=|:)(-?\d+(?:\.\d+)?)$/i.exec(body);
   if (statMatch) {
     const statKind = statMatch[1].toLowerCase();
     const op = statMatch[2];
@@ -423,7 +463,9 @@ function compileScryfallTerm(raw: string): { pred: (fact: CardFactProfile) => Tr
     const isColorlessQuery = /^(?:c|colorless)$/i.test(rawVal);
     const querySet = parseColorSet(rawVal);
     return {
-      pred: wrapBool((fact) => compareColorSet(new Set(fact.colorIdentity), op, querySet, isColorlessQuery)),
+      pred: wrapBool((fact) =>
+        compareColorSet(new Set(fact.colorIdentity), op, querySet, isColorlessQuery),
+      ),
       recognized: true,
       rawTerm: raw,
     };
@@ -450,7 +492,8 @@ function compileScryfallTerm(raw: string): { pred: (fact: CardFactProfile) => Tr
     const prop = isMatch[1].toLowerCase();
     let fn: ((fact: CardFactProfile) => boolean) | null = null;
     if (prop === "permanent") {
-      fn = (fact) => fact.faces.some((f) => f.cardTypes.some((t) => PERMANENT_CARD_TYPES.has(t.toLowerCase())));
+      fn = (fact) =>
+        fact.faces.some((f) => f.cardTypes.some((t) => PERMANENT_CARD_TYPES.has(t.toLowerCase())));
     } else if (prop === "spell" || prop === "nonland") {
       fn = (fact) => fact.faces.some((f) => !f.cardTypes.some((t) => t.toLowerCase() === "land"));
     } else if (prop === "commander") {
@@ -464,7 +507,8 @@ function compileScryfallTerm(raw: string): { pred: (fact: CardFactProfile) => Tr
             f.subtypes.some((st) => st.toLowerCase() === "saga"),
         );
     } else if (prop === "noncreature") {
-      fn = (fact) => !fact.faces.some((f) => f.cardTypes.some((t) => t.toLowerCase() === "creature"));
+      fn = (fact) =>
+        !fact.faces.some((f) => f.cardTypes.some((t) => t.toLowerCase() === "creature"));
     } else if (prop === "dfc" || prop === "transform") {
       fn = (fact) => fact.layout === "transform" || fact.layout === "modal_dfc";
     } else if (prop === "mdfc" || prop === "modal") {
@@ -553,14 +597,25 @@ function parseScryfallTemplateQuery(query: string): {
  * on unsupported external predicates like `otag:`) and normalized template naming fallback.
  */
 function matchTemplateRequirement(
-  requirement: { templateId: number; name: string; scryfallQuery: { status: "present" | "missing"; value?: string | null } },
+  requirement: {
+    templateId: number;
+    name: string;
+    scryfallQuery: { status: "present" | "missing"; value?: string | null };
+  },
   deckFacts: readonly CardFactProfile[],
 ): { matchedOracleIds: string[]; unrecognizedPredicates: string[]; matchBasis: string } {
-  const query = requirement.scryfallQuery.status === "present" ? (requirement.scryfallQuery.value ?? "").trim() : "";
+  const query =
+    requirement.scryfallQuery.status === "present"
+      ? (requirement.scryfallQuery.value ?? "").trim()
+      : "";
   const nameLower = requirement.name.toLowerCase();
   const parsed = query
     ? parseScryfallTemplateQuery(query)
-    : { evaluate: () => "false" as TriState, recognizedCount: 0, unrecognizedPredicates: [] as string[] };
+    : {
+        evaluate: () => "false" as TriState,
+        recognizedCount: 0,
+        unrecognizedPredicates: [] as string[],
+      };
 
   const matched: CardFactProfile[] = [];
   for (const fact of deckFacts) {
@@ -574,7 +629,10 @@ function matchTemplateRequirement(
     }
 
     const typeLower = front.typeLine.toLowerCase();
-    const oracleLower = fact.faces.map((f) => f.oracleText ?? "").join("\n").toLowerCase();
+    const oracleLower = fact.faces
+      .map((f) => f.oracleText ?? "")
+      .join("\n")
+      .toLowerCase();
 
     if (/sacrifice outlet|sac outlet/i.test(nameLower)) {
       if (/\bsacrifice\b[^.\n]*:/i.test(oracleLower)) matched.push(fact);
@@ -584,7 +642,10 @@ function matchTemplateRequirement(
     if (/creature/i.test(nameLower) && !typeLower.includes("creature")) continue;
     if (/enchantment/i.test(nameLower) && !typeLower.includes("enchantment")) continue;
     if (/land/i.test(nameLower) && !typeLower.includes("land")) continue;
-    if (/mana/i.test(nameLower) && (fact.producedMana.length > 0 || /\badd \{/i.test(oracleLower))) {
+    if (
+      /mana/i.test(nameLower) &&
+      (fact.producedMana.length > 0 || /\badd \{/i.test(oracleLower))
+    ) {
       matched.push(fact);
     }
   }
@@ -608,7 +669,9 @@ function canSatisfyDistinctTemplateSlots(
   const slots: Array<{ candidates: string[]; mustBeCommander: boolean }> = [];
   for (const req of requirements) {
     const candidates = req.matchedOracleIds.filter((id) =>
-      req.mustBeCommander ? (remainingCommanderCopies.get(id) ?? 0) > 0 : (remainingCopies.get(id) ?? 0) > 0,
+      req.mustBeCommander
+        ? (remainingCommanderCopies.get(id) ?? 0) > 0
+        : (remainingCopies.get(id) ?? 0) > 0,
     );
     for (let i = 0; i < req.requiredQuantity; i += 1) {
       slots.push({ candidates, mustBeCommander: req.mustBeCommander });
@@ -660,7 +723,9 @@ export function validateExternalComboSnapshotIntegrity(rawSource: unknown) {
     endpoint.hostname !== "backend.commanderspellbook.com" ||
     !/^\/find-my-combos\/?$/.test(endpoint.pathname)
   ) {
-    throw new Error("Procedure snapshots must come from the explicit deck-bound authorized source endpoint.");
+    throw new Error(
+      "Procedure snapshots must come from the explicit deck-bound authorized source endpoint.",
+    );
   }
   for (const procedure of source.procedures) {
     validateComboSourceProcedure(procedure);
@@ -691,7 +756,10 @@ export function retrieveComboCandidatesV3(
   }
 
   const factByOracle = new Map(cardFacts.map((f) => [f.oracleId, f]));
-  const byOracle = new Map<string, { oracleId: string; name: string; quantity: number; commanderQuantity: number }>();
+  const byOracle = new Map<
+    string,
+    { oracleId: string; name: string; quantity: number; commanderQuantity: number }
+  >();
   for (const card of deck.cards) {
     const existing = byOracle.get(card.oracleId);
     if (existing && existing.name !== card.name) {
@@ -701,7 +769,8 @@ export function retrieveComboCandidatesV3(
       oracleId: card.oracleId,
       name: card.name,
       quantity: card.quantity + (existing?.quantity ?? 0),
-      commanderQuantity: (card.zone === "command" ? card.quantity : 0) + (existing?.commanderQuantity ?? 0),
+      commanderQuantity:
+        (card.zone === "command" ? card.quantity : 0) + (existing?.commanderQuantity ?? 0),
     });
   }
 
@@ -715,9 +784,10 @@ export function retrieveComboCandidatesV3(
 
     const components = procedure.uses.map((use) => {
       const sourceOracleId = use.oracleId.status === "present" ? use.oracleId.value : null;
-      let matches = sourceOracleId !== null
-        ? [...byOracle.values()].filter((c) => c.oracleId === sourceOracleId)
-        : [...byOracle.values()].filter((c) => c.name === use.name);
+      let matches =
+        sourceOracleId !== null
+          ? [...byOracle.values()].filter((c) => c.oracleId === sourceOracleId)
+          : [...byOracle.values()].filter((c) => c.name === use.name);
       if (sourceOracleId === null && matches.length === 0) {
         matches = [...byOracle.values()].filter((c) => {
           const fact = factByOracle.get(c.oracleId);
@@ -725,21 +795,33 @@ export function retrieveComboCandidatesV3(
         });
       }
       if (matches.length !== 1) {
-        throw new Error(`Known source component identity is absent or ambiguous: ${procedure.recordId}/${use.name}.`);
+        throw new Error(
+          `Known source component identity is absent or ambiguous: ${procedure.recordId}/${use.name}.`,
+        );
       }
       const card = matches[0];
-      if (card.quantity < use.quantity || (use.mustBeCommander.status === "present" && use.mustBeCommander.value && card.commanderQuantity < use.quantity)) {
-        throw new Error(`Known source component quantity/command requirement not met: ${procedure.recordId}/${use.name}.`);
+      if (
+        card.quantity < use.quantity ||
+        (use.mustBeCommander.status === "present" &&
+          use.mustBeCommander.value &&
+          card.commanderQuantity < use.quantity)
+      ) {
+        throw new Error(
+          `Known source component quantity/command requirement not met: ${procedure.recordId}/${use.name}.`,
+        );
       }
       const fact = factByOracle.get(card.oracleId);
-      const usedFaceIndex = use.usedFace.status === "present" && use.usedFace.value !== null
-        ? use.usedFace.value - 1
-        : null;
+      const usedFaceIndex =
+        use.usedFace.status === "present" && use.usedFace.value !== null
+          ? use.usedFace.value - 1
+          : null;
       if (
         !fact ||
         (usedFaceIndex !== null && !fact.faces.some((face) => face.faceIndex === usedFaceIndex))
       ) {
-        throw new Error(`Combo component has no pinned face: ${procedure.recordId}/${card.oracleId}.`);
+        throw new Error(
+          `Combo component has no pinned face: ${procedure.recordId}/${card.oracleId}.`,
+        );
       }
       return {
         oracleId: card.oracleId,
@@ -766,23 +848,32 @@ export function retrieveComboCandidatesV3(
       const rem = (remainingCopies.get(comp.oracleId) ?? 0) - comp.requiredQuantity;
       remainingCopies.set(comp.oracleId, Math.max(0, rem));
       const cmdRem = remainingCommanderCopies.get(comp.oracleId) ?? 0;
-      const mustBeCmd = comp.sourceMustBeCommander.status === "present" && comp.sourceMustBeCommander.value;
+      const mustBeCmd =
+        comp.sourceMustBeCommander.status === "present" && comp.sourceMustBeCommander.value;
       remainingCommanderCopies.set(
         comp.oracleId,
-        mustBeCmd ? Math.max(0, cmdRem - comp.requiredQuantity) : Math.min(cmdRem, Math.max(0, rem)),
+        mustBeCmd
+          ? Math.max(0, cmdRem - comp.requiredQuantity)
+          : Math.min(cmdRem, Math.max(0, rem)),
       );
     }
 
     const templateEvaluations = procedure.requires.value.map((req) => {
-      const reqMustBeCommander = req.mustBeCommander.status === "present" && req.mustBeCommander.value;
+      const reqMustBeCommander =
+        req.mustBeCommander.status === "present" && req.mustBeCommander.value;
       const eligibleFacts = cardFacts.filter((f) => {
         if ((remainingCopies.get(f.oracleId) ?? 0) <= 0) return false;
-        if (reqMustBeCommander && (remainingCommanderCopies.get(f.oracleId) ?? 0) <= 0) return false;
+        if (reqMustBeCommander && (remainingCommanderCopies.get(f.oracleId) ?? 0) <= 0)
+          return false;
         return true;
       });
       const matched = matchTemplateRequirement(req, eligibleFacts);
       const totalCopies = matched.matchedOracleIds.reduce(
-        (sum, id) => sum + (reqMustBeCommander ? (remainingCommanderCopies.get(id) ?? 0) : (remainingCopies.get(id) ?? 0)),
+        (sum, id) =>
+          sum +
+          (reqMustBeCommander
+            ? (remainingCommanderCopies.get(id) ?? 0)
+            : (remainingCopies.get(id) ?? 0)),
         0,
       );
       return {
@@ -792,17 +883,24 @@ export function retrieveComboCandidatesV3(
           templateId: req.templateId,
           templateName: req.name,
           requiredQuantity: req.quantity,
-          bindingStatus: totalCopies >= req.quantity ? ("matched" as const) : ("unmatched" as const),
+          bindingStatus:
+            totalCopies >= req.quantity ? ("matched" as const) : ("unmatched" as const),
           matchedOracleIds: matched.matchedOracleIds,
           matchBasis: matched.matchBasis,
-          ...(matched.unrecognizedPredicates.length > 0 ? { unrecognizedPredicates: matched.unrecognizedPredicates } : {}),
+          ...(matched.unrecognizedPredicates.length > 0
+            ? { unrecognizedPredicates: matched.unrecognizedPredicates }
+            : {}),
         },
       };
     });
 
     const templateBindings = templateEvaluations.map((e) => e.binding);
-    const missing = templateBindings.filter((b) => b.bindingStatus === "unmatched").map((b) => b.templateName);
-    const allUnrecognized = [...new Set(templateEvaluations.flatMap((e) => e.unrecognizedPredicates))].sort();
+    const missing = templateBindings
+      .filter((b) => b.bindingStatus === "unmatched")
+      .map((b) => b.templateName);
+    const allUnrecognized = [
+      ...new Set(templateEvaluations.flatMap((e) => e.unrecognizedPredicates)),
+    ].sort();
 
     if (missing.length > 0) {
       excludedTemplates.push({
@@ -843,26 +941,28 @@ export function retrieveComboCandidatesV3(
       templateBindings,
     };
 
-    candidates.push(comboCandidateV3Schema.parse({
-      schemaVersion: "ComboCandidate@3",
-      candidateId: `combo-candidate:${hash(identity)}`,
-      deckSnapshotHash: deck.snapshotHash,
-      sourceId: source.sourceId,
-      sourceSnapshotVersion: source.sourceSnapshotVersion,
-      sourceContentHash: source.contentHash,
-      sourceRecordId: procedure.recordId,
-      sourceLicense: source.license,
-      sourceProcedure: procedure,
-      components,
-      templateBindings,
-      verification: "candidate-not-rule-verified",
-      evidence: {
+    candidates.push(
+      comboCandidateV3Schema.parse({
+        schemaVersion: "ComboCandidate@3",
+        candidateId: `combo-candidate:${hash(identity)}`,
+        deckSnapshotHash: deck.snapshotHash,
         sourceId: source.sourceId,
-        responseHash: source.sourceQuery.responseHash,
-        locator: procedure.provenance.responsePointer,
-        sourceEvidenceHash: procedure.sourceEvidenceHash,
-      },
-    }));
+        sourceSnapshotVersion: source.sourceSnapshotVersion,
+        sourceContentHash: source.contentHash,
+        sourceRecordId: procedure.recordId,
+        sourceLicense: source.license,
+        sourceProcedure: procedure,
+        components,
+        templateBindings,
+        verification: "candidate-not-rule-verified",
+        evidence: {
+          sourceId: source.sourceId,
+          responseHash: source.sourceQuery.responseHash,
+          locator: procedure.provenance.responsePointer,
+          sourceEvidenceHash: procedure.sourceEvidenceHash,
+        },
+      }),
+    );
   }
 
   return d13RetrievalV3ResultSchema.parse({
@@ -870,15 +970,38 @@ export function retrieveComboCandidatesV3(
     nodeVersion: D13_RETRIEVAL_V3_VERSION,
     deckSnapshotHash: deck.snapshotHash,
     candidates: candidates.sort((a, b) => a.sourceRecordId.localeCompare(b.sourceRecordId)),
-    excludedTemplates: excludedTemplates.sort((a, b) => a.sourceRecordId.localeCompare(b.sourceRecordId)),
+    excludedTemplates: excludedTemplates.sort((a, b) =>
+      a.sourceRecordId.localeCompare(b.sourceRecordId),
+    ),
   });
 }
 
 const comboOutletSchema = z.discriminatedUnion("kind", [
-  z.strictObject({ kind: z.literal("game-end"), stepKeys: z.array(text).min(1).max(32), outcome: z.enum(["you-win", "all-opponents-lose"]), description: text }),
-  z.strictObject({ kind: z.literal("sustained-restriction"), stepKeys: z.array(text).min(1).max(32), affected: text, scope: text, maintenance: text }),
-  z.strictObject({ kind: z.literal("repeatable-resource"), stepKeys: z.array(text).min(1).max(32), resource: text, netPerCycle: z.number().int().positive() }),
-  z.strictObject({ kind: z.literal("finite-benefit"), stepKeys: z.array(text).min(1).max(32), description: text, limit: text }),
+  z.strictObject({
+    kind: z.literal("game-end"),
+    stepKeys: z.array(text).min(1).max(32),
+    outcome: z.enum(["you-win", "all-opponents-lose"]),
+    description: text,
+  }),
+  z.strictObject({
+    kind: z.literal("sustained-restriction"),
+    stepKeys: z.array(text).min(1).max(32),
+    affected: text,
+    scope: text,
+    maintenance: text,
+  }),
+  z.strictObject({
+    kind: z.literal("repeatable-resource"),
+    stepKeys: z.array(text).min(1).max(32),
+    resource: text,
+    netPerCycle: z.number().int().positive(),
+  }),
+  z.strictObject({
+    kind: z.literal("finite-benefit"),
+    stepKeys: z.array(text).min(1).max(32),
+    description: text,
+    limit: text,
+  }),
 ]);
 
 /**
@@ -934,7 +1057,9 @@ export const S23_OUTPUT_SCHEMA_HINT = {
       components: ["<exact participating deck oracleIds>"],
       templateOracleIds: ["<optional matched template oracleIds>"],
       stepKinds: ["<ordered step labels>"],
-      netResourceDirections: [{ resource: "<resource>", direction: "positive | neutral | negative | conditional" }],
+      netResourceDirections: [
+        { resource: "<resource>", direction: "positive | neutral | negative | conditional" },
+      ],
     },
   ],
 } as const;
@@ -1002,7 +1127,10 @@ export function classifyComboPrerequisiteBucket(params: {
   if (!gapText && !combined) return "none";
 
   // 1. Mandatory CR 104.4b / 729.4 draw loops always require an additional in-deck breaker/outlet.
-  if (MANDATORY_DRAW_LOOP_RX.test(gapText) || /\bends?\s+the\s+game\s+in\s+a\s+draw\b/i.test(combined)) {
+  if (
+    MANDATORY_DRAW_LOOP_RX.test(gapText) ||
+    /\bends?\s+the\s+game\s+in\s+a\s+draw\b/i.test(combined)
+  ) {
     return "incomplete-loop-needs-in-deck-outlet";
   }
   // 2. Non-winning loops whose gap explicitly states they need an extra in-deck outlet/payoff to win
@@ -1083,7 +1211,9 @@ export function valueComboAssessmentV2(
 ) {
   const review = comboAssessmentV2InputSchema.parse(rawReview);
   const gaps = [...new Set(review.gaps.map((g) => g.trim()).filter((g) => g.length > 0))];
-  const blockingGaps = [...new Set((review.blockingGaps ?? []).map((g) => g.trim()).filter((g) => g.length > 0))];
+  const blockingGaps = [
+    ...new Set((review.blockingGaps ?? []).map((g) => g.trim()).filter((g) => g.length > 0)),
+  ];
   const components = [...new Set(review.components)].sort();
   const templateOracleIds = [...new Set(review.templateOracleIds ?? [])].sort();
   const produces = context?.produces ?? [];
@@ -1096,7 +1226,9 @@ export function valueComboAssessmentV2(
   const outletKinds = [...outletSet].sort() as Array<ComboOutlet["kind"]>;
 
   if (review.verdict === "supported" && outletKinds.length === 0) {
-    throw new Error(`Supported combo assessment requires at least one outlet: ${review.candidateId}.`);
+    throw new Error(
+      `Supported combo assessment requires at least one outlet: ${review.candidateId}.`,
+    );
   }
 
   const outletMax = outletKinds.length
@@ -1104,8 +1236,7 @@ export function valueComboAssessmentV2(
     : null;
 
   const hasHardBlockingGap =
-    blockingGaps.length > 0 ||
-    gaps.some((g) => HARD_BLOCKING_GAP_RX.test(g));
+    blockingGaps.length > 0 || gaps.some((g) => HARD_BLOCKING_GAP_RX.test(g));
 
   // Unresolved assessments with NO declared gaps cannot claim `gapSeverity: "none"` or speculative conditional credit.
   const unresolvedWithoutGaps = review.verdict === "unresolved" && gaps.length === 0;
@@ -1117,9 +1248,7 @@ export function valueComboAssessmentV2(
     unresolvedWithoutGaps;
 
   const baseValue =
-    review.verdict === "supported" && gaps.length === 0 && !isBlocking
-      ? outletMax
-      : null;
+    review.verdict === "supported" && gaps.length === 0 && !isBlocking ? outletMax : null;
 
   const gapSeverity = isBlocking
     ? ("blocking" as const)
@@ -1130,11 +1259,13 @@ export function valueComboAssessmentV2(
   const conditionalBaseValue = gapSeverity === "blocking" ? null : outletMax;
   const derivedBucket = classifyComboPrerequisiteBucket({ gaps, produces });
   const prerequisiteBucket: ComboPrerequisiteBucket = review.prerequisiteBucket
-    ? (derivedBucket === "incomplete-loop-needs-in-deck-outlet" || derivedBucket === "external-opponent-dependent"
-      ? (review.prerequisiteBucket === "external-opponent-dependent" || review.prerequisiteBucket === "incomplete-loop-needs-in-deck-outlet"
+    ? derivedBucket === "incomplete-loop-needs-in-deck-outlet" ||
+      derivedBucket === "external-opponent-dependent"
+      ? review.prerequisiteBucket === "external-opponent-dependent" ||
+        review.prerequisiteBucket === "incomplete-loop-needs-in-deck-outlet"
         ? review.prerequisiteBucket
-        : derivedBucket)
-      : review.prerequisiteBucket)
+        : derivedBucket
+      : review.prerequisiteBucket
     : derivedBucket;
 
   return {
@@ -1166,13 +1297,16 @@ export function groupComboRoutesV2(
     conditionalBaseValue: number | null;
   }>,
 ) {
-  const groups = new Map<string, {
-    routeId: string;
-    components: string[];
-    templateOracleIds: string[];
-    candidateIds: string[];
-    maxConditionalValue: number | null;
-  }>();
+  const groups = new Map<
+    string,
+    {
+      routeId: string;
+      components: string[];
+      templateOracleIds: string[];
+      candidateIds: string[];
+      maxConditionalValue: number | null;
+    }
+  >();
 
   for (const row of rows) {
     if (row.gapSeverity === "blocking") continue;
@@ -1180,9 +1314,14 @@ export function groupComboRoutesV2(
     const templateOracleIds = [...new Set(row.templateOracleIds ?? [])].sort();
     const canonicalNetResources = [
       ...new Map(
-        row.netResourceDirections.map((nr) => [`${nr.resource}::${nr.direction}`, { resource: nr.resource, direction: nr.direction }]),
+        row.netResourceDirections.map((nr) => [
+          `${nr.resource}::${nr.direction}`,
+          { resource: nr.resource, direction: nr.direction },
+        ]),
       ).values(),
-    ].sort((a, b) => a.resource.localeCompare(b.resource) || a.direction.localeCompare(b.direction));
+    ].sort(
+      (a, b) => a.resource.localeCompare(b.resource) || a.direction.localeCompare(b.direction),
+    );
 
     const structuralSig = {
       components,
@@ -1198,7 +1337,10 @@ export function groupComboRoutesV2(
         group.candidateIds.push(row.candidateId);
       }
       if (row.conditionalBaseValue !== null) {
-        group.maxConditionalValue = Math.max(group.maxConditionalValue ?? 0, row.conditionalBaseValue);
+        group.maxConditionalValue = Math.max(
+          group.maxConditionalValue ?? 0,
+          row.conditionalBaseValue,
+        );
       }
     } else {
       groups.set(routeId, {
@@ -1223,7 +1365,8 @@ export function groupComboRoutesV2(
 
   for (let i = 0; i < routes.length; i += 1) {
     for (let j = i + 1; j < routes.length; j += 1) {
-      const left = routes[i], right = routes[j];
+      const left = routes[i],
+        right = routes[j];
       const leftCore = new Set(left.components);
       const rightCore = new Set(right.components);
       const leftTpl = new Set(left.templateOracleIds);
@@ -1235,18 +1378,26 @@ export function groupComboRoutesV2(
       const sharedTemplate = left.templateOracleIds.filter((id) => rightTpl.has(id));
 
       const sharedOracleIds = [
-        ...new Set([...sharedCore, ...sharedLeftCoreRightTpl, ...sharedRightCoreLeftTpl, ...sharedTemplate]),
+        ...new Set([
+          ...sharedCore,
+          ...sharedLeftCoreRightTpl,
+          ...sharedRightCoreLeftTpl,
+          ...sharedTemplate,
+        ]),
       ].sort();
 
       if (sharedOracleIds.length > 0) {
         // Cross-role sharing counts as core-component if both sides require it as core OR one side's core is the other side's sole template match.
         const soleTemplateCrossHit =
-          (sharedLeftCoreRightTpl.length > 0 && right.templateOracleIds.length === sharedLeftCoreRightTpl.length) ||
-          (sharedRightCoreLeftTpl.length > 0 && left.templateOracleIds.length === sharedRightCoreLeftTpl.length);
+          (sharedLeftCoreRightTpl.length > 0 &&
+            right.templateOracleIds.length === sharedLeftCoreRightTpl.length) ||
+          (sharedRightCoreLeftTpl.length > 0 &&
+            left.templateOracleIds.length === sharedRightCoreLeftTpl.length);
         overlaps.push({
           routes: [left.routeId, right.routeId],
           sharedOracleIds,
-          sharedRole: sharedCore.length > 0 || soleTemplateCrossHit ? "core-component" : "template-or-mana",
+          sharedRole:
+            sharedCore.length > 0 || soleTemplateCrossHit ? "core-component" : "template-or-mana",
         });
       }
     }
@@ -1287,7 +1438,9 @@ export function assessComboCandidatesV2(
 
   for (const raw of rawAssessments) {
     if (!candidateById.has(raw.candidateId)) {
-      throw new Error(`Unknown combo assessment candidateId outside D-13 retrieval: ${raw.candidateId}.`);
+      throw new Error(
+        `Unknown combo assessment candidateId outside D-13 retrieval: ${raw.candidateId}.`,
+      );
     }
     if (seenIds.has(raw.candidateId)) {
       throw new Error(`Duplicate combo assessment candidateId: ${raw.candidateId}.`);
@@ -1304,22 +1457,31 @@ export function assessComboCandidatesV2(
       throw new Error(`Combo assessment component set mismatch for candidate: ${raw.candidateId}.`);
     }
 
-    const allowedTemplateIds = new Set(candidate.templateBindings.flatMap((b) => b.matchedOracleIds));
-    const foreignTemplates = (raw.templateOracleIds ?? []).filter((id) => !allowedTemplateIds.has(id));
+    const allowedTemplateIds = new Set(
+      candidate.templateBindings.flatMap((b) => b.matchedOracleIds),
+    );
+    const foreignTemplates = (raw.templateOracleIds ?? []).filter(
+      (id) => !allowedTemplateIds.has(id),
+    );
     if (foreignTemplates.length > 0) {
-      throw new Error(`Combo assessment references template Oracle outside D-13 bindings: ${raw.candidateId}.`);
+      throw new Error(
+        `Combo assessment references template Oracle outside D-13 bindings: ${raw.candidateId}.`,
+      );
     }
   }
 
   if (seenIds.size !== retrieval.candidates.length) {
-    throw new Error(`Incomplete combo assessment inventory: expected ${retrieval.candidates.length}, received ${seenIds.size}.`);
+    throw new Error(
+      `Incomplete combo assessment inventory: expected ${retrieval.candidates.length}, received ${seenIds.size}.`,
+    );
   }
 
   const valued = rawAssessments.map((raw) => {
     const cand = candidateById.get(raw.candidateId);
-    const produces = cand?.sourceProcedure.produces.status === "present"
-      ? cand.sourceProcedure.produces.value.map((p) => p.name)
-      : [];
+    const produces =
+      cand?.sourceProcedure.produces.status === "present"
+        ? cand.sourceProcedure.produces.value.map((p) => p.name)
+        : [];
     return valueComboAssessmentV2(raw, { produces });
   });
   const routeGroups = groupComboRoutesV2(valued);
@@ -1328,16 +1490,27 @@ export function assessComboCandidatesV2(
     retrieval,
     evaluationMode: "llm-reviewed-legacy" as const,
     assessments: valued
-      .map(({ candidateId, verdict, gaps, baseValue, conditionalBaseValue, gapSeverity, outletKinds, prerequisiteBucket }) => ({
-        candidateId,
-        verdict,
-        gaps,
-        baseValue,
-        conditionalBaseValue,
-        gapSeverity,
-        prerequisiteBucket,
-        ...(outletKinds.length > 0 ? { outletKinds } : {}),
-      }))
+      .map(
+        ({
+          candidateId,
+          verdict,
+          gaps,
+          baseValue,
+          conditionalBaseValue,
+          gapSeverity,
+          outletKinds,
+          prerequisiteBucket,
+        }) => ({
+          candidateId,
+          verdict,
+          gaps,
+          baseValue,
+          conditionalBaseValue,
+          gapSeverity,
+          prerequisiteBucket,
+          ...(outletKinds.length > 0 ? { outletKinds } : {}),
+        }),
+      )
       .sort((a, b) => a.candidateId.localeCompare(b.candidateId)),
     routeGroups,
   };
@@ -1459,8 +1632,12 @@ export function evaluateCombosDeterministicallyV3(
     }
 
     const components = [...new Set(cand.components.map((c) => c.oracleId))].sort();
-    const templateOracleIds = [...new Set(cand.templateBindings.flatMap((tb) => tb.matchedOracleIds))].sort();
-    const canonicalProduces = [...new Set(producesInputs.map((p) => p.name.trim().toLowerCase()))].sort();
+    const templateOracleIds = [
+      ...new Set(cand.templateBindings.flatMap((tb) => tb.matchedOracleIds)),
+    ].sort();
+    const canonicalProduces = [
+      ...new Set(producesInputs.map((p) => p.name.trim().toLowerCase())),
+    ].sort();
 
     return {
       candidateId: cand.candidateId,

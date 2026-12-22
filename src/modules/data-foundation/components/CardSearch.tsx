@@ -34,10 +34,9 @@ export default function CardSearch() {
       abortRef.current = controller;
       setLoading(true);
       try {
-        const res = await fetch(
-          `/api/cards/search?q=${encodeURIComponent(trimmed)}`,
-          { signal: controller.signal }
-        );
+        const res = await fetch(`/api/cards/search?q=${encodeURIComponent(trimmed)}`, {
+          signal: controller.signal,
+        });
         const data = (await res.json()) as {
           cards: Card[];
           durationMs: number;
@@ -65,9 +64,7 @@ export default function CardSearch() {
           autoFocus
         />
         {loading && (
-          <span className="absolute right-3 top-1/2 -translate-y-1/2 text-sm text-zinc-500">
-            …
-          </span>
+          <span className="absolute right-3 top-1/2 -translate-y-1/2 text-sm text-zinc-500">…</span>
         )}
       </div>
 
@@ -95,7 +92,14 @@ export default function CardSearch() {
               <p className="truncate font-medium text-zinc-100">{card.name}</p>
               <p className="truncate text-sm text-zinc-400">
                 {card.type_line} · MV {card.cmc}
-                {card.mana_cost ? <> · <ManaText text={card.mana_cost}/></> : ""}
+                {card.mana_cost ? (
+                  <>
+                    {" "}
+                    · <ManaText text={card.mana_cost} />
+                  </>
+                ) : (
+                  ""
+                )}
               </p>
             </div>
             <div className="text-right text-sm text-zinc-500">

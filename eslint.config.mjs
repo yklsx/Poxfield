@@ -13,6 +13,13 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Local agent tooling and data directories:
+    ".workbuddy/**",
+    ".codex/**",
+    ".agents/**",
+    ".zcode/**",
+    "data/**",
+    "commander-test-decks-100/**",
   ]),
 ]);
 

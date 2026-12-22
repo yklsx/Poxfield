@@ -5,13 +5,27 @@ import { freezeComboProcedureSnapshot } from "@/lib/analysis-v2/combo-retrieval-
 import { extractCardFactsV2 } from "@/modules/data-foundation/card-facts-v2";
 import { initialCardScoreWeightPolicy } from "@/modules/data-foundation/card-scores/contracts";
 import { summarizeCardScores } from "@/modules/data-foundation/card-scores/weighted";
-import { createBasicCardScores, scoreDeckInput, type BasicCardScores } from "../../01-basic-analysis/card-scores";
-import { basicAnalysisHandoffV7Schema, type RoleAwareBasicHandoff as BasicAnalysisHandoffV7 } from "../../01-basic-analysis/basic-v2";
-import { projectStaticCharacteristicsV2 } from "../../01-basic-analysis/static-characteristics-v2";
+import {
+  createBasicCardScores,
+  scoreDeckInput,
+  type BasicCardScores,
+} from "../../01-basic-analysis/card-scores";
+import {
+  basicAnalysisHandoffV7Schema,
+  type RoleAwareBasicHandoff as BasicAnalysisHandoffV7,
+} from "../../01-basic-analysis/basic-v2";
+import { projectStaticCharacteristicsV2 } from "../../01-basic-analysis/static/static-characteristics-v2";
 import { retrieveComboCandidatesV3 } from "../../02-advanced-analysis/combos/combo-v2";
-import { advancedAnalysisHandoffV4Schema, linkAdvancedCardScoresV2, type AdvancedAnalysisHandoffV4 } from "../../02-advanced-analysis/workflow-v2";
-import { MECHANISM_ENGINE_V2_VERSION, MECHANISM_POLICY_V2 } from "../../02-advanced-analysis/synergies/mechanism-engine-v2";
-import { buildA31ReviewRequestPacket } from "../review-audit";
+import {
+  advancedAnalysisHandoffV4Schema,
+  linkAdvancedCardScoresV2,
+  type AdvancedAnalysisHandoffV4,
+} from "../../02-advanced-analysis/workflow-v2";
+import {
+  MECHANISM_ENGINE_V2_VERSION,
+  MECHANISM_POLICY_V2,
+} from "../../02-advanced-analysis/synergies/mechanism-engine-v2";
+import { buildA31ReviewRequestPacket } from "../audit/review-audit";
 import type { OnlineReviewPackageV2, PlanPathRevision } from "../contracts";
 
 export const TEST_ORACLES = {
@@ -64,25 +78,36 @@ function makeSnapshotCard(params: {
     keywords: [],
     layout: "normal",
     legalities: { commander: "legal" },
-    faceData: [{
-      name: params.name,
-      manaCost: params.manaCost,
-      typeLine: params.typeLine,
-      oracleText: params.oracleText,
-      colors: params.colors,
-      power: null,
-      toughness: null,
-      loyalty: null,
-    }],
+    faceData: [
+      {
+        name: params.name,
+        manaCost: params.manaCost,
+        typeLine: params.typeLine,
+        oracleText: params.oracleText,
+        colors: params.colors,
+        power: null,
+        toughness: null,
+        loyalty: null,
+      },
+    ],
   };
 }
 
-function buildValidCardScores(snapshot: ResolvedDeckSnapshot, scoreByOracle: Record<string, number>): BasicCardScores {
+function buildValidCardScores(
+  snapshot: ResolvedDeckSnapshot,
+  scoreByOracle: Record<string, number>,
+): BasicCardScores {
   const cardDatabaseHash = hash("test-card-db-v1");
   const manifestFile = { path: "test/card-scores-manifest.json", sha256: hash("test-manifest-v1") };
-  const cardDatabase = { path: "test/cards.sqlite", sha256: cardDatabaseHash, version: snapshot.cardDataVersion };
+  const cardDatabase = {
+    path: "test/cards.sqlite",
+    sha256: cardDatabaseHash,
+    version: snapshot.cardDataVersion,
+  };
   const allCards = [...snapshot.commanders, ...snapshot.mainboard];
-  const uniqueOracles = [...new Set(allCards.map((c) => c.oracleId))].sort((a, b) => a.localeCompare(b));
+  const uniqueOracles = [...new Set(allCards.map((c) => c.oracleId))].sort((a, b) =>
+    a.localeCompare(b),
+  );
   const byOracle = new Map(allCards.map((c) => [c.oracleId, c]));
 
   const records = uniqueOracles.map((oracleId, index) => {
@@ -124,7 +149,10 @@ function buildValidCardScores(snapshot: ResolvedDeckSnapshot, scoreByOracle: Rec
   return createBasicCardScores(
     snapshot,
     cardDatabase,
-    { manifest: manifestFile, cardDatabase: { path: cardDatabase.path, sha256: cardDatabase.sha256 } },
+    {
+      manifest: manifestFile,
+      cardDatabase: { path: cardDatabase.path, sha256: cardDatabase.sha256 },
+    },
     result,
   );
 }
@@ -216,7 +244,8 @@ export function createModule3Fixture(options?: {
       quantity: 4,
       cmc: 2,
       typeLine: "Sorcery",
-      oracleText: "Search your library for an enchantment card, reveal it, put it into your hand, then shuffle.",
+      oracleText:
+        "Search your library for an enchantment card, reveal it, put it into your hand, then shuffle.",
       manaCost: "{1}{G}",
       colors: ["G"],
       colorIdentity: ["G"],
@@ -444,7 +473,9 @@ export function createModule3Fixture(options?: {
       policyVersion: "commander-test@1",
     },
     cardFacts,
-    staticCharacteristics: projectStaticCharacteristicsV2(cardFacts, [], { snapshotHash: snapshot.contentHash }),
+    staticCharacteristics: projectStaticCharacteristicsV2(cardFacts, [], {
+      snapshotHash: snapshot.contentHash,
+    }),
     intrinsicCapabilities: {
       schemaVersion: "IntrinsicCapabilitySet@1",
       label: "Agent Fixture",
@@ -455,7 +486,13 @@ export function createModule3Fixture(options?: {
       productionPublished: false,
       consumer: { id: "basic-analysis", version: "2" },
       cards: cardFacts.map((f) => {
-        const profile = { schemaVersion: "RuleAlignedIntrinsicProfile@3" as const, oracleId: f.oracleId, abilities: [], ruleProcedures: [], unmodeledLines: [] };
+        const profile = {
+          schemaVersion: "RuleAlignedIntrinsicProfile@3" as const,
+          oracleId: f.oracleId,
+          abilities: [],
+          ruleProcedures: [],
+          unmodeledLines: [],
+        };
         return {
           oracleId: f.oracleId,
           sourceId: "test-fixture",
@@ -511,23 +548,43 @@ export function createModule3Fixture(options?: {
         },
       ],
       roleTotals: [
-        { role: "draw-selection", entities: 7, oracles: 2, repeatableEntities: 7, oneShotEntities: 0 },
+        {
+          role: "draw-selection",
+          entities: 7,
+          oracles: 2,
+          repeatableEntities: 7,
+          oneShotEntities: 0,
+        },
         { role: "tutor", entities: 4, oracles: 1, repeatableEntities: 0, oneShotEntities: 4 },
         { role: "recursion", entities: 0, oracles: 0, repeatableEntities: 0, oneShotEntities: 0 },
-        { role: "mana-acceleration", entities: 10, oracles: 1, repeatableEntities: 10, oneShotEntities: 0 },
-        { role: "interaction", entities: 10, oracles: 1, repeatableEntities: 0, oneShotEntities: 10 },
+        {
+          role: "mana-acceleration",
+          entities: 10,
+          oracles: 1,
+          repeatableEntities: 10,
+          oneShotEntities: 0,
+        },
+        {
+          role: "interaction",
+          entities: 10,
+          oracles: 1,
+          repeatableEntities: 0,
+          oneShotEntities: 10,
+        },
       ],
-      manaProducers: [{
-        oracleId: TEST_ORACLES.enabler2,
-        zone: "main",
-        quantity: 10,
-        manaValue: 2,
-        isCreature: false,
-        hasHaste: false,
-        consumesSource: false,
-        producedColors: ["G"],
-        netManaAmount: 1,
-      }],
+      manaProducers: [
+        {
+          oracleId: TEST_ORACLES.enabler2,
+          zone: "main",
+          quantity: 10,
+          manaValue: 2,
+          isCreature: false,
+          hasHaste: false,
+          consumesSource: false,
+          producedColors: ["G"],
+          netManaAmount: 1,
+        },
+      ],
       entryUntappers: [],
       costReductions: [],
       expressionsCount: 40,
@@ -535,21 +592,23 @@ export function createModule3Fixture(options?: {
     },
     manaAnalysis,
     staticSearchPools: opts.includeTutorPool
-      ? [{
-          oracleId: TEST_ORACLES.tutor,
-          zone: "main",
-          qualifier: "enchantment",
-          status: "exact",
-          count: 5,
-          candidateOracleIds: [
-            TEST_ORACLES.comboA,
-            TEST_ORACLES.comboB,
-            TEST_ORACLES.comboC,
-            TEST_ORACLES.enabler1,
-            TEST_ORACLES.enabler2,
-            TEST_ORACLES.enabler3,
-          ],
-        }]
+      ? [
+          {
+            oracleId: TEST_ORACLES.tutor,
+            zone: "main",
+            qualifier: "enchantment",
+            status: "exact",
+            count: 5,
+            candidateOracleIds: [
+              TEST_ORACLES.comboA,
+              TEST_ORACLES.comboB,
+              TEST_ORACLES.comboC,
+              TEST_ORACLES.enabler1,
+              TEST_ORACLES.enabler2,
+              TEST_ORACLES.enabler3,
+            ],
+          },
+        ]
       : [],
     ...(cardScores ? { cardScores } : {}),
   });
@@ -568,10 +627,34 @@ export function createModule3Fixture(options?: {
   const initialPlan = {
     schemaVersion: "InitialPlanCandidates@2" as const,
     phases: [
-      { phase: "opening" as const, claimId: `initial-plan-v2:${hash("p-open")}`, description: "Play ramp and cheap enchantments.", evidence: [makeEv(TEST_ORACLES.enabler1)], status: "candidate" as const },
-      { phase: "development" as const, claimId: `initial-plan-v2:${hash("p-dev")}`, description: "Deploy commander and enchantress draw engine.", evidence: [makeEv(TEST_ORACLES.commander), makeEv(TEST_ORACLES.engine)], status: "candidate" as const },
-      { phase: "conversion" as const, claimId: `initial-plan-v2:${hash("p-conv")}`, description: "Tutor key combo or value enchantments.", evidence: [makeEv(TEST_ORACLES.tutor)], status: "candidate" as const },
-      { phase: "closing" as const, claimId: `initial-plan-v2:${hash("p-close")}`, description: "Drain table via enchantment life loop or board pump.", evidence: [makeEv(TEST_ORACLES.comboA), makeEv(TEST_ORACLES.comboB)], status: "candidate" as const },
+      {
+        phase: "opening" as const,
+        claimId: `initial-plan-v2:${hash("p-open")}`,
+        description: "Play ramp and cheap enchantments.",
+        evidence: [makeEv(TEST_ORACLES.enabler1)],
+        status: "candidate" as const,
+      },
+      {
+        phase: "development" as const,
+        claimId: `initial-plan-v2:${hash("p-dev")}`,
+        description: "Deploy commander and enchantress draw engine.",
+        evidence: [makeEv(TEST_ORACLES.commander), makeEv(TEST_ORACLES.engine)],
+        status: "candidate" as const,
+      },
+      {
+        phase: "conversion" as const,
+        claimId: `initial-plan-v2:${hash("p-conv")}`,
+        description: "Tutor key combo or value enchantments.",
+        evidence: [makeEv(TEST_ORACLES.tutor)],
+        status: "candidate" as const,
+      },
+      {
+        phase: "closing" as const,
+        claimId: `initial-plan-v2:${hash("p-close")}`,
+        description: "Drain table via enchantment life loop or board pump.",
+        evidence: [makeEv(TEST_ORACLES.comboA), makeEv(TEST_ORACLES.comboB)],
+        status: "candidate" as const,
+      },
     ] as AdvancedAnalysisHandoffV4["initialPlan"]["phases"],
     paths: [
       {
@@ -614,82 +697,96 @@ export function createModule3Fixture(options?: {
   const responseSha256 = hash("spellbook-response@1");
   const procedures = [];
   if (opts.includeCombo) {
-    procedures.push(captureComboSourceProcedure(
-      {
-        id: "spellbook-1",
-        description: "Trigger life loss to loop drain.",
-        manaNeeded: "{3}{B}{B}",
-        easyPrerequisites: "",
-        notablePrerequisites: "",
-        notes: "",
-        uses: [
-          {
-            quantity: 1,
-            zoneLocations: ["B"],
-            mustBeCommander: false,
-            battlefieldCardState: "",
-            graveyardCardState: "",
-            exileCardState: "",
-            libraryCardState: "",
-            usedFace: 1,
-            card: { name: "Combo Piece Alpha", oracleId: TEST_ORACLES.comboA },
-          },
-          {
-            quantity: 1,
-            zoneLocations: ["B"],
-            mustBeCommander: false,
-            battlefieldCardState: "",
-            graveyardCardState: "",
-            exileCardState: "",
-            libraryCardState: "",
-            usedFace: 1,
-            card: { name: "Combo Piece Beta", oracleId: TEST_ORACLES.comboB },
-          },
-        ],
-        requires: [],
-        produces: [{ quantity: 1, feature: { name: "Infinite life loss" } }],
-      },
-      { apiVersion: "1.0", apiSchemaSha256, responseSha256, responsePointer: "/results/included/0" },
-    ));
+    procedures.push(
+      captureComboSourceProcedure(
+        {
+          id: "spellbook-1",
+          description: "Trigger life loss to loop drain.",
+          manaNeeded: "{3}{B}{B}",
+          easyPrerequisites: "",
+          notablePrerequisites: "",
+          notes: "",
+          uses: [
+            {
+              quantity: 1,
+              zoneLocations: ["B"],
+              mustBeCommander: false,
+              battlefieldCardState: "",
+              graveyardCardState: "",
+              exileCardState: "",
+              libraryCardState: "",
+              usedFace: 1,
+              card: { name: "Combo Piece Alpha", oracleId: TEST_ORACLES.comboA },
+            },
+            {
+              quantity: 1,
+              zoneLocations: ["B"],
+              mustBeCommander: false,
+              battlefieldCardState: "",
+              graveyardCardState: "",
+              exileCardState: "",
+              libraryCardState: "",
+              usedFace: 1,
+              card: { name: "Combo Piece Beta", oracleId: TEST_ORACLES.comboB },
+            },
+          ],
+          requires: [],
+          produces: [{ quantity: 1, feature: { name: "Infinite life loss" } }],
+        },
+        {
+          apiVersion: "1.0",
+          apiSchemaSha256,
+          responseSha256,
+          responsePointer: "/results/included/0",
+        },
+      ),
+    );
   }
   if (opts.includeCombo && opts.includeSecondOverlappingCombo) {
-    procedures.push(captureComboSourceProcedure(
-      {
-        id: "spellbook-2",
-        description: "Trigger life loss to loop drain via Gamma.",
-        manaNeeded: "{3}{B}{B}",
-        easyPrerequisites: "",
-        notablePrerequisites: "",
-        notes: "",
-        uses: [
-          {
-            quantity: 1,
-            zoneLocations: ["B"],
-            mustBeCommander: false,
-            battlefieldCardState: "",
-            graveyardCardState: "",
-            exileCardState: "",
-            libraryCardState: "",
-            usedFace: 1,
-            card: { name: "Combo Piece Alpha", oracleId: TEST_ORACLES.comboA },
-          },
-          {
-            quantity: 1,
-            zoneLocations: ["B"],
-            mustBeCommander: false,
-            battlefieldCardState: "",
-            graveyardCardState: "",
-            exileCardState: "",
-            libraryCardState: "",
-            usedFace: 1,
-            card: { name: "Combo Piece Gamma", oracleId: TEST_ORACLES.comboC },
-          },
-        ],
-        requires: [],
-        produces: [{ quantity: 1, feature: { name: "Infinite life loss" } }],
-      },
-      { apiVersion: "1.0", apiSchemaSha256, responseSha256, responsePointer: "/results/included/1" },
-    ));
+    procedures.push(
+      captureComboSourceProcedure(
+        {
+          id: "spellbook-2",
+          description: "Trigger life loss to loop drain via Gamma.",
+          manaNeeded: "{3}{B}{B}",
+          easyPrerequisites: "",
+          notablePrerequisites: "",
+          notes: "",
+          uses: [
+            {
+              quantity: 1,
+              zoneLocations: ["B"],
+              mustBeCommander: false,
+              battlefieldCardState: "",
+              graveyardCardState: "",
+              exileCardState: "",
+              libraryCardState: "",
+              usedFace: 1,
+              card: { name: "Combo Piece Alpha", oracleId: TEST_ORACLES.comboA },
+            },
+            {
+              quantity: 1,
+              zoneLocations: ["B"],
+              mustBeCommander: false,
+              battlefieldCardState: "",
+              graveyardCardState: "",
+              exileCardState: "",
+              libraryCardState: "",
+              usedFace: 1,
+              card: { name: "Combo Piece Gamma", oracleId: TEST_ORACLES.comboC },
+            },
+          ],
+          requires: [],
+          produces: [{ quantity: 1, feature: { name: "Infinite life loss" } }],
+        },
+        {
+          apiVersion: "1.0",
+          apiSchemaSha256,
+          responseSha256,
+          responsePointer: "/results/included/1",
+        },
+      ),
+    );
   }
 
   const frozenComboSnapshot = freezeComboProcedureSnapshot({
@@ -722,7 +819,12 @@ export function createModule3Fixture(options?: {
       verdict: opts.comboPriorVerdict,
       gaps: opts.comboGapSeverity === "none" ? [] : ["Verify 5 mana + 2 slots by midgame"],
       baseValue: opts.comboPriorVerdict === "supported" ? 4 : null,
-      conditionalBaseValue: opts.comboGapSeverity === "resolvable-in-module3" ? 4 : (opts.comboPriorVerdict === "supported" ? 4 : null),
+      conditionalBaseValue:
+        opts.comboGapSeverity === "resolvable-in-module3"
+          ? 4
+          : opts.comboPriorVerdict === "supported"
+            ? 4
+            : null,
       gapSeverity: opts.comboGapSeverity,
     });
     comboRoutes.push({
@@ -872,14 +974,16 @@ export function createModule3Fixture(options?: {
   }
 
   const candidateLoops = opts.includeCandidateLoop
-    ? [{
-        loopId: `candidate-loop:${hash("loop-1")}`,
-        oracleIds: [TEST_ORACLES.enabler1, TEST_ORACLES.engine],
-        relationIds: [rel1Id, rel2Id],
-        families: ["cast-trigger" as const, "cast-trigger" as const],
-        status: "candidate-loop-unverified" as const,
-        reason: "Unverified two-step trigger loop.",
-      }]
+    ? [
+        {
+          loopId: `candidate-loop:${hash("loop-1")}`,
+          oracleIds: [TEST_ORACLES.enabler1, TEST_ORACLES.engine],
+          relationIds: [rel1Id, rel2Id],
+          families: ["cast-trigger" as const, "cast-trigger" as const],
+          status: "candidate-loop-unverified" as const,
+          reason: "Unverified two-step trigger loop.",
+        },
+      ]
     : [];
 
   const mechanisms = {
@@ -940,8 +1044,10 @@ export function buildValidReviewPackage(
   const decisions = packet.catalog.items.map((item) => {
     let defaultVerdict: "accepted" | "rejected" | "unresolved" = "accepted";
     if (item.kind === "candidate-loop") defaultVerdict = "unresolved";
-    if (item.kind === "combo-candidate" && item.priorVerdict === "rejected") defaultVerdict = "rejected";
-    if (item.kind === "combo-candidate" && item.priorVerdict === "unresolved") defaultVerdict = "unresolved";
+    if (item.kind === "combo-candidate" && item.priorVerdict === "rejected")
+      defaultVerdict = "rejected";
+    if (item.kind === "combo-candidate" && item.priorVerdict === "unresolved")
+      defaultVerdict = "unresolved";
 
     return {
       itemId: item.itemId,

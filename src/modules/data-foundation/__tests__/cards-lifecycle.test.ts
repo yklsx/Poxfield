@@ -16,7 +16,7 @@ describe("card database lifecycle", () => {
     expect(second?.open).toBe(true);
     expect(second).not.toBe(first);
     expect(second?.prepare("SELECT count(*) AS count FROM cards").get()).toEqual(
-      expect.objectContaining({ count: expect.any(Number) })
+      expect.objectContaining({ count: expect.any(Number) }),
     );
   });
 });

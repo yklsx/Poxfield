@@ -200,3 +200,77 @@ BASIC_WORKFLOW_V9_LIBRARY 使用单独的 B-01/B-02 版本和阶段契约，输�
 `provisional-role-evaluation.test.ts` 验证显式数值评价的完整性、来源绑定、暂估状态和消费边界。覆盖缺口可按声明政策产生可消费数值，身份或契约错误仍失败；暂估值不构成规则机制证据。旧产物及默认工作流身份保持独立，详细政策与审阅结果只存本地忽略路径。
 
 `equipment-protection-reference.test.ts` 验证已绑定装备与受益对象的来源关联、费用和时机，拒绝任意关联对象及错误投射身份。新版基础声明由独立注册表选择，旧版输出保持原身份。数值、来源样本和验收记录仅存本地忽略路径。
+
+<!-- BEGIN:AUTO-INVENTORY -->
+## 模块全量实现清单（由 `config/implementation-map.json` 自动同步）
+
+| 文件 | 角色 | 放置分类 |
+|---|---|---|
+| [src/lib/__tests__/d10-card-facts-upgrade.test.ts](../../../../src/lib/__tests__/d10-card-facts-upgrade.test.ts) | `test` | `shared-original` |
+| [src/lib/__tests__/d11-official-oracle-tags.test.ts](../../../../src/lib/__tests__/d11-official-oracle-tags.test.ts) | `test` | `shared-original` |
+| [src/lib/__tests__/d11-rule-classification-integrity.test.ts](../../../../src/lib/__tests__/d11-rule-classification-integrity.test.ts) | `test` | `shared-original` |
+| [src/lib/__tests__/d11-rule-classification.test.ts](../../../../src/lib/__tests__/d11-rule-classification.test.ts) | `test` | `provenance-sensitive-original` |
+| [src/lib/__tests__/d12-mana-layout.test.ts](../../../../src/lib/__tests__/d12-mana-layout.test.ts) | `test` | `shared-original` |
+| [src/lib/__tests__/i01-deck-ingest.test.ts](../../../../src/lib/__tests__/i01-deck-ingest.test.ts) | `test` | `shared-original` |
+| [src/lib/__tests__/i02-i04-node-hardening.test.ts](../../../../src/lib/__tests__/i02-i04-node-hardening.test.ts) | `test` | `shared-original` |
+| [src/lib/__tests__/mana-analysis.test.ts](../../../../src/lib/__tests__/mana-analysis.test.ts) | `test` | `provenance-sensitive-original` |
+| [src/lib/__tests__/mana-fixtures.test.ts](../../../../src/lib/__tests__/mana-fixtures.test.ts) | `test` | `provenance-sensitive-original` |
+| [src/lib/tier0/mana.ts](../../../../src/lib/tier0/mana.ts) | `implementation` | `provenance-sensitive-original` |
+| [src/lib/workflow/nodes/d10-card-facts.ts](../../../../src/lib/workflow/nodes/d10-card-facts.ts) | `implementation` | `provenance-sensitive-original` |
+| [src/lib/workflow/nodes/d11-rule-classification.ts](../../../../src/lib/workflow/nodes/d11-rule-classification.ts) | `implementation` | `provenance-sensitive-original` |
+| [src/lib/workflow/nodes/d12-mana-analysis.ts](../../../../src/lib/workflow/nodes/d12-mana-analysis.ts) | `implementation` | `provenance-sensitive-original` |
+| [src/lib/workflow/nodes/i01-deck-ingest.ts](../../../../src/lib/workflow/nodes/i01-deck-ingest.ts) | `implementation` | `provenance-sensitive-original` |
+| [src/lib/workflow/nodes/i02-card-resolve.ts](../../../../src/lib/workflow/nodes/i02-card-resolve.ts) | `implementation` | `provenance-sensitive-original` |
+| [src/lib/workflow/nodes/i03-deck-validate.ts](../../../../src/lib/workflow/nodes/i03-deck-validate.ts) | `implementation` | `provenance-sensitive-original` |
+| [src/lib/workflow/nodes/i04-snapshot-build.ts](../../../../src/lib/workflow/nodes/i04-snapshot-build.ts) | `implementation` | `provenance-sensitive-original` |
+| [src/modules/deck-analysis/01-basic-analysis/__tests__/analysis-content-identity.test.ts](../../../../src/modules/deck-analysis/01-basic-analysis/__tests__/analysis-content-identity.test.ts) | `test` | `module-owned` |
+| [src/modules/deck-analysis/01-basic-analysis/__tests__/basic-entry.test.ts](../../../../src/modules/deck-analysis/01-basic-analysis/__tests__/basic-entry.test.ts) | `test` | `module-owned` |
+| [src/modules/deck-analysis/01-basic-analysis/__tests__/capability-features.test.ts](../../../../src/modules/deck-analysis/01-basic-analysis/__tests__/capability-features.test.ts) | `test` | `module-owned` |
+| [src/modules/deck-analysis/01-basic-analysis/__tests__/draw-choice-reference.test.ts](../../../../src/modules/deck-analysis/01-basic-analysis/__tests__/draw-choice-reference.test.ts) | `test` | `module-owned` |
+| [src/modules/deck-analysis/01-basic-analysis/__tests__/draw-hand-accounting.test.ts](../../../../src/modules/deck-analysis/01-basic-analysis/__tests__/draw-hand-accounting.test.ts) | `test` | `module-owned` |
+| [src/modules/deck-analysis/01-basic-analysis/__tests__/draw-scaling-reference.test.ts](../../../../src/modules/deck-analysis/01-basic-analysis/__tests__/draw-scaling-reference.test.ts) | `test` | `module-owned` |
+| [src/modules/deck-analysis/01-basic-analysis/__tests__/draw-trigger-factors.test.ts](../../../../src/modules/deck-analysis/01-basic-analysis/__tests__/draw-trigger-factors.test.ts) | `test` | `module-owned` |
+| [src/modules/deck-analysis/01-basic-analysis/__tests__/equipment-protection-reference.test.ts](../../../../src/modules/deck-analysis/01-basic-analysis/__tests__/equipment-protection-reference.test.ts) | `test` | `module-owned` |
+| [src/modules/deck-analysis/01-basic-analysis/__tests__/finite-closeout-reference.test.ts](../../../../src/modules/deck-analysis/01-basic-analysis/__tests__/finite-closeout-reference.test.ts) | `test` | `module-owned` |
+| [src/modules/deck-analysis/01-basic-analysis/__tests__/interaction-modes.test.ts](../../../../src/modules/deck-analysis/01-basic-analysis/__tests__/interaction-modes.test.ts) | `test` | `module-owned` |
+| [src/modules/deck-analysis/01-basic-analysis/__tests__/lifecycle-role-modes.test.ts](../../../../src/modules/deck-analysis/01-basic-analysis/__tests__/lifecycle-role-modes.test.ts) | `test` | `module-owned` |
+| [src/modules/deck-analysis/01-basic-analysis/__tests__/protection-modes.test.ts](../../../../src/modules/deck-analysis/01-basic-analysis/__tests__/protection-modes.test.ts) | `test` | `module-owned` |
+| [src/modules/deck-analysis/01-basic-analysis/__tests__/provisional-role-evaluation.test.ts](../../../../src/modules/deck-analysis/01-basic-analysis/__tests__/provisional-role-evaluation.test.ts) | `test` | `module-owned` |
+| [src/modules/deck-analysis/01-basic-analysis/__tests__/resource-access-modes.test.ts](../../../../src/modules/deck-analysis/01-basic-analysis/__tests__/resource-access-modes.test.ts) | `test` | `module-owned` |
+| [src/modules/deck-analysis/01-basic-analysis/__tests__/role-mislabels.test.ts](../../../../src/modules/deck-analysis/01-basic-analysis/__tests__/role-mislabels.test.ts) | `test` | `module-owned` |
+| [src/modules/deck-analysis/01-basic-analysis/__tests__/role-taxonomy-v3.test.ts](../../../../src/modules/deck-analysis/01-basic-analysis/__tests__/role-taxonomy-v3.test.ts) | `test` | `module-owned` |
+| [src/modules/deck-analysis/01-basic-analysis/__tests__/serializable-stage.test.ts](../../../../src/modules/deck-analysis/01-basic-analysis/__tests__/serializable-stage.test.ts) | `test` | `module-owned` |
+| [src/modules/deck-analysis/01-basic-analysis/__tests__/stack-interaction-modes.test.ts](../../../../src/modules/deck-analysis/01-basic-analysis/__tests__/stack-interaction-modes.test.ts) | `test` | `module-owned` |
+| [src/modules/deck-analysis/01-basic-analysis/__tests__/tutor-use-facts.test.ts](../../../../src/modules/deck-analysis/01-basic-analysis/__tests__/tutor-use-facts.test.ts) | `test` | `module-owned` |
+| [src/modules/deck-analysis/01-basic-analysis/analysis-content-identity.ts](../../../../src/modules/deck-analysis/01-basic-analysis/analysis-content-identity.ts) | `implementation` | `module-owned` |
+| [src/modules/deck-analysis/01-basic-analysis/basic-v2.ts](../../../../src/modules/deck-analysis/01-basic-analysis/basic-v2.ts) | `implementation` | `module-owned` |
+| [src/modules/deck-analysis/01-basic-analysis/capability-features.ts](../../../../src/modules/deck-analysis/01-basic-analysis/capability-features.ts) | `implementation` | `module-owned` |
+| [src/modules/deck-analysis/01-basic-analysis/components/ManaLab.tsx](../../../../src/modules/deck-analysis/01-basic-analysis/components/ManaLab.tsx) | `implementation` | `module-owned` |
+| [src/modules/deck-analysis/01-basic-analysis/construction-v2.ts](../../../../src/modules/deck-analysis/01-basic-analysis/construction-v2.ts) | `implementation` | `module-owned` |
+| [src/modules/deck-analysis/01-basic-analysis/contracts.ts](../../../../src/modules/deck-analysis/01-basic-analysis/contracts.ts) | `implementation` | `module-owned` |
+| [src/modules/deck-analysis/01-basic-analysis/foundation-nodes.ts](../../../../src/modules/deck-analysis/01-basic-analysis/foundation-nodes.ts) | `implementation` | `module-owned` |
+| [src/modules/deck-analysis/01-basic-analysis/index.ts](../../../../src/modules/deck-analysis/01-basic-analysis/index.ts) | `implementation` | `module-owned` |
+| [src/modules/deck-analysis/01-basic-analysis/mana-v2.ts](../../../../src/modules/deck-analysis/01-basic-analysis/mana-v2.ts) | `implementation` | `module-owned` |
+| [src/modules/deck-analysis/01-basic-analysis/roles/draw/draw-choice-reference.ts](../../../../src/modules/deck-analysis/01-basic-analysis/roles/draw/draw-choice-reference.ts) | `implementation` | `module-owned` |
+| [src/modules/deck-analysis/01-basic-analysis/roles/draw/draw-hand-accounting.ts](../../../../src/modules/deck-analysis/01-basic-analysis/roles/draw/draw-hand-accounting.ts) | `implementation` | `module-owned` |
+| [src/modules/deck-analysis/01-basic-analysis/roles/draw/draw-scaling-reference.ts](../../../../src/modules/deck-analysis/01-basic-analysis/roles/draw/draw-scaling-reference.ts) | `implementation` | `module-owned` |
+| [src/modules/deck-analysis/01-basic-analysis/roles/draw/draw-trigger-factors.ts](../../../../src/modules/deck-analysis/01-basic-analysis/roles/draw/draw-trigger-factors.ts) | `implementation` | `module-owned` |
+| [src/modules/deck-analysis/01-basic-analysis/roles/finite-closeout-reference.ts](../../../../src/modules/deck-analysis/01-basic-analysis/roles/finite-closeout-reference.ts) | `implementation` | `module-owned` |
+| [src/modules/deck-analysis/01-basic-analysis/roles/modes/interaction-modes.ts](../../../../src/modules/deck-analysis/01-basic-analysis/roles/modes/interaction-modes.ts) | `implementation` | `module-owned` |
+| [src/modules/deck-analysis/01-basic-analysis/roles/modes/lifecycle-role-modes.ts](../../../../src/modules/deck-analysis/01-basic-analysis/roles/modes/lifecycle-role-modes.ts) | `implementation` | `module-owned` |
+| [src/modules/deck-analysis/01-basic-analysis/roles/modes/protection-modes.ts](../../../../src/modules/deck-analysis/01-basic-analysis/roles/modes/protection-modes.ts) | `implementation` | `module-owned` |
+| [src/modules/deck-analysis/01-basic-analysis/roles/modes/resource-access-modes.ts](../../../../src/modules/deck-analysis/01-basic-analysis/roles/modes/resource-access-modes.ts) | `implementation` | `module-owned` |
+| [src/modules/deck-analysis/01-basic-analysis/roles/modes/stack-interaction-modes.ts](../../../../src/modules/deck-analysis/01-basic-analysis/roles/modes/stack-interaction-modes.ts) | `implementation` | `module-owned` |
+| [src/modules/deck-analysis/01-basic-analysis/roles/provisional-role-evaluation.ts](../../../../src/modules/deck-analysis/01-basic-analysis/roles/provisional-role-evaluation.ts) | `implementation` | `module-owned` |
+| [src/modules/deck-analysis/01-basic-analysis/roles/role-effectiveness-policy.ts](../../../../src/modules/deck-analysis/01-basic-analysis/roles/role-effectiveness-policy.ts) | `implementation` | `module-owned` |
+| [src/modules/deck-analysis/01-basic-analysis/roles/role-evidence.ts](../../../../src/modules/deck-analysis/01-basic-analysis/roles/role-evidence.ts) | `implementation` | `module-owned` |
+| [src/modules/deck-analysis/01-basic-analysis/roles/role-taxonomy-v3.ts](../../../../src/modules/deck-analysis/01-basic-analysis/roles/role-taxonomy-v3.ts) | `implementation` | `module-owned` |
+| [src/modules/deck-analysis/01-basic-analysis/roles/search-pool-interpretation.ts](../../../../src/modules/deck-analysis/01-basic-analysis/roles/search-pool-interpretation.ts) | `implementation` | `module-owned` |
+| [src/modules/deck-analysis/01-basic-analysis/roles/tutor-use-facts.ts](../../../../src/modules/deck-analysis/01-basic-analysis/roles/tutor-use-facts.ts) | `implementation` | `module-owned` |
+| [src/modules/deck-analysis/01-basic-analysis/serializable-workflow-v2.ts](../../../../src/modules/deck-analysis/01-basic-analysis/serializable-workflow-v2.ts) | `implementation` | `module-owned` |
+| [src/modules/deck-analysis/01-basic-analysis/source-binding.ts](../../../../src/modules/deck-analysis/01-basic-analysis/source-binding.ts) | `implementation` | `module-owned` |
+| [src/modules/deck-analysis/01-basic-analysis/static/static-characteristics-policy.ts](../../../../src/modules/deck-analysis/01-basic-analysis/static/static-characteristics-policy.ts) | `implementation` | `module-owned` |
+| [src/modules/deck-analysis/01-basic-analysis/static/static-characteristics-v2.ts](../../../../src/modules/deck-analysis/01-basic-analysis/static/static-characteristics-v2.ts) | `implementation` | `module-owned` |
+| [src/modules/deck-analysis/01-basic-analysis/static/static-characteristics.ts](../../../../src/modules/deck-analysis/01-basic-analysis/static/static-characteristics.ts) | `implementation` | `module-owned` |
+| [src/modules/deck-analysis/01-basic-analysis/workflow-v2.ts](../../../../src/modules/deck-analysis/01-basic-analysis/workflow-v2.ts) | `implementation` | `module-owned` |
+<!-- END:AUTO-INVENTORY -->

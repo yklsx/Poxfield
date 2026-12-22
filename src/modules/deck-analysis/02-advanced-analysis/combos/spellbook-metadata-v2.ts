@@ -55,38 +55,50 @@ export const spellbookVariantMetadataSnapshotSchema = z.strictObject({
   recordsBySourceId: z.record(z.string().min(1), spellbookVariantMetadataRecordSchema),
   contentHash: sha,
 });
-export type SpellbookVariantMetadataSnapshot = z.infer<typeof spellbookVariantMetadataSnapshotSchema>;
+export type SpellbookVariantMetadataSnapshot = z.infer<
+  typeof spellbookVariantMetadataSnapshotSchema
+>;
 
-const configurationSchema = z.object({
-  apiContractVersion: z.literal(SPELLBOOK_PROCEDURE_HTTP_CONTRACT.apiContractVersion),
-  apiSchemaSha256: z.literal(SPELLBOOK_PROCEDURE_HTTP_CONTRACT.apiSchemaSha256),
-  userAgent: z.string().min(1).max(256),
-  timeoutMs: z.number().int().min(1).max(120_000),
-  maximumResponseBytes: z.number().int().min(1024).max(16_777_216),
-  maximumIncludedRecords: z.number().int().min(1).max(512),
-}).strict();
+const configurationSchema = z
+  .object({
+    apiContractVersion: z.literal(SPELLBOOK_PROCEDURE_HTTP_CONTRACT.apiContractVersion),
+    apiSchemaSha256: z.literal(SPELLBOOK_PROCEDURE_HTTP_CONTRACT.apiSchemaSha256),
+    userAgent: z.string().min(1).max(256),
+    timeoutMs: z.number().int().min(1).max(120_000),
+    maximumResponseBytes: z.number().int().min(1024).max(16_777_216),
+    maximumIncludedRecords: z.number().int().min(1).max(512),
+  })
+  .strict();
 
 const variantsSchema = z.array(z.record(z.string(), z.unknown()));
-const responseSchema = z.object({
-  count: z.number().int().nonnegative().nullable(),
-  next: z.string().url().nullable(),
-  previous: z.string().url().nullable(),
-  results: z.object({
-    identity: z.string(),
-    included: variantsSchema,
-    includedByChangingCommanders: variantsSchema,
-    almostIncluded: variantsSchema,
-    almostIncludedByAddingColors: variantsSchema,
-    almostIncludedByChangingCommanders: variantsSchema,
-    almostIncludedByAddingColorsAndChangingCommanders: variantsSchema,
-  }).passthrough(),
-}).passthrough();
+const responseSchema = z
+  .object({
+    count: z.number().int().nonnegative().nullable(),
+    next: z.string().url().nullable(),
+    previous: z.string().url().nullable(),
+    results: z
+      .object({
+        identity: z.string(),
+        included: variantsSchema,
+        includedByChangingCommanders: variantsSchema,
+        almostIncluded: variantsSchema,
+        almostIncludedByAddingColors: variantsSchema,
+        almostIncludedByChangingCommanders: variantsSchema,
+        almostIncludedByAddingColorsAndChangingCommanders: variantsSchema,
+      })
+      .passthrough(),
+  })
+  .passthrough();
 
 type Fetcher = (input: string, init?: RequestInit) => Promise<Response>;
 
 async function boundedBytes(response: Response, budget: number): Promise<Uint8Array> {
   const reader = response.body?.getReader();
-  if (!reader) throw new SpellbookProcedureHttpError("SOURCE_BODY_MISSING", "Source response body is missing.");
+  if (!reader)
+    throw new SpellbookProcedureHttpError(
+      "SOURCE_BODY_MISSING",
+      "Source response body is missing.",
+    );
   const chunks: Uint8Array[] = [];
   let size = 0;
   try {
@@ -96,7 +108,10 @@ async function boundedBytes(response: Response, budget: number): Promise<Uint8Ar
       size += item.value.byteLength;
       if (size > budget) {
         await reader.cancel();
-        throw new SpellbookProcedureHttpError("SOURCE_BYTE_BUDGET", "Source response exceeds the declared byte budget.");
+        throw new SpellbookProcedureHttpError(
+          "SOURCE_BYTE_BUDGET",
+          "Source response exceeds the declared byte budget.",
+        );
       }
       chunks.push(item.value);
     }
@@ -120,13 +135,19 @@ export function extractSpellbookVariantMetadataRecord(
 ): SpellbookVariantMetadataRecord {
   const rawId = rawVariant.id;
   if (typeof rawId !== "string" || rawId.trim().length === 0) {
-    throw new SpellbookProcedureHttpError("SOURCE_CONTRACT_INVALID", "Commander Spellbook variant is missing string id.");
+    throw new SpellbookProcedureHttpError(
+      "SOURCE_CONTRACT_INVALID",
+      "Commander Spellbook variant is missing string id.",
+    );
   }
   const sourceRecordId = rawId.trim();
 
-  const rawBracketTag = typeof rawVariant.bracketTag === "string" ? rawVariant.bracketTag.trim().toUpperCase() : null;
+  const rawBracketTag =
+    typeof rawVariant.bracketTag === "string" ? rawVariant.bracketTag.trim().toUpperCase() : null;
   const bracketTag: SpellbookBracketTag | null =
-    rawBracketTag && VALID_BRACKET_TAGS.has(rawBracketTag) ? (rawBracketTag as SpellbookBracketTag) : null;
+    rawBracketTag && VALID_BRACKET_TAGS.has(rawBracketTag)
+      ? (rawBracketTag as SpellbookBracketTag)
+      : null;
 
   const rawMv = rawVariant.manaValueNeeded;
   const manaValueNeeded =
@@ -137,16 +158,24 @@ export function extractSpellbookVariantMetadataRecord(
     for (const item of rawVariant.produces) {
       if (!item || typeof item !== "object") continue;
       const obj = item as Record<string, unknown>;
-      const feat = obj.feature && typeof obj.feature === "object" ? (obj.feature as Record<string, unknown>) : null;
+      const feat =
+        obj.feature && typeof obj.feature === "object"
+          ? (obj.feature as Record<string, unknown>)
+          : null;
       const name = typeof feat?.name === "string" ? feat.name.trim() : "";
       if (!name) continue;
-      const id = typeof feat?.id === "number" && Number.isInteger(feat.id) && feat.id > 0 ? feat.id : null;
+      const id =
+        typeof feat?.id === "number" && Number.isInteger(feat.id) && feat.id > 0 ? feat.id : null;
       const rawStatus = typeof feat?.status === "string" ? feat.status.trim().toUpperCase() : null;
       const status: SpellbookFeatureStatus | null =
-        rawStatus && VALID_FEATURE_STATUSES.has(rawStatus) ? (rawStatus as SpellbookFeatureStatus) : null;
+        rawStatus && VALID_FEATURE_STATUSES.has(rawStatus)
+          ? (rawStatus as SpellbookFeatureStatus)
+          : null;
       const uncountable = Boolean(feat?.uncountable);
       const quantity =
-        typeof obj.quantity === "number" && Number.isInteger(obj.quantity) && obj.quantity > 0 ? obj.quantity : 1;
+        typeof obj.quantity === "number" && Number.isInteger(obj.quantity) && obj.quantity > 0
+          ? obj.quantity
+          : 1;
       producesFeatures.push({ id, name, status, uncountable, quantity });
     }
   }
@@ -191,7 +220,9 @@ export function validateSpellbookMetadataSnapshotIntegrity(
   const { contentHash, ...body } = parsed;
   const recomputed = hash(body);
   if (recomputed !== contentHash) {
-    throw new Error(`SpellbookVariantMetadataSnapshot contentHash mismatch: expected ${contentHash}, computed ${recomputed}.`);
+    throw new Error(
+      `SpellbookVariantMetadataSnapshot contentHash mismatch: expected ${contentHash}, computed ${recomputed}.`,
+    );
   }
   if (expectedDeckSnapshotHash && parsed.sourceDeckSnapshotHash !== expectedDeckSnapshotHash) {
     throw new Error(
@@ -220,11 +251,17 @@ export function createSpellbookV2HttpSource(
       metadata: SpellbookVariantMetadataSnapshot;
     }> {
       const deck = d13DeckIdentitySchema.parse(rawDeck);
-      const merged = new Map<string, { oracleId: string; name: string; quantity: number; zone: "command" | "main" }>();
+      const merged = new Map<
+        string,
+        { oracleId: string; name: string; quantity: number; zone: "command" | "main" }
+      >();
       const names = new Map<string, string>();
       for (const card of deck.cards) {
         if (names.has(card.oracleId) && names.get(card.oracleId) !== card.name) {
-          throw new SpellbookProcedureHttpError("DECK_IDENTITY_CONFLICT", "One local Oracle identity has conflicting names.");
+          throw new SpellbookProcedureHttpError(
+            "DECK_IDENTITY_CONFLICT",
+            "One local Oracle identity has conflicting names.",
+          );
         }
         names.set(card.oracleId, card.name);
         const key = `${card.oracleId}:${card.zone}`;
@@ -234,7 +271,9 @@ export function createSpellbookV2HttpSource(
 
       const cards = [...merged.values()].sort((a, b) => a.oracleId.localeCompare(b.oracleId));
       const entries = (zone: "command" | "main") =>
-        cards.filter((card) => card.zone === zone).map((card) => ({ card: card.name, quantity: card.quantity }));
+        cards
+          .filter((card) => card.zone === zone)
+          .map((card) => ({ card: card.name, quantity: card.quantity }));
       const requestBody = JSON.stringify({ commanders: entries("command"), main: entries("main") });
 
       const endpoint = new URL(SPELLBOOK_METADATA_CAPTURE_CONTRACT.endpoint);
@@ -283,7 +322,9 @@ export function createSpellbookV2HttpSource(
 
       let payload: z.infer<typeof responseSchema>;
       try {
-        payload = responseSchema.parse(JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes)));
+        payload = responseSchema.parse(
+          JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes)),
+        );
       } catch {
         throw new SpellbookProcedureHttpError(
           "SOURCE_CONTRACT_INVALID",
@@ -313,7 +354,9 @@ export function createSpellbookV2HttpSource(
           responsePointer: `/results/included/${index}`,
         }),
       );
-      const metadataRecords = payload.results.included.map((record) => extractSpellbookVariantMetadataRecord(record));
+      const metadataRecords = payload.results.included.map((record) =>
+        extractSpellbookVariantMetadataRecord(record),
+      );
 
       const snapshot = freezeComboProcedureSnapshot({
         sourceSnapshotVersion: `${SPELLBOOK_PROCEDURE_HTTP_CONTRACT.version}/api-contract-${configuration.apiContractVersion}`,
@@ -324,7 +367,8 @@ export function createSpellbookV2HttpSource(
         license: {
           kind: "public-api-terms",
           artifactPath: "config/external-data/COMMANDER_SPELLBOOK_API.md",
-          attribution: "Combo data provided by Commander Spellbook (https://commanderspellbook.com).",
+          attribution:
+            "Combo data provided by Commander Spellbook (https://commanderspellbook.com).",
           redistribution: "prohibited",
         },
         procedures,

@@ -1,0 +1,43 @@
+# Build & runtime caches
+.next/**
+.runtime/**
+node_modules/**
+out/**
+build/**
+
+# Provenance-locked, preserved, and non-module directories (never auto-format)
+src/lib/**
+src/legacy/**
+scripts/**
+tests/**
+config/**
+docs/**
+data/**
+.workbuddy/**
+.codex/**
+.agents/**
+.zcode/**
+
+# Private ignored paths inside src/modules
+src/modules/data-foundation/card-scores/**
+src/modules/data-foundation/semantics/**
+!src/modules/data-foundation/semantics/capability-projection.ts
+!src/modules/data-foundation/semantics/capability-projection-v2.ts
+!src/modules/data-foundation/semantics/catalog-consumer.ts
+!src/modules/data-foundation/semantics/selector-evaluator.ts
+!src/modules/data-foundation/semantics/semantic-catalog.ts
+src/modules/data-foundation/__tests__/**
+!src/modules/data-foundation/__tests__/card-*.test.ts
+!src/modules/data-foundation/__tests__/cards-lifecycle.test.ts
+!src/modules/data-foundation/__tests__/editor-default-printing.test.ts
+!src/modules/data-foundation/__tests__/v2-upgrades.test.ts
+!src/modules/data-foundation/__tests__/capability-projection.test.ts
+!src/modules/data-foundation/__tests__/catalog-consumer.test.ts
+src/modules/deck-analysis/01-basic-analysis/card-scores*
+src/modules/deck-analysis/01-basic-analysis/__tests__/card-scores*
+src/modules/deck-analysis/01-basic-analysis/__tests__/v2-upgrades.test.ts
+src/modules/deck-analysis/02-advanced-analysis/card-scores*
+src/modules/deck-analysis/02-advanced-analysis/semantic-authoring*
+**/__fixtures__/**
+**/*.json
+**/*.md

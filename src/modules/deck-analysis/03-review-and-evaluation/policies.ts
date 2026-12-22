@@ -97,7 +97,7 @@ export const HEURISTIC_POWER_POLICY_V2: HeuristicPowerPolicyV2 = deepFreeze(
         minPrimaryScore: 0.28,
         minSecondaryScore: 0.25,
         maxGapFromTop: 0.18,
-        minRatioToTop: 0.70,
+        minRatioToTop: 0.7,
         maxDrivers: 3,
       },
     },
@@ -134,9 +134,7 @@ export const BRACKET_RULE_POLICY_V2: BracketRulePolicyV2 = deepFreeze(
       competitive: 5,
     },
     oracleTextPatterns: {
-      extraTurn: [
-        "\\btakes? an extra turn\\b",
-      ],
+      extraTurn: ["\\btakes? an extra turn\\b"],
       massLandDenial: [
         "\\b(?:destroy|exile)\\s+all\\s+(?:[^.\\n]*,\\s*and\\s+)?(?:basic\\s+|nonbasic\\s+)?lands\\b",
         "\\breturn\\s+all\\s+(?:basic\\s+|nonbasic\\s+)?lands\\s+to\\s+their\\s+owners['’]\\s+hands\\b",
@@ -210,8 +208,14 @@ export const EVIDENCE_CONFIDENCE_POLICY_V2: EvidenceConfidencePolicyV2 = deepFre
 );
 
 export const EVIDENCE_CONFIDENCE_ROLE_AWARE_POLICY: EvidenceConfidencePolicyV2 = deepFreeze(
-  evidenceConfidencePolicyV2Schema.parse({ ...EVIDENCE_CONFIDENCE_POLICY_V2, version: "2.1.0",
-    calculationCoverage: { policyVersion: "CalculationCoveragePolicy@1", projectionAggregation: "minimum" } }),
+  evidenceConfidencePolicyV2Schema.parse({
+    ...EVIDENCE_CONFIDENCE_POLICY_V2,
+    version: "2.1.0",
+    calculationCoverage: {
+      policyVersion: "CalculationCoveragePolicy@1",
+      projectionAggregation: "minimum",
+    },
+  }),
 );
 
 export function createDefaultModule3PolicyBundle(roleAware = false): Module3PolicyBundle {

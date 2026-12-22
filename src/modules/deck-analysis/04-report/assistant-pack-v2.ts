@@ -35,7 +35,8 @@ export const P52_ASSISTANT_PACK_V1_MANIFEST: NodeManifest = {
   kind: "deterministic",
   responsibility:
     "Assemble machine-consumable, player-safe AssistantAnalysisPack@1 retaining Option A archetype, 8x56 fine roles, bidirectional synergy anchors, combo prerequisite buckets & bottlenecks, M1 mana-screw profile, excluded diagnostic provenance, goal-conditioned leverage catalogs, and exact snapshot unlock guard.",
-  inputSchema: "Module4AlignedInput@1 + BasicAnalysisHandoff@7|8 + AdvancedAnalysisHandoff@4|5 + ReviewEvaluationHandoff@1 + ReportPolicyV2@1",
+  inputSchema:
+    "Module4AlignedInput@1 + BasicAnalysisHandoff@7|8 + AdvancedAnalysisHandoff@4|5 + ReviewEvaluationHandoff@1 + ReportPolicyV2@1",
   outputSchema: "AssistantAnalysisPack@1",
   dependencies: ["M4-INPUT"],
   cachePolicy: "snapshot-hash + review-handoff-hash + report-policy-version + node-version",
@@ -47,7 +48,40 @@ export const P52_ASSISTANT_PACK_V1_MANIFEST: NodeManifest = {
 const COLOR_ORDER = ["W", "U", "B", "R", "G"] as const;
 
 export function buildAssistantAnalysisPackV2(params: {
-  supportConsumer?: boolean | "tutor" | "single-search" | "permanent-tutor" | "source-frame" | "physical-recovery" | "physical-response" | "components" | "stack-interactions" | "lifecycle-roles" | "conditional-roles" | "readiness-values" | "bracket-evidence" | "draw-scaling" | "draw-triggers" | "tutor-facts" | "bounded-tutors" | "dynamic-tutors" | "deferred-policy" | "sampled-chance" | "additional-tutors" | "draw-payments" | "selection-access" | "draw-opportunities" | "modal-selection" | "draw-choices" | "scheduled-draw" | "attachment-draw" | "benefit-ownership" | "equipment-protection" | "numeric-roles" | "numeric-roles-basic7" | "discovered-engines";
+  supportConsumer?:
+    | boolean
+    | "tutor"
+    | "single-search"
+    | "permanent-tutor"
+    | "source-frame"
+    | "physical-recovery"
+    | "physical-response"
+    | "components"
+    | "stack-interactions"
+    | "lifecycle-roles"
+    | "conditional-roles"
+    | "readiness-values"
+    | "bracket-evidence"
+    | "draw-scaling"
+    | "draw-triggers"
+    | "tutor-facts"
+    | "bounded-tutors"
+    | "dynamic-tutors"
+    | "deferred-policy"
+    | "sampled-chance"
+    | "additional-tutors"
+    | "draw-payments"
+    | "selection-access"
+    | "draw-opportunities"
+    | "modal-selection"
+    | "draw-choices"
+    | "scheduled-draw"
+    | "attachment-draw"
+    | "benefit-ownership"
+    | "equipment-protection"
+    | "numeric-roles"
+    | "numeric-roles-basic7"
+    | "discovered-engines";
   basic: BasicAnalysisHandoffV7;
   advanced: AdvancedAnalysisHandoffAny;
   reviewHandoff: ReviewEvaluationHandoff;
@@ -59,10 +93,116 @@ export function buildAssistantAnalysisPackV2(params: {
   const internal = reviewHandoff.internal;
   if (params.supportConsumer === "discovered-engines") {
     if (!["45.0.0", "46.0.0"].includes(pub.versions.workflowVersion)) {
-      throw new Error("Assistant discovered-engines consumer requires Review workflow 45.0.0 or 46.0.0.");
+      throw new Error(
+        "Assistant discovered-engines consumer requires Review workflow 45.0.0 or 46.0.0.",
+      );
     }
-  } else if ((Boolean(params.supportConsumer) !== ["12.0.0","13.0.0","14.0.0","15.0.0","16.0.0","17.0.0","18.0.0","19.0.0","20.0.0","21.0.0","22.0.0","23.0.0","24.0.0","25.0.0","26.0.0","27.0.0","28.0.0", "29.0.0", "30.0.0", "31.0.0", "32.0.0","33.0.0","34.0.0","35.0.0","36.0.0","37.0.0","38.0.0","39.0.0","40.0.0","41.0.0","43.0.0","44.0.0"].includes(pub.versions.workflowVersion) || Boolean(params.supportConsumer === "tutor") !== (pub.versions.workflowVersion === "13.0.0") || Boolean(params.supportConsumer === "single-search") !== (pub.versions.workflowVersion === "14.0.0") || Boolean(params.supportConsumer === "permanent-tutor") !== (pub.versions.workflowVersion === "15.0.0") || Boolean(params.supportConsumer === "source-frame") !== (pub.versions.workflowVersion === "16.0.0") || Boolean(params.supportConsumer === "physical-recovery") !== (pub.versions.workflowVersion === "17.0.0") || Boolean(params.supportConsumer === "physical-response") !== (pub.versions.workflowVersion === "18.0.0") || Boolean(params.supportConsumer === "components") !== (pub.versions.workflowVersion === "19.0.0") || Boolean(params.supportConsumer === "stack-interactions") !== (pub.versions.workflowVersion === "20.0.0") || Boolean(params.supportConsumer === "lifecycle-roles") !== (pub.versions.workflowVersion === "21.0.0") || Boolean(params.supportConsumer === "conditional-roles") !== (pub.versions.workflowVersion === "22.0.0") || Boolean(params.supportConsumer === "numeric-roles") !== (pub.versions.workflowVersion === "43.0.0") || Boolean(params.supportConsumer === "numeric-roles-basic7") !== (pub.versions.workflowVersion === "44.0.0") || Boolean(params.supportConsumer === "equipment-protection") !== (pub.versions.workflowVersion === "41.0.0") || Boolean(["benefit-ownership","equipment-protection"].includes(String(params.supportConsumer))) !== (["40.0.0","41.0.0"].includes(pub.versions.workflowVersion)) || Boolean(params.supportConsumer === "attachment-draw") !== (pub.versions.workflowVersion === "39.0.0") || Boolean(params.supportConsumer === "scheduled-draw") !== (pub.versions.workflowVersion === "38.0.0") || Boolean(params.supportConsumer === "draw-choices") !== (pub.versions.workflowVersion === "37.0.0") || Boolean(params.supportConsumer === "modal-selection") !== (pub.versions.workflowVersion === "36.0.0") || Boolean(params.supportConsumer === "draw-opportunities") !== (pub.versions.workflowVersion === "35.0.0") || Boolean(params.supportConsumer === "selection-access") !== (pub.versions.workflowVersion === "34.0.0") || Boolean(params.supportConsumer === "draw-payments") !== (pub.versions.workflowVersion === "33.0.0") || Boolean(params.supportConsumer === "additional-tutors") !== (pub.versions.workflowVersion === "32.0.0") || Boolean(params.supportConsumer === "sampled-chance") !== (pub.versions.workflowVersion === "31.0.0") || Boolean(params.supportConsumer === "deferred-policy") !== (pub.versions.workflowVersion === "30.0.0") || Boolean(params.supportConsumer === "dynamic-tutors") !== (pub.versions.workflowVersion === "29.0.0") || Boolean(params.supportConsumer === "bounded-tutors") !== (pub.versions.workflowVersion === "28.0.0") || Boolean(params.supportConsumer === "tutor-facts") !== (pub.versions.workflowVersion === "27.0.0") || Boolean(params.supportConsumer === "draw-triggers") !== (pub.versions.workflowVersion === "26.0.0") || Boolean(params.supportConsumer === "draw-scaling") !== (pub.versions.workflowVersion === "25.0.0") || Boolean(params.supportConsumer === "bracket-evidence") !== (pub.versions.workflowVersion === "24.0.0") || Boolean(params.supportConsumer === "readiness-values") !== (pub.versions.workflowVersion === "23.0.0"))) throw new Error("Assistant support output requires its explicit consumer workflow");
-  if (params.supportConsumer && params.supportConsumer !== "discovered-engines" && !pub.evidenceConfidence.playerSummary) throw new Error("Assistant support output lacks the current player-safe confidence summary");
+  } else if (
+    Boolean(params.supportConsumer) !==
+      [
+        "12.0.0",
+        "13.0.0",
+        "14.0.0",
+        "15.0.0",
+        "16.0.0",
+        "17.0.0",
+        "18.0.0",
+        "19.0.0",
+        "20.0.0",
+        "21.0.0",
+        "22.0.0",
+        "23.0.0",
+        "24.0.0",
+        "25.0.0",
+        "26.0.0",
+        "27.0.0",
+        "28.0.0",
+        "29.0.0",
+        "30.0.0",
+        "31.0.0",
+        "32.0.0",
+        "33.0.0",
+        "34.0.0",
+        "35.0.0",
+        "36.0.0",
+        "37.0.0",
+        "38.0.0",
+        "39.0.0",
+        "40.0.0",
+        "41.0.0",
+        "43.0.0",
+        "44.0.0",
+      ].includes(pub.versions.workflowVersion) ||
+    Boolean(params.supportConsumer === "tutor") !== (pub.versions.workflowVersion === "13.0.0") ||
+    Boolean(params.supportConsumer === "single-search") !==
+      (pub.versions.workflowVersion === "14.0.0") ||
+    Boolean(params.supportConsumer === "permanent-tutor") !==
+      (pub.versions.workflowVersion === "15.0.0") ||
+    Boolean(params.supportConsumer === "source-frame") !==
+      (pub.versions.workflowVersion === "16.0.0") ||
+    Boolean(params.supportConsumer === "physical-recovery") !==
+      (pub.versions.workflowVersion === "17.0.0") ||
+    Boolean(params.supportConsumer === "physical-response") !==
+      (pub.versions.workflowVersion === "18.0.0") ||
+    Boolean(params.supportConsumer === "components") !==
+      (pub.versions.workflowVersion === "19.0.0") ||
+    Boolean(params.supportConsumer === "stack-interactions") !==
+      (pub.versions.workflowVersion === "20.0.0") ||
+    Boolean(params.supportConsumer === "lifecycle-roles") !==
+      (pub.versions.workflowVersion === "21.0.0") ||
+    Boolean(params.supportConsumer === "conditional-roles") !==
+      (pub.versions.workflowVersion === "22.0.0") ||
+    Boolean(params.supportConsumer === "numeric-roles") !==
+      (pub.versions.workflowVersion === "43.0.0") ||
+    Boolean(params.supportConsumer === "numeric-roles-basic7") !==
+      (pub.versions.workflowVersion === "44.0.0") ||
+    Boolean(params.supportConsumer === "equipment-protection") !==
+      (pub.versions.workflowVersion === "41.0.0") ||
+    Boolean(
+      ["benefit-ownership", "equipment-protection"].includes(String(params.supportConsumer)),
+    ) !== ["40.0.0", "41.0.0"].includes(pub.versions.workflowVersion) ||
+    Boolean(params.supportConsumer === "attachment-draw") !==
+      (pub.versions.workflowVersion === "39.0.0") ||
+    Boolean(params.supportConsumer === "scheduled-draw") !==
+      (pub.versions.workflowVersion === "38.0.0") ||
+    Boolean(params.supportConsumer === "draw-choices") !==
+      (pub.versions.workflowVersion === "37.0.0") ||
+    Boolean(params.supportConsumer === "modal-selection") !==
+      (pub.versions.workflowVersion === "36.0.0") ||
+    Boolean(params.supportConsumer === "draw-opportunities") !==
+      (pub.versions.workflowVersion === "35.0.0") ||
+    Boolean(params.supportConsumer === "selection-access") !==
+      (pub.versions.workflowVersion === "34.0.0") ||
+    Boolean(params.supportConsumer === "draw-payments") !==
+      (pub.versions.workflowVersion === "33.0.0") ||
+    Boolean(params.supportConsumer === "additional-tutors") !==
+      (pub.versions.workflowVersion === "32.0.0") ||
+    Boolean(params.supportConsumer === "sampled-chance") !==
+      (pub.versions.workflowVersion === "31.0.0") ||
+    Boolean(params.supportConsumer === "deferred-policy") !==
+      (pub.versions.workflowVersion === "30.0.0") ||
+    Boolean(params.supportConsumer === "dynamic-tutors") !==
+      (pub.versions.workflowVersion === "29.0.0") ||
+    Boolean(params.supportConsumer === "bounded-tutors") !==
+      (pub.versions.workflowVersion === "28.0.0") ||
+    Boolean(params.supportConsumer === "tutor-facts") !==
+      (pub.versions.workflowVersion === "27.0.0") ||
+    Boolean(params.supportConsumer === "draw-triggers") !==
+      (pub.versions.workflowVersion === "26.0.0") ||
+    Boolean(params.supportConsumer === "draw-scaling") !==
+      (pub.versions.workflowVersion === "25.0.0") ||
+    Boolean(params.supportConsumer === "bracket-evidence") !==
+      (pub.versions.workflowVersion === "24.0.0") ||
+    Boolean(params.supportConsumer === "readiness-values") !==
+      (pub.versions.workflowVersion === "23.0.0")
+  )
+    throw new Error("Assistant support output requires its explicit consumer workflow");
+  if (
+    params.supportConsumer &&
+    params.supportConsumer !== "discovered-engines" &&
+    !pub.evidenceConfidence.playerSummary
+  )
+    throw new Error("Assistant support output lacks the current player-safe confidence summary");
 
   const commanders = pub.commanders.map((c) => resolve(c.oracleId, "assistantPack.commanders"));
   const colorSet = new Set<string>();
@@ -77,9 +217,18 @@ export function buildAssistantAnalysisPackV2(params: {
   // Index roles, bracket flags, plan paths, combo routes, synergy hubs, and anti-synergy exposure by oracleId.
   const rolesByOracle = new Map<string, Set<AssistantRosterCard["roles"][number]>>();
   const fineRolesByOracle = new Map<string, Set<string>>();
-  const subRolesByOracle = new Map<string, Set<AssistantRosterCard["interactionSubRoles"][number]>>();
+  const subRolesByOracle = new Map<
+    string,
+    Set<AssistantRosterCard["interactionSubRoles"][number]>
+  >();
   const INTERACTION_SUBROLES = new Set<string>([
-    "single-removal", "board-wipe", "counterspell", "graveyard-hate", "stax-lock", "protection", "theft-control",
+    "single-removal",
+    "board-wipe",
+    "counterspell",
+    "graveyard-hate",
+    "stax-lock",
+    "protection",
+    "theft-control",
   ]);
   for (const r of basic.capabilityFeatures.roles) {
     const rSet = rolesByOracle.get(r.oracleId) ?? new Set();
@@ -138,8 +287,10 @@ export function buildAssistantAnalysisPackV2(params: {
     }
   }
 
-  const conditionalSetup=Boolean(internal.featureVector.readinessConsumption);
-  const comboFeasById = new Map(internal.jointFeasibility.comboFeasibilities.map((c) => [c.targetId, c]));
+  const conditionalSetup = Boolean(internal.featureVector.readinessConsumption);
+  const comboFeasById = new Map(
+    internal.jointFeasibility.comboFeasibilities.map((c) => [c.targetId, c]),
+  );
   const overlapByRouteId = new Map<string, Set<string>>();
   for (const ov of advanced.knownCombos.routeGroups.overlaps) {
     const [leftRouteId, rightRouteId] = ov.routes;
@@ -168,9 +319,11 @@ export function buildAssistantAnalysisPackV2(params: {
     if (
       status?.finalVerdict !== "rejected" &&
       feas &&
-      (conditionalSetup||feas.comboDisposition !== "unresolved-condition") &&
+      (conditionalSetup || feas.comboDisposition !== "unresolved-condition") &&
       feas.comboDisposition !== "rules-rejected" &&
-      (conditionalSetup?status?.finalVerdict==="accepted":feas.status === "feasible" || feas.status === "conditional-feasible")
+      (conditionalSetup
+        ? status?.finalVerdict === "accepted"
+        : feas.status === "feasible" || feas.status === "conditional-feasible")
     ) {
       for (const oid of route.components) {
         const set = confirmedComboRoutesByOracle.get(oid) ?? new Set<string>();
@@ -181,23 +334,29 @@ export function buildAssistantAnalysisPackV2(params: {
       confirmedCombos.push({
         routeId: route.routeId,
         components,
-        feasibilityStatus: feas.status==="feasible"&&!conditionalSetup?"feasible":"conditional-feasible",
+        feasibilityStatus:
+          feas.status === "feasible" && !conditionalSetup ? "feasible" : "conditional-feasible",
         ...(feas.prerequisiteBucket ? { prerequisiteBucket: feas.prerequisiteBucket } : {}),
-        earliestViableTurn: conditionalSetup?null:feas.earliestViableTurn,
-        typicalViableTurn: conditionalSetup?null:feas.typicalViableTurn,
-        turn7JointProbability: conditionalSetup?null:feas.turn7JointProbability,
-        sharedBottleneckCards: resolveMany(sharedIds, `assistant-combo-bottlenecks:${route.routeId}`),
+        earliestViableTurn: conditionalSetup ? null : feas.earliestViableTurn,
+        typicalViableTurn: conditionalSetup ? null : feas.typicalViableTurn,
+        turn7JointProbability: conditionalSetup ? null : feas.turn7JointProbability,
+        sharedBottleneckCards: resolveMany(
+          sharedIds,
+          `assistant-combo-bottlenecks:${route.routeId}`,
+        ),
       });
     } else {
       const kind: AssistantExcludedDiagnostic["kind"] =
         status?.finalVerdict === "rejected" || feas?.comboDisposition === "rules-rejected"
           ? "rejected-combo"
           : "infeasible-combo";
-      const reason = conditionalSetup?"The route is not accepted as a positive mechanism; no route execution odds are assigned.":
-        kind === "rejected-combo"
+      const reason = conditionalSetup
+        ? "The route is not accepted as a positive mechanism; no route execution odds are assigned."
+        : kind === "rejected-combo"
           ? "Rejected during rules and consistency review."
           : feas?.comboDisposition === "unresolved-condition"
-            ? (feas.resolutionNote ?? "Depends on an unresolved external prerequisite that cannot be proven from the decklist alone.")
+            ? (feas.resolutionNote ??
+              "Depends on an unresolved external prerequisite that cannot be proven from the decklist alone.")
             : `Rules-verified route with low isolated single-route probability in window (T7 ${((feas?.turn7JointProbability ?? 0) * 100).toFixed(1)}%, T10 ${((feas?.turn10JointProbability ?? 0) * 100).toFixed(1)}%).`;
       excludedOrUnverifiedDiagnostics.push(
         assistantExcludedDiagnosticSchema.parse({
@@ -250,33 +409,41 @@ export function buildAssistantAnalysisPackV2(params: {
     const pkg = discoveredPkgById.get(trail.engineId);
     excludedOrUnverifiedDiagnostics.push(
       assistantExcludedDiagnosticSchema.parse({
-        kind: trail.finalVerdict === "rejected" ? "rejected-discovered-engine" : "unresolved-discovered-engine",
+        kind:
+          trail.finalVerdict === "rejected"
+            ? "rejected-discovered-engine"
+            : "unresolved-discovered-engine",
         sourceId: trail.engineId,
         usableAsActiveFact: false,
-        cards: pkg ? resolveMany(pkg.memberOracleIds, `excluded-discovered-engine:${trail.engineId}`) : [],
+        cards: pkg
+          ? resolveMany(pkg.memberOracleIds, `excluded-discovered-engine:${trail.engineId}`)
+          : [],
         reason: `Candidate engine "${trail.title}" was ${trail.finalVerdict} during rules audit and excluded from positive mechanisms.`,
       }),
     );
   }
 
-  const retainedDiscoveredEngines = pub.acceptedDiscoveredEngines !== undefined
-    ? pub.acceptedDiscoveredEngines.map((eng) => ({
-        engineId: eng.engineId,
-        title: eng.title,
-        engineKind: eng.engineKind,
-        members: resolveMany(eng.memberOracleIds, `assistant-discovered-engine:${eng.engineId}`),
-        enablingConditions: [...eng.enablingConditions],
-        payoffSummary: eng.payoffSummary,
-        outletKind: eng.outletKind,
-        requiresSeparateWinOutlet: eng.requiresSeparateWinOutlet,
-        interruptionPoints: [...eng.interruptionPoints],
-        reachabilitySummary: eng.reachabilitySummary,
-        conditionalCaveat: eng.conditionalCaveat,
-      }))
-    : undefined;
+  const retainedDiscoveredEngines =
+    pub.acceptedDiscoveredEngines !== undefined
+      ? pub.acceptedDiscoveredEngines.map((eng) => ({
+          engineId: eng.engineId,
+          title: eng.title,
+          engineKind: eng.engineKind,
+          members: resolveMany(eng.memberOracleIds, `assistant-discovered-engine:${eng.engineId}`),
+          enablingConditions: [...eng.enablingConditions],
+          payoffSummary: eng.payoffSummary,
+          outletKind: eng.outletKind,
+          requiresSeparateWinOutlet: eng.requiresSeparateWinOutlet,
+          interruptionPoints: [...eng.interruptionPoints],
+          reachabilitySummary: eng.reachabilitySummary,
+          conditionalCaveat: eng.conditionalCaveat,
+        }))
+      : undefined;
 
   // Full deduplicated synergy groups (all active non-combo-absorbed groups, machine-readable).
-  const eqGroupByKey = new Map(advanced.mechanisms.equivalenceGroups.map((g) => [g.equivalenceKey, g]));
+  const eqGroupByKey = new Map(
+    advanced.mechanisms.equivalenceGroups.map((g) => [g.equivalenceKey, g]),
+  );
   const synergyHubCountByOracle = new Map<string, number>();
   const synergyGroups = internal.featureVector.attribution.synergyGroupCredits
     .filter((credit) => credit.activeRelations > 0)
@@ -294,7 +461,10 @@ export function buildAssistantAnalysisPackV2(params: {
         activeSupportCount: credit.activeRelations,
         absorbedIntoComboCount: credit.absorbedRelations,
         memberCards: rawGroup
-          ? resolveMany(rawGroup.memberOracleIds, `assistant-synergy-members:${credit.equivalenceKey}`)
+          ? resolveMany(
+              rawGroup.memberOracleIds,
+              `assistant-synergy-members:${credit.equivalenceKey}`,
+            )
           : [],
       };
     });
@@ -312,15 +482,25 @@ export function buildAssistantAnalysisPackV2(params: {
     if (rel.polarity !== "anti-synergy") continue;
     const isClique = rel.family === "shared-graveyard-card";
     const clusterKey = isClique ? `${rel.family}::clique` : `${rel.family}::${rel.from.oracleId}`;
-    const clusterHash = hash({ clusterKey, family: rel.family, sourceOracleId: isClique ? null : rel.from.oracleId });
+    const clusterHash = hash({
+      clusterKey,
+      family: rel.family,
+      sourceOracleId: isClique ? null : rel.from.oracleId,
+    });
     if (rejectedAntiClusterIds.has(clusterHash)) continue;
-    antiExposureByOracle.set(rel.from.oracleId, (antiExposureByOracle.get(rel.from.oracleId) ?? 0) + 1);
+    antiExposureByOracle.set(
+      rel.from.oracleId,
+      (antiExposureByOracle.get(rel.from.oracleId) ?? 0) + 1,
+    );
     antiExposureByOracle.set(rel.to.oracleId, (antiExposureByOracle.get(rel.to.oracleId) ?? 0) + 1);
   }
 
   // Build full 100-card roster (strictly zero card scores!).
   const factByOracle = new Map(basic.cardFacts.map((f) => [f.oracleId, f]));
-  const deckRoster: AssistantRosterCard[] = [...basic.snapshot.commanders, ...basic.snapshot.mainboard]
+  const deckRoster: AssistantRosterCard[] = [
+    ...basic.snapshot.commanders,
+    ...basic.snapshot.mainboard,
+  ]
     .map((card) => {
       const fact = factByOracle.get(card.oracleId);
       const frontType = card.faceData[0]?.typeLine ?? card.typeLine;
@@ -350,15 +530,27 @@ export function buildAssistantAnalysisPackV2(params: {
         antiSynergyExposureCount: antiExposureByOracle.get(card.oracleId) ?? 0,
       });
     })
-    .sort((a, b) => a.zone.localeCompare(b.zone) || a.name.localeCompare(b.name) || a.oracleId.localeCompare(b.oracleId));
+    .sort(
+      (a, b) =>
+        a.zone.localeCompare(b.zone) ||
+        a.name.localeCompare(b.name) ||
+        a.oracleId.localeCompare(b.oracleId),
+    );
 
-  const diagnostics = enrichDiagnostics(basic.schemaVersion === "BasicAnalysisHandoff@9"
-    ? pub.diagnostics : internal.jointFeasibility.diagnostics, resolveMany);
+  const diagnostics = enrichDiagnostics(
+    basic.schemaVersion === "BasicAnalysisHandoff@9"
+      ? pub.diagnostics
+      : internal.jointFeasibility.diagnostics,
+    resolveMany,
+  );
   const adjustmentLevers = computeBracketAdjustmentLevers(reviewHandoff, resolveMany);
 
   // Build deterministic goal-conditioned action catalog (strictly from structural evidence — NEVER internal card scores).
   const improveConsistency: AssistantGoalTarget[] = diagnostics
-    .filter((d) => d.goalFocusTags.includes("improve-consistency") || d.goalFocusTags.includes("mana-tempo"))
+    .filter(
+      (d) =>
+        d.goalFocusTags.includes("improve-consistency") || d.goalFocusTags.includes("mana-tempo"),
+    )
     .slice(0, policy.maxGoalTargetsPerCategory)
     .map((d) =>
       assistantGoalTargetSchema.parse({
@@ -411,7 +603,9 @@ export function buildAssistantAnalysisPackV2(params: {
         targetId: `goal:resilience:anti:${hash({ family: cl.family, source: cl.source?.oracleId ?? null }).slice(0, 12)}`,
         actionHint: `Mitigate ${cl.family} exposure${cl.source ? ` from ${cl.source.name}` : ""}`,
         rationale: `Affects ${cl.affectedCardCount} card(s) across ${cl.relationCount} anti-synergy edge(s).`,
-        cards: cl.source ? [cl.source, ...cl.sampleAffectedCards.slice(0, 3)] : cl.sampleAffectedCards.slice(0, 4),
+        cards: cl.source
+          ? [cl.source, ...cl.sampleAffectedCards.slice(0, 3)]
+          : cl.sampleAffectedCards.slice(0, 4),
         evidencePointers: [`anti-synergy:${cl.family}`],
       }),
     ),
@@ -434,7 +628,10 @@ export function buildAssistantAnalysisPackV2(params: {
   }
   const protectedMultiplierOrComboOracles = new Set<string>();
   for (const rel of advanced.mechanisms.relations) {
-    if (rel.polarity === "synergy" && (rel.family === "multiplier-synergy" || rel.family === "trigger-or-activation-multiplier")) {
+    if (
+      rel.polarity === "synergy" &&
+      (rel.family === "multiplier-synergy" || rel.family === "trigger-or-activation-multiplier")
+    ) {
       protectedMultiplierOrComboOracles.add(rel.from.oracleId);
     }
   }
@@ -467,7 +664,8 @@ export function buildAssistantAnalysisPackV2(params: {
       assistantGoalTargetSchema.parse({
         targetId: `goal:swap:off-plan-high-mv`,
         actionHint: `Evaluate ${lowRoleOffPlanCards.length} high-MV non-role, off-plan mainboard slot(s) as potential cut candidates`,
-        rationale: "Identified strictly by high mana value (>=4) with no core role, combo, plan-path, or synergy-hub binding.",
+        rationale:
+          "Identified strictly by high mana value (>=4) with no core role, combo, plan-path, or synergy-hub binding.",
         cards: lowRoleOffPlanCards.map(({ oracleId, name }) => ({ oracleId, name })),
         evidencePointers: ["capabilityFeatures.roles", "finalPlan.paths"],
       }),
@@ -530,30 +728,110 @@ export function buildAssistantAnalysisPackV2(params: {
     ? {
         keepCriteria: [...pub.finalPlan.mulliganGuide.keepCriteria],
         shipCriteria: [...pub.finalPlan.mulliganGuide.shipCriteria],
-        evidenceCards: resolveMany(pub.finalPlan.mulliganGuide.evidenceOracleIds, "assistant-pack:mulliganGuide"),
+        evidenceCards: resolveMany(
+          pub.finalPlan.mulliganGuide.evidenceOracleIds,
+          "assistant-pack:mulliganGuide",
+        ),
       }
     : undefined;
 
-  const sequencingTips = pub.finalPlan.sequencingTips && pub.finalPlan.sequencingTips.length > 0
-    ? pub.finalPlan.sequencingTips.map((t, idx) => ({
-        tip: t.tip,
-        evidenceCards: resolveMany(t.evidenceOracleIds, `assistant-pack:sequencingTips[${idx}]`),
-      }))
-    : undefined;
+  const sequencingTips =
+    pub.finalPlan.sequencingTips && pub.finalPlan.sequencingTips.length > 0
+      ? pub.finalPlan.sequencingTips.map((t, idx) => ({
+          tip: t.tip,
+          evidenceCards: resolveMany(t.evidenceOracleIds, `assistant-pack:sequencingTips[${idx}]`),
+        }))
+      : undefined;
 
-  const semanticWatchouts: AssistantGoalTarget[] = (pub.finalPlan.actionableWatchouts ?? []).map((w, idx) =>
-    assistantGoalTargetSchema.parse({
-      targetId: `goal:watchout:${w.category}:${idx + 1}`,
-      actionHint: `[${w.severity}] ${w.title}`,
-      rationale: w.detail,
-      cards: resolveMany(w.evidenceOracleIds, `assistant-pack:watchout:${idx}`),
-      evidencePointers: [`a31:watchout:${w.category}:${idx + 1}`],
-    }),
+  const semanticWatchouts: AssistantGoalTarget[] = (pub.finalPlan.actionableWatchouts ?? []).map(
+    (w, idx) =>
+      assistantGoalTargetSchema.parse({
+        targetId: `goal:watchout:${w.category}:${idx + 1}`,
+        actionHint: `[${w.severity}] ${w.title}`,
+        rationale: w.detail,
+        cards: resolveMany(w.evidenceOracleIds, `assistant-pack:watchout:${idx}`),
+        evidencePointers: [`a31:watchout:${w.category}:${idx + 1}`],
+      }),
   );
 
   const pack = assistantAnalysisPackSchema.parse({
     schemaVersion: "AssistantAnalysisPack@1",
-    nodeVersion: params.supportConsumer === "discovered-engines" ? "1.37.0" : params.supportConsumer === "numeric-roles"?"1.35.0":params.supportConsumer === "equipment-protection"?"1.34.0":params.supportConsumer === "benefit-ownership"?"1.33.0":params.supportConsumer === "attachment-draw"?"1.32.0":params.supportConsumer === "scheduled-draw"?"1.31.0":params.supportConsumer === "draw-choices"?"1.30.0":params.supportConsumer === "modal-selection"?"1.29.0":params.supportConsumer === "draw-opportunities"?"1.28.0":params.supportConsumer === "selection-access"?"1.27.0":params.supportConsumer === "draw-payments"?"1.26.0":params.supportConsumer === "additional-tutors"?"1.25.0":params.supportConsumer==="sampled-chance"?"1.24.0":params.supportConsumer==="deferred-policy"?"1.23.0":params.supportConsumer==="dynamic-tutors"?"1.22.0":params.supportConsumer==="bounded-tutors"?"1.21.0":params.supportConsumer==="tutor-facts"?"1.20.0":params.supportConsumer==="draw-triggers"?"1.19.0":params.supportConsumer==="draw-scaling"?"1.18.0":params.supportConsumer==="bracket-evidence"?"1.17.0":params.supportConsumer === "readiness-values" ? "1.16.0" : params.supportConsumer === "conditional-roles" ? "1.15.0" : params.supportConsumer === "lifecycle-roles" ? "1.14.0" : params.supportConsumer === "stack-interactions" ? "1.13.0" : params.supportConsumer === "components" ? "1.12.0" : params.supportConsumer === "physical-response" ? "1.11.0" : params.supportConsumer === "physical-recovery" ? "1.10.0" : params.supportConsumer === "source-frame" ? "1.9.0" : params.supportConsumer === "permanent-tutor" ? "1.8.0" : params.supportConsumer === "single-search" ? "1.7.0" : params.supportConsumer === "tutor" ? "1.6.0" : params.supportConsumer ? "1.5.0" : basic.schemaVersion === "BasicAnalysisHandoff@9" ? "1.4.0" : P52_ASSISTANT_PACK_V1_VERSION,
+    nodeVersion:
+      params.supportConsumer === "discovered-engines"
+        ? "1.37.0"
+        : params.supportConsumer === "numeric-roles"
+          ? "1.35.0"
+          : params.supportConsumer === "equipment-protection"
+            ? "1.34.0"
+            : params.supportConsumer === "benefit-ownership"
+              ? "1.33.0"
+              : params.supportConsumer === "attachment-draw"
+                ? "1.32.0"
+                : params.supportConsumer === "scheduled-draw"
+                  ? "1.31.0"
+                  : params.supportConsumer === "draw-choices"
+                    ? "1.30.0"
+                    : params.supportConsumer === "modal-selection"
+                      ? "1.29.0"
+                      : params.supportConsumer === "draw-opportunities"
+                        ? "1.28.0"
+                        : params.supportConsumer === "selection-access"
+                          ? "1.27.0"
+                          : params.supportConsumer === "draw-payments"
+                            ? "1.26.0"
+                            : params.supportConsumer === "additional-tutors"
+                              ? "1.25.0"
+                              : params.supportConsumer === "sampled-chance"
+                                ? "1.24.0"
+                                : params.supportConsumer === "deferred-policy"
+                                  ? "1.23.0"
+                                  : params.supportConsumer === "dynamic-tutors"
+                                    ? "1.22.0"
+                                    : params.supportConsumer === "bounded-tutors"
+                                      ? "1.21.0"
+                                      : params.supportConsumer === "tutor-facts"
+                                        ? "1.20.0"
+                                        : params.supportConsumer === "draw-triggers"
+                                          ? "1.19.0"
+                                          : params.supportConsumer === "draw-scaling"
+                                            ? "1.18.0"
+                                            : params.supportConsumer === "bracket-evidence"
+                                              ? "1.17.0"
+                                              : params.supportConsumer === "readiness-values"
+                                                ? "1.16.0"
+                                                : params.supportConsumer === "conditional-roles"
+                                                  ? "1.15.0"
+                                                  : params.supportConsumer === "lifecycle-roles"
+                                                    ? "1.14.0"
+                                                    : params.supportConsumer ===
+                                                        "stack-interactions"
+                                                      ? "1.13.0"
+                                                      : params.supportConsumer === "components"
+                                                        ? "1.12.0"
+                                                        : params.supportConsumer ===
+                                                            "physical-response"
+                                                          ? "1.11.0"
+                                                          : params.supportConsumer ===
+                                                              "physical-recovery"
+                                                            ? "1.10.0"
+                                                            : params.supportConsumer ===
+                                                                "source-frame"
+                                                              ? "1.9.0"
+                                                              : params.supportConsumer ===
+                                                                  "permanent-tutor"
+                                                                ? "1.8.0"
+                                                                : params.supportConsumer ===
+                                                                    "single-search"
+                                                                  ? "1.7.0"
+                                                                  : params.supportConsumer ===
+                                                                      "tutor"
+                                                                    ? "1.6.0"
+                                                                    : params.supportConsumer
+                                                                      ? "1.5.0"
+                                                                      : basic.schemaVersion ===
+                                                                          "BasicAnalysisHandoff@9"
+                                                                        ? "1.4.0"
+                                                                        : P52_ASSISTANT_PACK_V1_VERSION,
     visibility: "player-safe",
     unlockGuard: {
       snapshotId: basic.snapshot.snapshotId,
@@ -569,7 +847,9 @@ export function buildAssistantAnalysisPackV2(params: {
       commanderPolicyVersion: basic.snapshot.policyVersion,
       cardDataVersion: basic.snapshot.cardDataVersion,
       archetypeProfile,
-      ...(pub.finalPlan.deckPlaystyleSummary ? { playstyleSummary: pub.finalPlan.deckPlaystyleSummary } : {}),
+      ...(pub.finalPlan.deckPlaystyleSummary
+        ? { playstyleSummary: pub.finalPlan.deckPlaystyleSummary }
+        : {}),
     },
     deckRoster,
     vulnerabilityProfile,
@@ -592,7 +872,9 @@ export function buildAssistantAnalysisPackV2(params: {
       activeTwoCardComboCount: pub.bracketAssessment.activeTwoCardComboCount,
       confidenceLevel: pub.evidenceConfidence.level,
       confidenceScore: pub.evidenceConfidence.score,
-      ...(params.supportConsumer && params.supportConsumer !== "discovered-engines" ? { confidenceSummary: pub.evidenceConfidence.playerSummary } : {}),
+      ...(params.supportConsumer && params.supportConsumer !== "discovered-engines"
+        ? { confidenceSummary: pub.evidenceConfidence.playerSummary }
+        : {}),
     },
     retainedMechanisms: {
       roleTotals: basic.capabilityFeatures.roleTotals.map((r) => ({
@@ -609,7 +891,9 @@ export function buildAssistantAnalysisPackV2(params: {
       synergyGroups,
       confirmedCombos,
       antiSynergyClusters,
-      ...(retainedDiscoveredEngines !== undefined ? { discoveredEngines: retainedDiscoveredEngines } : {}),
+      ...(retainedDiscoveredEngines !== undefined
+        ? { discoveredEngines: retainedDiscoveredEngines }
+        : {}),
       excludedOrUnverifiedDiagnostics,
     },
     feasibilityProfile: {

@@ -1,6 +1,9 @@
 import type { Deck } from "@/lib/deck";
 
-export type AutosaveState = { status: "saved" | "pending" | "saving" | "failed"; error: string | null };
+export type AutosaveState = {
+  status: "saved" | "pending" | "saving" | "failed";
+  error: string | null;
+};
 const signature = (deck: Deck) => JSON.stringify({ ...deck, updatedAt: undefined });
 
 /** One writer per editor. Failed writes require an explicit retry; only the latest draft is queued. */
@@ -22,7 +25,9 @@ export class DeckAutosave {
     this.saved = signature(initial);
   }
 
-  get state() { return this.value; }
+  get state() {
+    return this.value;
+  }
 
   update(deck: Deck) {
     if (this.disposed) return;
@@ -52,10 +57,21 @@ export class DeckAutosave {
   private schedule() {
     clearTimeout(this.timer);
     if (this.disposed || this.value.status === "failed") return;
-    if (this.writing) { this.publish("saving"); return; }
-    if (signature(this.latest) === this.saved) { this.publish("saved"); return; }
+    if (this.writing) {
+      this.publish("saving");
+      return;
+    }
+    if (signature(this.latest) === this.saved) {
+      this.publish("saved");
+      return;
+    }
     this.publish("pending");
-    this.timer = setTimeout(() => { void this.persist(); }, Math.max(0, this.due - Date.now()));
+    this.timer = setTimeout(
+      () => {
+        void this.persist();
+      },
+      Math.max(0, this.due - Date.now()),
+    );
   }
 
   private async persist() {
@@ -67,7 +83,10 @@ export class DeckAutosave {
       const saved = await this.write(snapshot);
       this.saved = signature(saved);
     } catch (cause) {
-      this.publish("failed", cause instanceof Error ? cause.message : "Local storage could not save this deck.");
+      this.publish(
+        "failed",
+        cause instanceof Error ? cause.message : "Local storage could not save this deck.",
+      );
     } finally {
       this.writing = false;
       this.schedule();

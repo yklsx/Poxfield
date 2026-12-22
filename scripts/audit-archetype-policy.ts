@@ -6,7 +6,7 @@ import { basicAnalysisHandoffV7Schema } from "../src/modules/deck-analysis/01-ba
 import { advancedAnalysisHandoffV4Schema } from "../src/modules/deck-analysis/02-advanced-analysis/workflow-v2";
 import { classifyDeckArchetypeV3 } from "../src/modules/deck-analysis/02-advanced-analysis/archetype-classifier-v2";
 import { reviewEvaluationHandoffSchema } from "../src/modules/deck-analysis/03-review-and-evaluation/contracts";
-import { classifyFinalDeckArchetype } from "../src/modules/deck-analysis/03-review-and-evaluation/archetype-finalization";
+import { classifyFinalDeckArchetype } from "../src/modules/deck-analysis/03-review-and-evaluation/audit/archetype-finalization";
 
 const [layout, ...directories] = process.argv.slice(2);
 if (!["--new14", "--hard10"].includes(layout) || !directories.length) throw new Error("Select --new14 or --hard10 and explicit sample directories.");

@@ -1,20 +1,31 @@
 const INDEX = "poxNavigationIndex";
 
-type GuardWindow = Pick<Window, "history" | "location" | "addEventListener" | "removeEventListener">;
+type GuardWindow = Pick<
+  Window,
+  "history" | "location" | "addEventListener" | "removeEventListener"
+>;
 
 /** Public History API only. Keep framework-owned state intact and block before router listeners. */
-export function installNavigationGuard(target: GuardWindow, blocked: () => boolean, confirmLeave: () => boolean) {
+export function installNavigationGuard(
+  target: GuardWindow,
+  blocked: () => boolean,
+  confirmLeave: () => boolean,
+) {
   const { history } = target;
   const originalPush = history.pushState;
   const originalReplace = history.replaceState;
   let active = true;
   const indexOf = (state: unknown): number | undefined => {
-    const value = state && typeof state === "object" ? (state as Record<string, unknown>)[INDEX] : undefined;
+    const value =
+      state && typeof state === "object" ? (state as Record<string, unknown>)[INDEX] : undefined;
     return typeof value === "number" && Number.isSafeInteger(value) ? value : undefined;
   };
   let current = indexOf(history.state) ?? 0;
   let restoring: number | undefined;
-  const withIndex = (state: unknown, index: number) => ({ ...(state && typeof state === "object" ? state : {}), [INDEX]: index });
+  const withIndex = (state: unknown, index: number) => ({
+    ...(state && typeof state === "object" ? state : {}),
+    [INDEX]: index,
+  });
   originalReplace.call(history, withIndex(history.state, current), "");
 
   const push: History["pushState"] = function (state, title, url) {

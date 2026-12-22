@@ -14,7 +14,7 @@ export const SCRYFALL_CATALOG_TYPES = [
   "watermarks",
 ] as const;
 
-export type ScryfallCatalogType = typeof SCRYFALL_CATALOG_TYPES[number];
+export type ScryfallCatalogType = (typeof SCRYFALL_CATALOG_TYPES)[number];
 
 export const SCRYFALL_MANA_COLORS = [
   { code: "W", symbol: "{W}", name: "White" },
@@ -47,14 +47,28 @@ export type ScryfallResources = {
   catalogs: Record<ScryfallCatalogType, string[]>;
 };
 
-export function buildManaSymbolCatalog(resources:ScryfallResources) {
-  const symbols=Object.fromEntries([...resources.symbology].filter(item=>item.svgUri!==null).sort((a,b)=>a.symbol.localeCompare(b.symbol,"en")).map(item=>{
-    const url=new URL(item.svgUri!);
-    if(url.protocol!=="https:"||url.hostname!=="svgs.scryfall.io")throw new Error(`Untrusted mana symbol URL: ${item.symbol}`);
-    return [item.symbol,{url:item.svgUri!,name:item.english}];
-  }));
-  const identity={schemaVersion:"ManaSymbolCatalog@1" as const,source:"https://api.scryfall.com/symbology",fetchedAt:resources.fetchedAt,symbols};
-  return {...identity,contentHash:createHash("sha256").update(JSON.stringify(identity)).digest("hex")};
+export function buildManaSymbolCatalog(resources: ScryfallResources) {
+  const symbols = Object.fromEntries(
+    [...resources.symbology]
+      .filter((item) => item.svgUri !== null)
+      .sort((a, b) => a.symbol.localeCompare(b.symbol, "en"))
+      .map((item) => {
+        const url = new URL(item.svgUri!);
+        if (url.protocol !== "https:" || url.hostname !== "svgs.scryfall.io")
+          throw new Error(`Untrusted mana symbol URL: ${item.symbol}`);
+        return [item.symbol, { url: item.svgUri!, name: item.english }];
+      }),
+  );
+  const identity = {
+    schemaVersion: "ManaSymbolCatalog@1" as const,
+    source: "https://api.scryfall.com/symbology",
+    fetchedAt: resources.fetchedAt,
+    symbols,
+  };
+  return {
+    ...identity,
+    contentHash: createHash("sha256").update(JSON.stringify(identity)).digest("hex"),
+  };
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -74,14 +88,14 @@ export function validateScryfallResources(input: unknown): ScryfallResources {
   const symbology = input.symbology.map((symbol, index): ScryfallSymbolResource => {
     if (!isRecord(symbol)) throw new Error(`Invalid Scryfall symbol at index ${index}`);
     if (
-      typeof symbol.symbol !== "string"
-      || typeof symbol.english !== "string"
-      || typeof symbol.representsMana !== "boolean"
-      || (symbol.manaValue !== null && typeof symbol.manaValue !== "number")
-      || typeof symbol.appearsInManaCosts !== "boolean"
-      || !Array.isArray(symbol.colors)
-      || symbol.colors.some((color) => typeof color !== "string")
-      || (symbol.svgUri !== null && typeof symbol.svgUri !== "string")
+      typeof symbol.symbol !== "string" ||
+      typeof symbol.english !== "string" ||
+      typeof symbol.representsMana !== "boolean" ||
+      (symbol.manaValue !== null && typeof symbol.manaValue !== "number") ||
+      typeof symbol.appearsInManaCosts !== "boolean" ||
+      !Array.isArray(symbol.colors) ||
+      symbol.colors.some((color) => typeof color !== "string") ||
+      (symbol.svgUri !== null && typeof symbol.svgUri !== "string")
     ) {
       throw new Error(`Invalid Scryfall symbol at index ${index}`);
     }

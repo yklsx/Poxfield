@@ -21,7 +21,8 @@ export const S25_ENGINE_DISCOVERY_V1_SEMANTIC_MANIFEST: NodeManifest = {
   inputSchema: "BasicAnalysisHandoff@7|9 + MechanismsV2@1 + KnownCombosV2@1",
   outputSchema: "S25EngineDiscoveryResult@1",
   dependencies: ["M2-INPUT", "S-21", "S-23"],
-  cachePolicy: "snapshot-hash + basic-without-scores-hash + s21-hash + s23-hash + prompt-version + model-snapshot + node-version",
+  cachePolicy:
+    "snapshot-hash + basic-without-scores-hash + s21-hash + s23-hash + prompt-version + model-snapshot + node-version",
   timeoutMs: 90_000,
   failurePolicy: "abort-workflow",
   owner: "advanced-analysis",
@@ -127,15 +128,16 @@ export const s25CausalStepSchema = z.strictObject({
 });
 export type S25CausalStep = z.infer<typeof s25CausalStepSchema>;
 
-export const s25SlotGroupSchema = z.strictObject({
-  slotLabel: text.max(80),
-  mode: z.enum(["all", "any-one"]),
-  requiredDistinctCards: positiveInt.max(4).default(1),
-  oracleIds: z.array(text).min(1).max(8),
-}).refine(
-  (g) => g.mode === "all" || g.requiredDistinctCards <= g.oracleIds.length,
-  { message: "slotGroup.requiredDistinctCards cannot exceed oracleIds.length for any-one mode." },
-);
+export const s25SlotGroupSchema = z
+  .strictObject({
+    slotLabel: text.max(80),
+    mode: z.enum(["all", "any-one"]),
+    requiredDistinctCards: positiveInt.max(4).default(1),
+    oracleIds: z.array(text).min(1).max(8),
+  })
+  .refine((g) => g.mode === "all" || g.requiredDistinctCards <= g.oracleIds.length, {
+    message: "slotGroup.requiredDistinctCards cannot exceed oracleIds.length for any-one mode.",
+  });
 export type S25SlotGroup = z.infer<typeof s25SlotGroupSchema>;
 
 export const s25PrerequisiteCorrectionSchema = z.strictObject({
@@ -153,86 +155,110 @@ export const s25PrerequisiteCorrectionSchema = z.strictObject({
 });
 export type S25PrerequisiteCorrection = z.infer<typeof s25PrerequisiteCorrectionSchema>;
 
-export const discoveredEnginePackageSchema = z.strictObject({
-  schemaVersion: z.literal("DiscoveredEnginePackage@1"),
-  engineId: z.string().regex(/^s25-engine:[a-f0-9]{16}$/),
-  title: text.max(240),
-  engineKind: discoveredEngineKindSchema,
-  summary: text.max(2000),
-  memberOracleIds: z.array(text).min(2).max(8),
-  members: z.array(z.strictObject({
-    oracleId: text,
-    cardName: text,
-    faceIndex: nonNegInt,
-    abilityRefs: z.array(text.max(120)).max(8),
-    oracleExcerpts: z.array(text.max(600)).min(1).max(4),
-    roleInEngine: text.max(400),
-  })).min(2).max(8),
-  causalSteps: z.array(s25CausalStepSchema).min(1).max(10),
-  resourcesAndZones: z.strictObject({
-    requiredZones: z.array(s25ZoneSchema).min(1).max(8),
-    resourceInputs: z.array(text.max(400)).min(1).max(8),
-    resourceOutputs: z.array(text.max(400)).min(1).max(8),
-  }),
-  startupConditions: z.array(text.max(600)).min(1).max(8),
-  sustainedConditions: z.array(text.max(600)).max(8),
-  payments: z.strictObject({
-    startupManaText: text.max(400).nullable(),
-    perCycleManaText: text.max(400).nullable(),
-    nonManaPayments: z.array(text.max(400)).max(8),
-  }),
-  perTurnLimit: z.strictObject({
-    kind: enginePerTurnLimitKindSchema,
-    detail: text.max(600),
-    maxPerTurn: positiveInt.optional(),
-  }),
-  outlet: z.strictObject({
-    kind: engineOutletKindSchema,
-    detail: text.max(600),
-    requiresSeparateWinOutlet: z.boolean(),
-  }),
-  commanderDependence: z.enum(["required", "helps", "independent"]),
-  candidateTurnWindow: z.strictObject({
-    earliestTurn: z.number().int().min(1).max(20),
-    typicalTurn: z.number().int().min(1).max(20),
-    status: z.literal("candidate-unverified-by-d14"),
-  }).refine((w) => w.earliestTurn <= w.typicalTurn, {
-    message: "candidateTurnWindow.earliestTurn must not exceed typicalTurn.",
-  }),
-  interruptionPoints: z.array(text.max(600)).min(1).max(8),
-  relationToS21: z.strictObject({
-    status: z.enum(["unmapped-by-s21", "partially-covered", "extends-s21-hub"]),
-    overlappingFamilies: z.array(text.max(120)).max(12),
-    relatedRelationIds: z.array(text.max(120)).max(16),
-    noveltyClaim: text.max(800),
-  }),
-  relationToS23: z.strictObject({
-    status: z.enum(["distinct-from-s23", "prerequisite-correction", "overlaps-s23-route"]),
-    linkedComboRouteIds: z.array(text.max(120)).max(8),
-    correctionNote: text.max(800).optional(),
-  }),
-  ruleReferences: z.array(s25RuleReferenceSchema).max(8).default([]),
-  evidenceBindings: z.array(s25EvidenceBindingSchema).min(1).max(24),
-  slotGroups: z.array(s25SlotGroupSchema).max(6).optional(),
-  prerequisiteCorrection: s25PrerequisiteCorrectionSchema.optional(),
-  status: z.literal("candidate"),
-}).superRefine((pkg, ctx) => {
-  if (new Set(pkg.memberOracleIds).size !== pkg.memberOracleIds.length) {
-    ctx.addIssue({ code: "custom", message: `Duplicate memberOracleIds in ${pkg.engineId}.` });
-  }
-  const memberSet = new Set(pkg.memberOracleIds);
-  if (pkg.members.length !== pkg.memberOracleIds.length || pkg.members.some((m) => !memberSet.has(m.oracleId))) {
-    ctx.addIssue({ code: "custom", message: `members array must match memberOracleIds 1:1 in ${pkg.engineId}.` });
-  }
-  if (pkg.engineKind === "combo-prerequisite-correction") {
-    if (!pkg.prerequisiteCorrection) {
-      ctx.addIssue({ code: "custom", message: `combo-prerequisite-correction engine ${pkg.engineId} requires prerequisiteCorrection.` });
+export const discoveredEnginePackageSchema = z
+  .strictObject({
+    schemaVersion: z.literal("DiscoveredEnginePackage@1"),
+    engineId: z.string().regex(/^s25-engine:[a-f0-9]{16}$/),
+    title: text.max(240),
+    engineKind: discoveredEngineKindSchema,
+    summary: text.max(2000),
+    memberOracleIds: z.array(text).min(2).max(8),
+    members: z
+      .array(
+        z.strictObject({
+          oracleId: text,
+          cardName: text,
+          faceIndex: nonNegInt,
+          abilityRefs: z.array(text.max(120)).max(8),
+          oracleExcerpts: z.array(text.max(600)).min(1).max(4),
+          roleInEngine: text.max(400),
+        }),
+      )
+      .min(2)
+      .max(8),
+    causalSteps: z.array(s25CausalStepSchema).min(1).max(10),
+    resourcesAndZones: z.strictObject({
+      requiredZones: z.array(s25ZoneSchema).min(1).max(8),
+      resourceInputs: z.array(text.max(400)).min(1).max(8),
+      resourceOutputs: z.array(text.max(400)).min(1).max(8),
+    }),
+    startupConditions: z.array(text.max(600)).min(1).max(8),
+    sustainedConditions: z.array(text.max(600)).max(8),
+    payments: z.strictObject({
+      startupManaText: text.max(400).nullable(),
+      perCycleManaText: text.max(400).nullable(),
+      nonManaPayments: z.array(text.max(400)).max(8),
+    }),
+    perTurnLimit: z.strictObject({
+      kind: enginePerTurnLimitKindSchema,
+      detail: text.max(600),
+      maxPerTurn: positiveInt.optional(),
+    }),
+    outlet: z.strictObject({
+      kind: engineOutletKindSchema,
+      detail: text.max(600),
+      requiresSeparateWinOutlet: z.boolean(),
+    }),
+    commanderDependence: z.enum(["required", "helps", "independent"]),
+    candidateTurnWindow: z
+      .strictObject({
+        earliestTurn: z.number().int().min(1).max(20),
+        typicalTurn: z.number().int().min(1).max(20),
+        status: z.literal("candidate-unverified-by-d14"),
+      })
+      .refine((w) => w.earliestTurn <= w.typicalTurn, {
+        message: "candidateTurnWindow.earliestTurn must not exceed typicalTurn.",
+      }),
+    interruptionPoints: z.array(text.max(600)).min(1).max(8),
+    relationToS21: z.strictObject({
+      status: z.enum(["unmapped-by-s21", "partially-covered", "extends-s21-hub"]),
+      overlappingFamilies: z.array(text.max(120)).max(12),
+      relatedRelationIds: z.array(text.max(120)).max(16),
+      noveltyClaim: text.max(800),
+    }),
+    relationToS23: z.strictObject({
+      status: z.enum(["distinct-from-s23", "prerequisite-correction", "overlaps-s23-route"]),
+      linkedComboRouteIds: z.array(text.max(120)).max(8),
+      correctionNote: text.max(800).optional(),
+    }),
+    ruleReferences: z.array(s25RuleReferenceSchema).max(8).default([]),
+    evidenceBindings: z.array(s25EvidenceBindingSchema).min(1).max(24),
+    slotGroups: z.array(s25SlotGroupSchema).max(6).optional(),
+    prerequisiteCorrection: s25PrerequisiteCorrectionSchema.optional(),
+    status: z.literal("candidate"),
+  })
+  .superRefine((pkg, ctx) => {
+    if (new Set(pkg.memberOracleIds).size !== pkg.memberOracleIds.length) {
+      ctx.addIssue({ code: "custom", message: `Duplicate memberOracleIds in ${pkg.engineId}.` });
     }
-    if (pkg.relationToS23.status !== "prerequisite-correction" || pkg.relationToS23.linkedComboRouteIds.length === 0) {
-      ctx.addIssue({ code: "custom", message: `combo-prerequisite-correction engine ${pkg.engineId} must link target S-23 routeId.` });
+    const memberSet = new Set(pkg.memberOracleIds);
+    if (
+      pkg.members.length !== pkg.memberOracleIds.length ||
+      pkg.members.some((m) => !memberSet.has(m.oracleId))
+    ) {
+      ctx.addIssue({
+        code: "custom",
+        message: `members array must match memberOracleIds 1:1 in ${pkg.engineId}.`,
+      });
     }
-  }
-});
+    if (pkg.engineKind === "combo-prerequisite-correction") {
+      if (!pkg.prerequisiteCorrection) {
+        ctx.addIssue({
+          code: "custom",
+          message: `combo-prerequisite-correction engine ${pkg.engineId} requires prerequisiteCorrection.`,
+        });
+      }
+      if (
+        pkg.relationToS23.status !== "prerequisite-correction" ||
+        pkg.relationToS23.linkedComboRouteIds.length === 0
+      ) {
+        ctx.addIssue({
+          code: "custom",
+          message: `combo-prerequisite-correction engine ${pkg.engineId} must link target S-23 routeId.`,
+        });
+      }
+    }
+  });
 export type DiscoveredEnginePackage = z.infer<typeof discoveredEnginePackageSchema>;
 
 export const s25ProvenanceSchema = z.strictObject({
@@ -287,114 +313,153 @@ export const s25RefMapSchema = z.strictObject({
   snapshotHash: sha256Schema,
   cardRefToOracleId: z.record(shortCardRefSchema, text),
   oracleIdToCardRef: z.record(text, shortCardRefSchema),
-  abilityRefToPointer: z.record(text, z.strictObject({
-    oracleId: text,
-    faceIndex: nonNegInt,
-    pointer: text,
-  })),
+  abilityRefToPointer: z.record(
+    text,
+    z.strictObject({
+      oracleId: text,
+      faceIndex: nonNegInt,
+      pointer: text,
+    }),
+  ),
 });
 export type S25RefMap = z.infer<typeof s25RefMapSchema>;
 
 /** Short-ref model draft schema submitted by Hydrogen subagent or provider before deterministic binding. */
 export const s25ModelDraftSchema = z.strictObject({
-  packages: z.array(z.strictObject({
-    title: text.max(240),
-    engineKind: discoveredEngineKindSchema,
-    summary: text.max(2000),
-    members: z.array(z.strictObject({
-      cardRef: shortCardRefSchema,
-      faceIndex: nonNegInt.default(0),
-      abilityRefs: z.array(text.max(120)).max(8).default([]),
-      oracleExcerpts: z.array(text.max(600)).min(1).max(4),
-      roleInEngine: text.max(400),
-    })).min(2).max(8),
-    causalSteps: z.array(z.strictObject({
-      stepOrder: positiveInt,
-      actorCardRef: shortCardRefSchema,
-      faceIndex: nonNegInt.default(0),
-      abilityRef: text.max(120).optional(),
-      action: text.max(800),
-      resourceDelta: text.max(500),
-      zoneTransition: text.max(500),
-      ruleBasis: text.max(500).optional(),
-    })).min(1).max(10),
-    resourcesAndZones: z.strictObject({
-      requiredZones: z.array(s25ZoneSchema).min(1).max(8),
-      resourceInputs: z.array(text.max(400)).min(1).max(8),
-      resourceOutputs: z.array(text.max(400)).min(1).max(8),
-    }),
-    startupConditions: z.array(text.max(600)).min(1).max(8),
-    sustainedConditions: z.array(text.max(600)).max(8).default([]),
-    payments: z.strictObject({
-      startupManaText: text.max(400).nullable().default(null),
-      perCycleManaText: text.max(400).nullable().default(null),
-      nonManaPayments: z.array(text.max(400)).max(8).default([]),
-    }),
-    perTurnLimit: z.strictObject({
-      kind: enginePerTurnLimitKindSchema,
-      detail: text.max(600),
-      maxPerTurn: positiveInt.optional(),
-    }),
-    outlet: z.strictObject({
-      kind: engineOutletKindSchema,
-      detail: text.max(600),
-      requiresSeparateWinOutlet: z.boolean(),
-    }),
-    commanderDependence: z.enum(["required", "helps", "independent"]),
-    candidateTurnWindow: z.strictObject({
-      earliestTurn: z.number().int().min(1).max(20),
-      typicalTurn: z.number().int().min(1).max(20),
-    }).refine((w) => w.earliestTurn <= w.typicalTurn, {
-      message: "candidateTurnWindow.earliestTurn must not exceed typicalTurn.",
-    }),
-    interruptionPoints: z.array(text.max(600)).min(1).max(8),
-    relationToS21: z.strictObject({
-      status: z.enum(["unmapped-by-s21", "partially-covered", "extends-s21-hub"]),
-      overlappingFamilies: z.array(text.max(120)).max(12).default([]),
-      relatedRelationIds: z.array(text.max(120)).max(16).default([]),
-      noveltyClaim: text.max(800),
-    }),
-    relationToS23: z.strictObject({
-      status: z.enum(["distinct-from-s23", "prerequisite-correction", "overlaps-s23-route"]),
-      linkedComboRouteIds: z.array(text.max(120)).max(8).default([]),
-      correctionNote: text.max(800).optional(),
-    }),
-    ruleReferences: z.array(z.strictObject({
-      crNumber: z.string().regex(/^\d{3}(?:\.\d+[a-z]?)?$/),
-      applicability: text.max(500),
-    })).max(8).default([]),
-    evidenceBindings: z.array(z.strictObject({
-      cardRef: shortCardRefSchema,
-      faceIndex: nonNegInt.default(0),
-      abilityRef: text.max(120).optional(),
-      exactOracleExcerpt: text.max(700),
-      supportsClaim: text.max(600),
-    })).min(1).max(24),
-    slotGroups: z.array(z.strictObject({
-      slotLabel: text.max(80),
-      mode: z.enum(["all", "any-one"]),
-      requiredDistinctCards: positiveInt.max(4).default(1),
-      cardRefs: z.array(shortCardRefSchema).min(1).max(8),
-    })).max(6).optional(),
-    prerequisiteCorrection: z.strictObject({
-      targetRouteId: text,
-      missingRequirementKind: z.enum([
-        "missing-enabler-slot",
-        "missing-outlet-not-game-ending",
-        "missing-target-pool",
-        "missing-zone-or-timing",
-        "legend-or-replacement-rule",
-      ]),
-      missingSlotCardRefs: z.array(shortCardRefSchema).max(16).default([]),
-      correctedOutletKind: engineOutletKindSchema,
-      correctionRationale: text.max(800),
-    }).optional(),
-  })).min(0).max(6),
-  archetypeHint: z.strictObject({
-    suggestedSubTheme: text.max(120),
-    rationale: text.max(600),
-    evidenceCardRefs: z.array(shortCardRefSchema).min(1).max(12),
-  }).optional(),
+  packages: z
+    .array(
+      z.strictObject({
+        title: text.max(240),
+        engineKind: discoveredEngineKindSchema,
+        summary: text.max(2000),
+        members: z
+          .array(
+            z.strictObject({
+              cardRef: shortCardRefSchema,
+              faceIndex: nonNegInt.default(0),
+              abilityRefs: z.array(text.max(120)).max(8).default([]),
+              oracleExcerpts: z.array(text.max(600)).min(1).max(4),
+              roleInEngine: text.max(400),
+            }),
+          )
+          .min(2)
+          .max(8),
+        causalSteps: z
+          .array(
+            z.strictObject({
+              stepOrder: positiveInt,
+              actorCardRef: shortCardRefSchema,
+              faceIndex: nonNegInt.default(0),
+              abilityRef: text.max(120).optional(),
+              action: text.max(800),
+              resourceDelta: text.max(500),
+              zoneTransition: text.max(500),
+              ruleBasis: text.max(500).optional(),
+            }),
+          )
+          .min(1)
+          .max(10),
+        resourcesAndZones: z.strictObject({
+          requiredZones: z.array(s25ZoneSchema).min(1).max(8),
+          resourceInputs: z.array(text.max(400)).min(1).max(8),
+          resourceOutputs: z.array(text.max(400)).min(1).max(8),
+        }),
+        startupConditions: z.array(text.max(600)).min(1).max(8),
+        sustainedConditions: z.array(text.max(600)).max(8).default([]),
+        payments: z.strictObject({
+          startupManaText: text.max(400).nullable().default(null),
+          perCycleManaText: text.max(400).nullable().default(null),
+          nonManaPayments: z.array(text.max(400)).max(8).default([]),
+        }),
+        perTurnLimit: z.strictObject({
+          kind: enginePerTurnLimitKindSchema,
+          detail: text.max(600),
+          maxPerTurn: positiveInt.optional(),
+        }),
+        outlet: z.strictObject({
+          kind: engineOutletKindSchema,
+          detail: text.max(600),
+          requiresSeparateWinOutlet: z.boolean(),
+        }),
+        commanderDependence: z.enum(["required", "helps", "independent"]),
+        candidateTurnWindow: z
+          .strictObject({
+            earliestTurn: z.number().int().min(1).max(20),
+            typicalTurn: z.number().int().min(1).max(20),
+          })
+          .refine((w) => w.earliestTurn <= w.typicalTurn, {
+            message: "candidateTurnWindow.earliestTurn must not exceed typicalTurn.",
+          }),
+        interruptionPoints: z.array(text.max(600)).min(1).max(8),
+        relationToS21: z.strictObject({
+          status: z.enum(["unmapped-by-s21", "partially-covered", "extends-s21-hub"]),
+          overlappingFamilies: z.array(text.max(120)).max(12).default([]),
+          relatedRelationIds: z.array(text.max(120)).max(16).default([]),
+          noveltyClaim: text.max(800),
+        }),
+        relationToS23: z.strictObject({
+          status: z.enum(["distinct-from-s23", "prerequisite-correction", "overlaps-s23-route"]),
+          linkedComboRouteIds: z.array(text.max(120)).max(8).default([]),
+          correctionNote: text.max(800).optional(),
+        }),
+        ruleReferences: z
+          .array(
+            z.strictObject({
+              crNumber: z.string().regex(/^\d{3}(?:\.\d+[a-z]?)?$/),
+              applicability: text.max(500),
+            }),
+          )
+          .max(8)
+          .default([]),
+        evidenceBindings: z
+          .array(
+            z.strictObject({
+              cardRef: shortCardRefSchema,
+              faceIndex: nonNegInt.default(0),
+              abilityRef: text.max(120).optional(),
+              exactOracleExcerpt: text.max(700),
+              supportsClaim: text.max(600),
+            }),
+          )
+          .min(1)
+          .max(24),
+        slotGroups: z
+          .array(
+            z.strictObject({
+              slotLabel: text.max(80),
+              mode: z.enum(["all", "any-one"]),
+              requiredDistinctCards: positiveInt.max(4).default(1),
+              cardRefs: z.array(shortCardRefSchema).min(1).max(8),
+            }),
+          )
+          .max(6)
+          .optional(),
+        prerequisiteCorrection: z
+          .strictObject({
+            targetRouteId: text,
+            missingRequirementKind: z.enum([
+              "missing-enabler-slot",
+              "missing-outlet-not-game-ending",
+              "missing-target-pool",
+              "missing-zone-or-timing",
+              "legend-or-replacement-rule",
+            ]),
+            missingSlotCardRefs: z.array(shortCardRefSchema).max(16).default([]),
+            correctedOutletKind: engineOutletKindSchema,
+            correctionRationale: text.max(800),
+          })
+          .optional(),
+      }),
+    )
+    .min(0)
+    .max(6),
+  archetypeHint: z
+    .strictObject({
+      suggestedSubTheme: text.max(120),
+      rationale: text.max(600),
+      evidenceCardRefs: z.array(shortCardRefSchema).min(1).max(12),
+    })
+    .optional(),
 });
 export type S25ModelDraft = z.infer<typeof s25ModelDraftSchema>;
 
@@ -428,8 +493,14 @@ const FORBIDDEN_S25_KEYS = new Set([
 
 const FORBIDDEN_S25_PROSE_PATTERNS: ReadonlyArray<{ label: string; rx: RegExp }> = [
   { label: "Commander Bracket number", rx: /\bBracket\s*[1-5]\b/i },
-  { label: "numeric power score", rx: /\bpower\s*(?:level|score|rating|estimate)?\s*(?:of\s*)?(?:\d+(?:\.\d+)?\s*\/\s*10|\d+\.\d+)\b/i },
-  { label: "internal score identifier", rx: /\b(?:cardScore|weightedTotal|candidateScore|featureScore|SynergyBaseScorePolicy|ComboFeatureScorePolicy)\b/ },
+  {
+    label: "numeric power score",
+    rx: /\bpower\s*(?:level|score|rating|estimate)?\s*(?:of\s*)?(?:\d+(?:\.\d+)?\s*\/\s*10|\d+\.\d+)\b/i,
+  },
+  {
+    label: "internal score identifier",
+    rx: /\b(?:cardScore|weightedTotal|candidateScore|featureScore|SynergyBaseScorePolicy|ComboFeatureScorePolicy)\b/,
+  },
   { label: "real win-rate claim", rx: /\b\d+(?:\.\d+)?%\s*win\s*rate\b/i },
 ];
 
@@ -441,7 +512,9 @@ function assertNoForbiddenS25Fields(raw: unknown, path = "$"): void {
   }
   for (const [key, value] of Object.entries(raw as Record<string, unknown>)) {
     if (FORBIDDEN_S25_KEYS.has(key)) {
-      throw new Error(`S-25@${S25_ENGINE_DISCOVERY_V1_VERSION} forbidden scoring/rating field "${key}" at ${path}.${key}.`);
+      throw new Error(
+        `S-25@${S25_ENGINE_DISCOVERY_V1_VERSION} forbidden scoring/rating field "${key}" at ${path}.${key}.`,
+      );
     }
     assertNoForbiddenS25Fields(value, `${path}.${key}`);
   }
@@ -450,7 +523,9 @@ function assertNoForbiddenS25Fields(raw: unknown, path = "$"): void {
 function assertNoForbiddenS25Prose(prose: string, label: string): void {
   for (const { label: patternLabel, rx } of FORBIDDEN_S25_PROSE_PATTERNS) {
     if (rx.test(prose)) {
-      throw new Error(`S-25@${S25_ENGINE_DISCOVERY_V1_VERSION} ${label} violates no-scoring/no-winrate boundary (${patternLabel}).`);
+      throw new Error(
+        `S-25@${S25_ENGINE_DISCOVERY_V1_VERSION} ${label} violates no-scoring/no-winrate boundary (${patternLabel}).`,
+      );
     }
   }
 }
@@ -458,8 +533,8 @@ function assertNoForbiddenS25Prose(prose: string, label: string): void {
 function normalizeForExcerptMatch(input: string): string {
   return input
     .replaceAll("’", "'")
-    .replaceAll("“", "\"")
-    .replaceAll("”", "\"")
+    .replaceAll("“", '"')
+    .replaceAll("”", '"')
     .replaceAll("—", "-")
     .replaceAll("–", "-")
     .replace(/\s+/g, " ")
@@ -508,22 +583,29 @@ export function computeS25AnomalySignals(
   const signals: S25AnomalySignal[] = [];
 
   const mainboardCards = basic.cardFacts.filter((c) => c.zone === "main");
-  const totalMainboard = Math.max(1, mainboardCards.reduce((sum, c) => sum + c.quantity, 0));
-  const mainboardCreatures = mainboardCards.filter((c) => (c.faces[0]?.cardTypes ?? []).includes("Creature"));
+  const totalMainboard = Math.max(
+    1,
+    mainboardCards.reduce((sum, c) => sum + c.quantity, 0),
+  );
+  const mainboardCreatures = mainboardCards.filter((c) =>
+    (c.faces[0]?.cardTypes ?? []).includes("Creature"),
+  );
   const mainboardCreatureQty = mainboardCreatures.reduce((sum, c) => sum + c.quantity, 0);
 
   if (mainboardCreatureQty <= 12) {
-    signals.push(s25AnomalySignalSchema.parse({
-      schemaVersion: "S25AnomalySignal@1",
-      signalId: "anomaly:low-mainboard-creatures",
-      kind: "low-mainboard-creatures",
-      numerator: mainboardCreatureQty,
-      denominator: totalMainboard,
-      ratio: Math.round((mainboardCreatureQty / totalMainboard) * 10_000) / 10_000,
-      source: "basic.cardFacts[zone=main,frontFace.cardTypes includes Creature]",
-      summary: `Only ${mainboardCreatureQty}/${totalMainboard} mainboard cards are creatures; inspect library-flip, Polymorph, blink, or constrained creature-pool engines.`,
-      relatedOracleIds: mainboardCreatures.map((c) => c.oracleId).slice(0, 32),
-    }));
+    signals.push(
+      s25AnomalySignalSchema.parse({
+        schemaVersion: "S25AnomalySignal@1",
+        signalId: "anomaly:low-mainboard-creatures",
+        kind: "low-mainboard-creatures",
+        numerator: mainboardCreatureQty,
+        denominator: totalMainboard,
+        ratio: Math.round((mainboardCreatureQty / totalMainboard) * 10_000) / 10_000,
+        source: "basic.cardFacts[zone=main,frontFace.cardTypes includes Creature]",
+        summary: `Only ${mainboardCreatureQty}/${totalMainboard} mainboard cards are creatures; inspect library-flip, Polymorph, blink, or constrained creature-pool engines.`,
+        relatedOracleIds: mainboardCreatures.map((c) => c.oracleId).slice(0, 32),
+      }),
+    );
   }
 
   let nonlandQty = 0;
@@ -553,17 +635,19 @@ export function computeS25AnomalySignals(
   const mvGap = Math.max(0, Math.round((avgRulesMv - avgCastMv) * 1000) / 1000);
 
   if (mvGap >= 0.15 || highMvOracles.length >= 3) {
-    signals.push(s25AnomalySignalSchema.parse({
-      schemaVersion: "S25AnomalySignal@1",
-      signalId: "anomaly:rules-vs-cast-mv-gap",
-      kind: "rules-vs-cast-mv-gap",
-      numerator: mvGapOracles.length,
-      denominator: denomNonland,
-      ratio: Math.round((mvGapOracles.length / denomNonland) * 10_000) / 10_000,
-      source: "basic.cardFacts[nonland].manaValue vs getCurveDisplayCost().manaValue",
-      summary: `${mvGapOracles.length}/${denomNonland} nonland spells have MV>=7 or rules-vs-castable MV gap >=2 (avg rules MV ${avgRulesMv.toFixed(2)} vs castable ${avgCastMv.toFixed(2)}); inspect top-deck MV payoffs, cost-cheating, or alternate-cost engines.`,
-      relatedOracleIds: [...new Set(mvGapOracles)].slice(0, 32),
-    }));
+    signals.push(
+      s25AnomalySignalSchema.parse({
+        schemaVersion: "S25AnomalySignal@1",
+        signalId: "anomaly:rules-vs-cast-mv-gap",
+        kind: "rules-vs-cast-mv-gap",
+        numerator: mvGapOracles.length,
+        denominator: denomNonland,
+        ratio: Math.round((mvGapOracles.length / denomNonland) * 10_000) / 10_000,
+        source: "basic.cardFacts[nonland].manaValue vs getCurveDisplayCost().manaValue",
+        summary: `${mvGapOracles.length}/${denomNonland} nonland spells have MV>=7 or rules-vs-castable MV gap >=2 (avg rules MV ${avgRulesMv.toFixed(2)} vs castable ${avgCastMv.toFixed(2)}); inspect top-deck MV payoffs, cost-cheating, or alternate-cost engines.`,
+        relatedOracleIds: [...new Set(mvGapOracles)].slice(0, 32),
+      }),
+    );
   }
 
   const specialCostCards = basic.cardFacts.filter((card) => {
@@ -573,38 +657,44 @@ export function computeS25AnomalySignals(
     return castMv < card.manaValue || card.faces.length > 1;
   });
   if (specialCostCards.length >= 4) {
-    signals.push(s25AnomalySignalSchema.parse({
-      schemaVersion: "S25AnomalySignal@1",
-      signalId: "anomaly:special-cost-distribution",
-      kind: "special-cost-distribution",
-      numerator: specialCostCards.length,
-      denominator: denomNonland,
-      ratio: Math.round((specialCostCards.length / denomNonland) * 10_000) / 10_000,
-      source: "basic.cardFacts[nonland: castableMV < rulesMV or multi-face]",
-      summary: `${specialCostCards.length}/${denomNonland} nonland cards use alternate/split/multi-face costs; verify exact face texts and casting vs rules MV interactions.`,
-      relatedOracleIds: specialCostCards.map((c) => c.oracleId).slice(0, 32),
-    }));
+    signals.push(
+      s25AnomalySignalSchema.parse({
+        schemaVersion: "S25AnomalySignal@1",
+        signalId: "anomaly:special-cost-distribution",
+        kind: "special-cost-distribution",
+        numerator: specialCostCards.length,
+        denominator: denomNonland,
+        ratio: Math.round((specialCostCards.length / denomNonland) * 10_000) / 10_000,
+        source: "basic.cardFacts[nonland: castableMV < rulesMV or multi-face]",
+        summary: `${specialCostCards.length}/${denomNonland} nonland cards use alternate/split/multi-face costs; verify exact face texts and casting vs rules MV interactions.`,
+        relatedOracleIds: specialCostCards.map((c) => c.oracleId).slice(0, 32),
+      }),
+    );
   }
 
   const commanderIds = new Set(basic.snapshot.commanders.map((c) => c.oracleId));
   const totalS21Synergies = mechanisms.relations.filter((r) => r.polarity === "synergy").length;
   const commanderS21Edges = mechanisms.relations.filter(
-    (r) => r.polarity === "synergy" && (commanderIds.has(r.from.oracleId) || commanderIds.has(r.to.oracleId)),
+    (r) =>
+      r.polarity === "synergy" &&
+      (commanderIds.has(r.from.oracleId) || commanderIds.has(r.to.oracleId)),
   ).length;
   const commanderShare = totalS21Synergies > 0 ? commanderS21Edges / totalS21Synergies : 0;
 
   if (commanderS21Edges <= 6 || commanderShare < 0.1) {
-    signals.push(s25AnomalySignalSchema.parse({
-      schemaVersion: "S25AnomalySignal@1",
-      signalId: "anomaly:low-commander-s21-coverage",
-      kind: "low-commander-s21-coverage",
-      numerator: commanderS21Edges,
-      denominator: Math.max(1, totalS21Synergies),
-      ratio: Math.round(commanderShare * 10_000) / 10_000,
-      source: "mechanisms.relations[polarity=synergy, touches commander]",
-      summary: `Commander participates in only ${commanderS21Edges}/${totalS21Synergies} deterministic S-21 synergy edges; inspect unmodeled commander-centric engines.`,
-      relatedOracleIds: [...commanderIds],
-    }));
+    signals.push(
+      s25AnomalySignalSchema.parse({
+        schemaVersion: "S25AnomalySignal@1",
+        signalId: "anomaly:low-commander-s21-coverage",
+        kind: "low-commander-s21-coverage",
+        numerator: commanderS21Edges,
+        denominator: Math.max(1, totalS21Synergies),
+        ratio: Math.round(commanderShare * 10_000) / 10_000,
+        source: "mechanisms.relations[polarity=synergy, touches commander]",
+        summary: `Commander participates in only ${commanderS21Edges}/${totalS21Synergies} deterministic S-21 synergy edges; inspect unmodeled commander-centric engines.`,
+        relatedOracleIds: [...commanderIds],
+      }),
+    );
   }
 
   const s21Touched = new Set<string>();
@@ -621,25 +711,34 @@ export function computeS25AnomalySignals(
     const frontTypes = card.faces[0]?.cardTypes ?? [];
     if (frontTypes.includes("Land")) return false;
     const cap = capByOracle.get(card.oracleId);
-    const unmodeled = Array.isArray((cap?.profile as { unmodeledLines?: unknown[] } | undefined)?.unmodeledLines)
+    const unmodeled = Array.isArray(
+      (cap?.profile as { unmodeledLines?: unknown[] } | undefined)?.unmodeledLines,
+    )
       ? (cap!.profile as { unmodeledLines: unknown[] }).unmodeledLines.length
       : 0;
     const hasSignificantText = card.faces.some((f) => (f.oracleText ?? "").trim().length >= 80);
-    return (!s21Touched.has(card.oracleId) && !s23Touched.has(card.oracleId) && (unmodeled > 0 || hasSignificantText));
+    return (
+      !s21Touched.has(card.oracleId) &&
+      !s23Touched.has(card.oracleId) &&
+      (unmodeled > 0 || hasSignificantText)
+    );
   });
 
   if (unexplainedCards.length > 0) {
-    signals.push(s25AnomalySignalSchema.parse({
-      schemaVersion: "S25AnomalySignal@1",
-      signalId: "anomaly:unexplained-key-abilities",
-      kind: "unexplained-key-abilities",
-      numerator: unexplainedCards.length,
-      denominator: denomNonland,
-      ratio: Math.round((unexplainedCards.length / denomNonland) * 10_000) / 10_000,
-      source: "basic.cardFacts[nonland] not in S-21 relations or S-23 routes with unmodeledLines or substantial oracleText",
-      summary: `${unexplainedCards.length}/${denomNonland} nonland cards with substantial rules text or unmodeled lines have zero S-21/S-23 links.`,
-      relatedOracleIds: unexplainedCards.map((c) => c.oracleId).slice(0, 32),
-    }));
+    signals.push(
+      s25AnomalySignalSchema.parse({
+        schemaVersion: "S25AnomalySignal@1",
+        signalId: "anomaly:unexplained-key-abilities",
+        kind: "unexplained-key-abilities",
+        numerator: unexplainedCards.length,
+        denominator: denomNonland,
+        ratio: Math.round((unexplainedCards.length / denomNonland) * 10_000) / 10_000,
+        source:
+          "basic.cardFacts[nonland] not in S-21 relations or S-23 routes with unmodeledLines or substantial oracleText",
+        summary: `${unexplainedCards.length}/${denomNonland} nonland cards with substantial rules text or unmodeled lines have zero S-21/S-23 links.`,
+        relatedOracleIds: unexplainedCards.map((c) => c.oracleId).slice(0, 32),
+      }),
+    );
   }
 
   if (knownCombos.routeGroups.routes.length > 0) {
@@ -647,17 +746,24 @@ export function computeS25AnomalySignals(
     for (const route of knownCombos.routeGroups.routes) {
       for (const id of route.components) comboCardIds.add(id);
     }
-    signals.push(s25AnomalySignalSchema.parse({
-      schemaVersion: "S25AnomalySignal@1",
-      signalId: "anomaly:known-combo-prerequisite-audit",
-      kind: "known-combo-prerequisite-audit",
-      numerator: knownCombos.routeGroups.routes.length,
-      denominator: Math.max(1, knownCombos.retrieval.candidates.length),
-      ratio: Math.round((knownCombos.routeGroups.routes.length / Math.max(1, knownCombos.retrieval.candidates.length)) * 10_000) / 10_000,
-      source: "knownCombos.routeGroups.routes vs knownCombos.retrieval.candidates",
-      summary: `${knownCombos.routeGroups.routes.length} Spellbook route(s) present; check whether any route has unstated third-card enablers (e.g., deathtouch/target-pool) or non-game-ending outlets.`,
-      relatedOracleIds: [...comboCardIds].slice(0, 32),
-    }));
+    signals.push(
+      s25AnomalySignalSchema.parse({
+        schemaVersion: "S25AnomalySignal@1",
+        signalId: "anomaly:known-combo-prerequisite-audit",
+        kind: "known-combo-prerequisite-audit",
+        numerator: knownCombos.routeGroups.routes.length,
+        denominator: Math.max(1, knownCombos.retrieval.candidates.length),
+        ratio:
+          Math.round(
+            (knownCombos.routeGroups.routes.length /
+              Math.max(1, knownCombos.retrieval.candidates.length)) *
+              10_000,
+          ) / 10_000,
+        source: "knownCombos.routeGroups.routes vs knownCombos.retrieval.candidates",
+        summary: `${knownCombos.routeGroups.routes.length} Spellbook route(s) present; check whether any route has unstated third-card enablers (e.g., deathtouch/target-pool) or non-game-ending outlets.`,
+        relatedOracleIds: [...comboCardIds].slice(0, 32),
+      }),
+    );
   }
 
   return signals;
@@ -675,8 +781,8 @@ export const S25_SYSTEM_PROMPT = [
   "- For dual-face/MDFC/split/adventure cards, cite the exact faceIndex (0 = front face, 1 = back/second face).",
   "- In human-readable prose fields (title, summary, action, startupConditions, sustainedConditions, interruptionPoints, detail, rationale), ALWAYS use exact English card names and NEVER write raw short refs like C1 or C93 (put C# refs ONLY inside cardRef, actorCardRef, cardRefs, and missingSlotCardRefs). NEVER mention any other deck card's proper name in title/summary/causalSteps/startupConditions/outlet.detail unless that card is included in members or evidenceBindings (refer to external separate payoffs generically, e.g. 'separate X-spell or Gate finishers').",
   "- For `combo-prerequisite-correction`, target an exact `routeId` from `knownComboRoutes`, explain the missing enabler/outlet/rule condition, and specify `prerequisiteCorrection`.",
-  "- IMPORTANT FOR REACHABILITY (`slotGroups`): Whenever an engine works with interchangeable functional pools (e.g., Commander + ANY 1 deathtouch enabler + ANY 1 untapper, or 1 core piece + ANY 1 equip-cost reducer), ALWAYS emit `slotGroups` separating mandatory singletons (`mode: \"all\"`) from interchangeable card pools (`mode: \"any-one\"`, `requiredDistinctCards: 1`) so D-14 computes true AND-of-ORs probability instead of assuming all listed member cards must be drawn simultaneously.",
-  "- CONCISENESS & JSON BUDGET: Focus on the 1 to 3 highest-impact genuinely distinct engines or combo prerequisite corrections (or `[]` if none; do NOT pad to 6). Keep reasoning concise and emit compact single-line JSON (no pretty indentation). Keep every prose field brief (1–2 short sentences, 2–4 causalSteps, 2–4 interruptionPoints, 1 short verbatim excerpt per card, brief mana text like \"{R}{W}{B} + {2}\"). Escape any double quotes inside JSON strings properly.",
+  '- IMPORTANT FOR REACHABILITY (`slotGroups`): Whenever an engine works with interchangeable functional pools (e.g., Commander + ANY 1 deathtouch enabler + ANY 1 untapper, or 1 core piece + ANY 1 equip-cost reducer), ALWAYS emit `slotGroups` separating mandatory singletons (`mode: "all"`) from interchangeable card pools (`mode: "any-one"`, `requiredDistinctCards: 1`) so D-14 computes true AND-of-ORs probability instead of assuming all listed member cards must be drawn simultaneously.',
+  '- CONCISENESS & JSON BUDGET: Focus on the 1 to 3 highest-impact genuinely distinct engines or combo prerequisite corrections (or `[]` if none; do NOT pad to 6). Keep reasoning concise and emit compact single-line JSON (no pretty indentation). Keep every prose field brief (1–2 short sentences, 2–4 causalSteps, 2–4 interruptionPoints, 1 short verbatim excerpt per card, brief mana text like "{R}{W}{B} + {2}"). Escape any double quotes inside JSON strings properly.',
   "Return strict compact JSON matching S25ModelDraft (no markdown fences, no extra keys).",
 ].join("\n");
 
@@ -684,7 +790,8 @@ export const S25_MODEL_DRAFT_SCHEMA_HINT = {
   packages: [
     {
       title: "concise engine name (exact card names, zero scores/Brackets)",
-      engineKind: "commander-core-engine | hidden-combo-line | deck-architecture-exploit | multi-card-value-loop | combo-prerequisite-correction",
+      engineKind:
+        "commander-core-engine | hidden-combo-line | deck-architecture-exploit | multi-card-value-loop | combo-prerequisite-correction",
       summary: "concise grounded explanation of how the engine operates",
       members: [
         {
@@ -692,7 +799,8 @@ export const S25_MODEL_DRAFT_SCHEMA_HINT = {
           faceIndex: 0,
           abilityRefs: [],
           oracleExcerpts: ["short verbatim substring from face 0 oracleText"],
-          roleInEngine: "short free-text role description (e.g. commander enabler, untap engine, payoff)",
+          roleInEngine:
+            "short free-text role description (e.g. commander enabler, untap engine, payoff)",
         },
       ],
       causalSteps: [
@@ -763,10 +871,13 @@ export const S25_MODEL_DRAFT_SCHEMA_HINT = {
         },
       ],
       prerequisiteCorrection: {
-        targetRouteId: "ONLY when engineKind is combo-prerequisite-correction: exact routeId from s23KnownComboRoutes",
-        missingRequirementKind: "missing-enabler-slot | missing-outlet-not-game-ending | missing-target-pool | missing-zone-or-timing | legend-or-replacement-rule",
+        targetRouteId:
+          "ONLY when engineKind is combo-prerequisite-correction: exact routeId from s23KnownComboRoutes",
+        missingRequirementKind:
+          "missing-enabler-slot | missing-outlet-not-game-ending | missing-target-pool | missing-zone-or-timing | legend-or-replacement-rule",
         missingSlotCardRefs: ["C12"],
-        correctedOutletKind: "game-end | board-control | sustained-restriction | repeatable-resource | finite-benefit",
+        correctedOutletKind:
+          "game-end | board-control | sustained-restriction | repeatable-resource | finite-benefit",
         correctionRationale: "concise rules rationale <= 800 chars",
       },
     },
@@ -874,7 +985,10 @@ export function buildS25DiscoveryRequest(
   const s23Hash = hash(knownCombos);
 
   const sortedFacts = [...basic.cardFacts].sort(
-    (a, b) => a.zone.localeCompare(b.zone) || a.name.localeCompare(b.name) || a.oracleId.localeCompare(b.oracleId),
+    (a, b) =>
+      a.zone.localeCompare(b.zone) ||
+      a.name.localeCompare(b.name) ||
+      a.oracleId.localeCompare(b.oracleId),
   );
   const cardRefToOracleId: Record<string, string> = {};
   const oracleIdToCardRef: Record<string, string> = {};
@@ -886,7 +1000,10 @@ export function buildS25DiscoveryRequest(
 
   const requireRef = (oracleId: string) => {
     const ref = oracleIdToCardRef[oracleId];
-    if (!ref) throw new Error(`S-25@${S25_ENGINE_DISCOVERY_V1_VERSION} missing cardRef for oracleId ${oracleId}.`);
+    if (!ref)
+      throw new Error(
+        `S-25@${S25_ENGINE_DISCOVERY_V1_VERSION} missing cardRef for oracleId ${oracleId}.`,
+      );
     return ref;
   };
 
@@ -910,7 +1027,18 @@ export function buildS25DiscoveryRequest(
     const cardRef = requireRef(card.oracleId);
     const frontTypes = card.faces[0]?.cardTypes ?? [];
     for (const ct of frontTypes) {
-      if (["Creature", "Instant", "Sorcery", "Artifact", "Enchantment", "Planeswalker", "Battle", "Land"].includes(ct)) {
+      if (
+        [
+          "Creature",
+          "Instant",
+          "Sorcery",
+          "Artifact",
+          "Enchantment",
+          "Planeswalker",
+          "Battle",
+          "Land",
+        ].includes(ct)
+      ) {
         cardTypeCounts[ct] = (cardTypeCounts[ct] ?? 0) + card.quantity;
       }
     }
@@ -931,13 +1059,21 @@ export function buildS25DiscoveryRequest(
     for (const entry of cap?.abilities ?? []) {
       const abilityRef = `${cardRef}.a${aIdx++}`;
       const faceIndex = 0;
-      abilityRefToPointer[abilityRef] = { oracleId: card.oracleId, faceIndex, pointer: entry.pointer };
+      abilityRefToPointer[abilityRef] = {
+        oracleId: card.oracleId,
+        faceIndex,
+        pointer: entry.pointer,
+      };
       abilityRefs.push({ abilityRef, faceIndex, pointer: entry.pointer });
     }
     for (const entry of cap?.ruleProcedures ?? []) {
       const abilityRef = `${cardRef}.p${aIdx++}`;
       const faceIndex = 0;
-      abilityRefToPointer[abilityRef] = { oracleId: card.oracleId, faceIndex, pointer: entry.pointer };
+      abilityRefToPointer[abilityRef] = {
+        oracleId: card.oracleId,
+        faceIndex,
+        pointer: entry.pointer,
+      };
       abilityRefs.push({ abilityRef, faceIndex, pointer: entry.pointer });
     }
 
@@ -964,7 +1100,9 @@ export function buildS25DiscoveryRequest(
 
   const commanderIds = new Set(basic.snapshot.commanders.map((c) => c.oracleId));
   const commanderS21EdgeCount = mechanisms.relations.filter(
-    (r) => r.polarity === "synergy" && (commanderIds.has(r.from.oracleId) || commanderIds.has(r.to.oracleId)),
+    (r) =>
+      r.polarity === "synergy" &&
+      (commanderIds.has(r.from.oracleId) || commanderIds.has(r.to.oracleId)),
   ).length;
 
   const nameByOracle = new Map(basic.cardFacts.map((c) => [c.oracleId, c.name]));
@@ -974,9 +1112,10 @@ export function buildS25DiscoveryRequest(
   const s23KnownComboRoutes = knownCombos.routeGroups.routes.map((route) => {
     const assessments = route.candidateIds.map((cid) => assessmentByCand.get(cid)).filter(Boolean);
     const repCand = route.candidateIds.map((cid) => candById.get(cid)).find(Boolean);
-    const rawSteps = repCand?.sourceProcedure.description.status === "present"
-      ? repCand.sourceProcedure.description.value.replace(/\s+/g, " ").trim()
-      : "";
+    const rawSteps =
+      repCand?.sourceProcedure.description.status === "present"
+        ? repCand.sourceProcedure.description.value.replace(/\s+/g, " ").trim()
+        : "";
     return {
       routeId: route.routeId,
       componentCardRefs: route.components.map(requireRef),
@@ -986,21 +1125,29 @@ export function buildS25DiscoveryRequest(
       gaps: [...new Set(assessments.flatMap((a) => a!.gaps))].slice(0, 6),
       outletKinds: [...new Set(assessments.flatMap((a) => a!.outletKinds ?? []))].sort(),
       helperOnly: assessments.length > 0 && assessments.every((a) => Boolean(a!.helperOnly)),
-      ...(rawSteps ? { stepsSnippet: rawSteps.length > 360 ? `${rawSteps.slice(0, 357)}...` : rawSteps } : {}),
+      ...(rawSteps
+        ? { stepsSnippet: rawSteps.length > 360 ? `${rawSteps.slice(0, 357)}...` : rawSteps }
+        : {}),
     };
   });
 
   const promptPacket: S25EngineDiscoveryRequestBundle["promptPacket"] = {
     schemaVersion: "S25PromptPacket@1",
     deckName: basic.snapshot.name,
-    commanders: basic.snapshot.commanders.map((c) => ({ cardRef: requireRef(c.oracleId), name: c.name })),
+    commanders: basic.snapshot.commanders.map((c) => ({
+      cardRef: requireRef(c.oracleId),
+      name: c.name,
+    })),
     staticFacts: {
       totalCards: basic.cardFacts.reduce((s, c) => s + c.quantity, 0),
       cardTypeCounts,
       mainboardCreatures,
       averageRulesManaValue: nonlandQty > 0 ? Math.round((rulesMvSum / nonlandQty) * 100) / 100 : 0,
-      averageCastableManaValue: nonlandQty > 0 ? Math.round((castMvSum / nonlandQty) * 100) / 100 : 0,
-      roleTotals: Object.fromEntries(basic.capabilityFeatures.roleTotals.map((r) => [r.role, r.entities])),
+      averageCastableManaValue:
+        nonlandQty > 0 ? Math.round((castMvSum / nonlandQty) * 100) / 100 : 0,
+      roleTotals: Object.fromEntries(
+        basic.capabilityFeatures.roleTotals.map((r) => [r.role, r.entities]),
+      ),
     },
     anomalySignals: anomalySignals.map((sig) => ({
       signalId: sig.signalId,
@@ -1014,11 +1161,15 @@ export function buildS25DiscoveryRequest(
     })),
     s21Summary: {
       totalSynergyRelations: mechanisms.relations.filter((r) => r.polarity === "synergy").length,
-      totalAntiSynergyRelations: mechanisms.relations.filter((r) => r.polarity === "anti-synergy").length,
+      totalAntiSynergyRelations: mechanisms.relations.filter((r) => r.polarity === "anti-synergy")
+        .length,
       totalChains: mechanisms.chains.length,
       commanderS21EdgeCount,
       topEquivalenceGroups: [...mechanisms.equivalenceGroups]
-        .sort((a, b) => b.relationCount - a.relationCount || a.equivalenceKey.localeCompare(b.equivalenceKey))
+        .sort(
+          (a, b) =>
+            b.relationCount - a.relationCount || a.equivalenceKey.localeCompare(b.equivalenceKey),
+        )
         .slice(0, 20)
         .map((g) => ({
           family: g.family,
@@ -1114,12 +1265,16 @@ export function bindS25DraftToDiscoveryResult(params: {
   const factByOracle = new Map(basic.cardFacts.map((c) => [c.oracleId, c]));
   const knownRouteIds = new Set(knownCombos.routeGroups.routes.map((r) => r.routeId));
   const knownRelationIds = new Set(mechanisms.relations.map((r) => r.relationId));
-  const nonBasicDeckCards = basic.cardFacts.filter((c) => !(c.faces[0]?.supertypes ?? []).includes("Basic"));
+  const nonBasicDeckCards = basic.cardFacts.filter(
+    (c) => !(c.faces[0]?.supertypes ?? []).includes("Basic"),
+  );
 
   const resolveCardRef = (cardRef: string, context: string): string => {
     const oracleId = request.refMap.cardRefToOracleId[cardRef];
     if (!oracleId || !factByOracle.has(oracleId)) {
-      throw new Error(`S-25@${S25_ENGINE_DISCOVERY_V1_VERSION} unknown cardRef "${cardRef}" in ${context}.`);
+      throw new Error(
+        `S-25@${S25_ENGINE_DISCOVERY_V1_VERSION} unknown cardRef "${cardRef}" in ${context}.`,
+      );
     }
     return oracleId;
   };
@@ -1132,7 +1287,9 @@ export function bindS25DraftToDiscoveryResult(params: {
   ): void => {
     const fact = factByOracle.get(oracleId);
     if (!fact) {
-      throw new Error(`S-25@${S25_ENGINE_DISCOVERY_V1_VERSION} oracleId ${oracleId} outside snapshot in ${context}.`);
+      throw new Error(
+        `S-25@${S25_ENGINE_DISCOVERY_V1_VERSION} oracleId ${oracleId} outside snapshot in ${context}.`,
+      );
     }
     const face = fact.faces.find((f) => f.faceIndex === faceIndex) ?? fact.faces[faceIndex];
     if (!face) {
@@ -1140,7 +1297,9 @@ export function bindS25DraftToDiscoveryResult(params: {
         `S-25@${S25_ENGINE_DISCOVERY_V1_VERSION} invalid faceIndex ${faceIndex} for ${fact.name} (${fact.faces.length} face(s)) in ${context}.`,
       );
     }
-    const hay = normalizeForExcerptMatch(`${face.name} ${face.typeLine} ${face.manaCost ?? ""} ${face.oracleText}`);
+    const hay = normalizeForExcerptMatch(
+      `${face.name} ${face.typeLine} ${face.manaCost ?? ""} ${face.oracleText}`,
+    );
     const needle = normalizeForExcerptMatch(excerpt);
     if (needle.length < 3 || !hay.includes(needle)) {
       throw new Error(
@@ -1149,11 +1308,17 @@ export function bindS25DraftToDiscoveryResult(params: {
     }
   };
 
-  const verifyAbilityRef = (oracleId: string, abilityRef: string | undefined, context: string): void => {
+  const verifyAbilityRef = (
+    oracleId: string,
+    abilityRef: string | undefined,
+    context: string,
+  ): void => {
     if (!abilityRef) return;
     const entry = request.refMap.abilityRefToPointer[abilityRef];
     if (!entry || entry.oracleId !== oracleId) {
-      throw new Error(`S-25@${S25_ENGINE_DISCOVERY_V1_VERSION} invalid abilityRef "${abilityRef}" for ${oracleId} in ${context}.`);
+      throw new Error(
+        `S-25@${S25_ENGINE_DISCOVERY_V1_VERSION} invalid abilityRef "${abilityRef}" for ${oracleId} in ${context}.`,
+      );
     }
   };
 
@@ -1166,7 +1331,9 @@ export function bindS25DraftToDiscoveryResult(params: {
     const boundMembers = draftPkg.members.map((m, mIdx) => {
       const oracleId = resolveCardRef(m.cardRef, `${ctxLabel}.members[${mIdx}]`);
       if (seenMembers.has(oracleId)) {
-        throw new Error(`S-25@${S25_ENGINE_DISCOVERY_V1_VERSION} duplicate member ${m.cardRef} (${oracleId}) in ${ctxLabel}.`);
+        throw new Error(
+          `S-25@${S25_ENGINE_DISCOVERY_V1_VERSION} duplicate member ${m.cardRef} (${oracleId}) in ${ctxLabel}.`,
+        );
       }
       seenMembers.add(oracleId);
       const fact = factByOracle.get(oracleId)!;
@@ -1193,7 +1360,9 @@ export function bindS25DraftToDiscoveryResult(params: {
       const actorOracleId = resolveCardRef(step.actorCardRef, `${ctxLabel}.causalSteps[${sIdx}]`);
       const fact = factByOracle.get(actorOracleId)!;
       if (!fact.faces.some((f) => f.faceIndex === step.faceIndex) && !fact.faces[step.faceIndex]) {
-        throw new Error(`S-25@${S25_ENGINE_DISCOVERY_V1_VERSION} invalid faceIndex ${step.faceIndex} for ${fact.name} in ${ctxLabel}.causalSteps[${sIdx}].`);
+        throw new Error(
+          `S-25@${S25_ENGINE_DISCOVERY_V1_VERSION} invalid faceIndex ${step.faceIndex} for ${fact.name} in ${ctxLabel}.causalSteps[${sIdx}].`,
+        );
       }
       verifyAbilityRef(actorOracleId, step.abilityRef, `${ctxLabel}.causalSteps[${sIdx}]`);
       return {
@@ -1212,7 +1381,12 @@ export function bindS25DraftToDiscoveryResult(params: {
     const boundEvidence = draftPkg.evidenceBindings.map((ev, eIdx) => {
       const oracleId = resolveCardRef(ev.cardRef, `${ctxLabel}.evidenceBindings[${eIdx}]`);
       verifyAbilityRef(oracleId, ev.abilityRef, `${ctxLabel}.evidenceBindings[${eIdx}]`);
-      verifyFaceAndExcerpt(oracleId, ev.faceIndex, ev.exactOracleExcerpt, `${ctxLabel}.evidenceBindings[${eIdx}]`);
+      verifyFaceAndExcerpt(
+        oracleId,
+        ev.faceIndex,
+        ev.exactOracleExcerpt,
+        `${ctxLabel}.evidenceBindings[${eIdx}]`,
+      );
       return {
         oracleId,
         faceIndex: ev.faceIndex,
@@ -1232,25 +1406,34 @@ export function bindS25DraftToDiscoveryResult(params: {
     // Validate S-21 and S-23 links
     for (const relId of draftPkg.relationToS21.relatedRelationIds) {
       if (!knownRelationIds.has(relId)) {
-        throw new Error(`S-25@${S25_ENGINE_DISCOVERY_V1_VERSION} unknown S-21 relationId "${relId}" in ${ctxLabel}.`);
+        throw new Error(
+          `S-25@${S25_ENGINE_DISCOVERY_V1_VERSION} unknown S-21 relationId "${relId}" in ${ctxLabel}.`,
+        );
       }
     }
     for (const routeId of draftPkg.relationToS23.linkedComboRouteIds) {
       if (!knownRouteIds.has(routeId)) {
-        throw new Error(`S-25@${S25_ENGINE_DISCOVERY_V1_VERSION} unknown S-23 linkedComboRouteId "${routeId}" in ${ctxLabel}.`);
+        throw new Error(
+          `S-25@${S25_ENGINE_DISCOVERY_V1_VERSION} unknown S-23 linkedComboRouteId "${routeId}" in ${ctxLabel}.`,
+        );
       }
     }
 
     let boundSlotGroups: S25SlotGroup[] | undefined;
     if (draftPkg.slotGroups && draftPkg.slotGroups.length > 0) {
       boundSlotGroups = draftPkg.slotGroups.map((sg, sgIdx) => {
-        const oracleIds = [...new Set(
-          sg.cardRefs.map((ref, refIdx) => {
-            const oid = resolveCardRef(ref, `${ctxLabel}.slotGroups[${sgIdx}].cardRefs[${refIdx}]`);
-            allCitedOracles.add(oid);
-            return oid;
-          }),
-        )];
+        const oracleIds = [
+          ...new Set(
+            sg.cardRefs.map((ref, refIdx) => {
+              const oid = resolveCardRef(
+                ref,
+                `${ctxLabel}.slotGroups[${sgIdx}].cardRefs[${refIdx}]`,
+              );
+              allCitedOracles.add(oid);
+              return oid;
+            }),
+          ),
+        ];
         if (sg.mode === "any-one" && sg.requiredDistinctCards > oracleIds.length) {
           throw new Error(
             `S-25@${S25_ENGINE_DISCOVERY_V1_VERSION} slotGroups[${sgIdx}] (${sg.slotLabel}) requires ${sg.requiredDistinctCards} distinct cards from only ${oracleIds.length} unique card(s) in ${ctxLabel}.`,
@@ -1272,11 +1455,16 @@ export function bindS25DraftToDiscoveryResult(params: {
           `S-25@${S25_ENGINE_DISCOVERY_V1_VERSION} prerequisiteCorrection references unknown S-23 routeId "${draftPkg.prerequisiteCorrection.targetRouteId}" in ${ctxLabel}.`,
         );
       }
-      const missingSlotOracleIds = draftPkg.prerequisiteCorrection.missingSlotCardRefs.map((ref, idx) => {
-        const oid = resolveCardRef(ref, `${ctxLabel}.prerequisiteCorrection.missingSlotCardRefs[${idx}]`);
-        allCitedOracles.add(oid);
-        return oid;
-      });
+      const missingSlotOracleIds = draftPkg.prerequisiteCorrection.missingSlotCardRefs.map(
+        (ref, idx) => {
+          const oid = resolveCardRef(
+            ref,
+            `${ctxLabel}.prerequisiteCorrection.missingSlotCardRefs[${idx}]`,
+          );
+          allCitedOracles.add(oid);
+          return oid;
+        },
+      );
       boundCorrection = {
         targetRouteId: draftPkg.prerequisiteCorrection.targetRouteId,
         missingRequirementKind: draftPkg.prerequisiteCorrection.missingRequirementKind,
@@ -1291,7 +1479,12 @@ export function bindS25DraftToDiscoveryResult(params: {
       draftPkg.title,
       draftPkg.summary,
       ...boundMembers.map((m) => m.roleInEngine),
-      ...boundSteps.flatMap((s) => [s.action, s.resourceDelta, s.zoneTransition, s.ruleBasis ?? ""]),
+      ...boundSteps.flatMap((s) => [
+        s.action,
+        s.resourceDelta,
+        s.zoneTransition,
+        s.ruleBasis ?? "",
+      ]),
       ...draftPkg.startupConditions,
       ...draftPkg.sustainedConditions,
       draftPkg.perTurnLimit.detail,
@@ -1308,11 +1501,15 @@ export function bindS25DraftToDiscoveryResult(params: {
     for (const seg of allProseSegments) {
       assertNoForbiddenS25Prose(seg, `${ctxLabel}`);
       if (/\bC[1-9]\d*\b/.test(seg)) {
-        throw new Error(`S-25@${S25_ENGINE_DISCOVERY_V1_VERSION} raw short cardRef leaked in prose in ${ctxLabel}: "${seg.slice(0, 120)}".`);
+        throw new Error(
+          `S-25@${S25_ENGINE_DISCOVERY_V1_VERSION} raw short cardRef leaked in prose in ${ctxLabel}: "${seg.slice(0, 120)}".`,
+        );
       }
     }
 
-    const missingNamed = findMissingNamedEvidenceV2(nonBasicDeckCards, engineClaimSegments, [...allCitedOracles]);
+    const missingNamed = findMissingNamedEvidenceV2(nonBasicDeckCards, engineClaimSegments, [
+      ...allCitedOracles,
+    ]);
     if (missingNamed.length > 0) {
       throw new Error(
         `S-25@${S25_ENGINE_DISCOVERY_V1_VERSION} uncited deck card name(s) in ${ctxLabel}: ${missingNamed.join(", ")}.`,
@@ -1367,7 +1564,10 @@ export function bindS25DraftToDiscoveryResult(params: {
 
   let boundArchetypeHint: z.infer<typeof s25ArchetypeHintSchema> | undefined;
   if (parsedDraft.archetypeHint) {
-    assertNoForbiddenS25Prose(parsedDraft.archetypeHint.suggestedSubTheme, "archetypeHint.suggestedSubTheme");
+    assertNoForbiddenS25Prose(
+      parsedDraft.archetypeHint.suggestedSubTheme,
+      "archetypeHint.suggestedSubTheme",
+    );
     assertNoForbiddenS25Prose(parsedDraft.archetypeHint.rationale, "archetypeHint.rationale");
     const evidenceOracleIds = parsedDraft.archetypeHint.evidenceCardRefs.map((ref, idx) =>
       resolveCardRef(ref, `archetypeHint.evidenceCardRefs[${idx}]`),
@@ -1378,7 +1578,9 @@ export function bindS25DraftToDiscoveryResult(params: {
       evidenceOracleIds,
     );
     if (missingHintNamed.length > 0) {
-      throw new Error(`S-25@${S25_ENGINE_DISCOVERY_V1_VERSION} uncited card(s) in archetypeHint: ${missingHintNamed.join(", ")}.`);
+      throw new Error(
+        `S-25@${S25_ENGINE_DISCOVERY_V1_VERSION} uncited card(s) in archetypeHint: ${missingHintNamed.join(", ")}.`,
+      );
     }
     boundArchetypeHint = {
       suggestedSubTheme: parsedDraft.archetypeHint.suggestedSubTheme,
@@ -1451,14 +1653,21 @@ export function verifyS25DiscoveryResultIntegrity(
   if (parsed.s23Hash !== expectedRequest.s23Hash) {
     throw new Error(`S-25@${S25_ENGINE_DISCOVERY_V1_VERSION} s23Hash mismatch.`);
   }
-  if (parsed.requestHash !== expectedRequest.requestHash || parsed.bindingRecord.requestHash !== expectedRequest.requestHash) {
-    throw new Error(`S-25@${S25_ENGINE_DISCOVERY_V1_VERSION} requestHash mismatch against current snapshot/S-21/S-23 inputs.`);
+  if (
+    parsed.requestHash !== expectedRequest.requestHash ||
+    parsed.bindingRecord.requestHash !== expectedRequest.requestHash
+  ) {
+    throw new Error(
+      `S-25@${S25_ENGINE_DISCOVERY_V1_VERSION} requestHash mismatch against current snapshot/S-21/S-23 inputs.`,
+    );
   }
 
   const { resultHash, ...body } = parsed;
   const recomputed = hash(body);
   if (resultHash !== recomputed) {
-    throw new Error(`S-25@${S25_ENGINE_DISCOVERY_V1_VERSION} resultHash verification failed: payload was modified.`);
+    throw new Error(
+      `S-25@${S25_ENGINE_DISCOVERY_V1_VERSION} resultHash verification failed: payload was modified.`,
+    );
   }
 
   const snapshotOracles = new Set([
@@ -1469,16 +1678,25 @@ export function verifyS25DiscoveryResultIntegrity(
   for (const pkg of parsed.packages) {
     for (const oid of pkg.memberOracleIds) {
       if (!snapshotOracles.has(oid)) {
-        throw new Error(`S-25@${S25_ENGINE_DISCOVERY_V1_VERSION} package ${pkg.engineId} references oracleId ${oid} outside snapshot.`);
+        throw new Error(
+          `S-25@${S25_ENGINE_DISCOVERY_V1_VERSION} package ${pkg.engineId} references oracleId ${oid} outside snapshot.`,
+        );
       }
     }
     for (const rid of pkg.relationToS23.linkedComboRouteIds) {
       if (!knownRouteIds.has(rid)) {
-        throw new Error(`S-25@${S25_ENGINE_DISCOVERY_V1_VERSION} package ${pkg.engineId} references unknown S-23 route ${rid}.`);
+        throw new Error(
+          `S-25@${S25_ENGINE_DISCOVERY_V1_VERSION} package ${pkg.engineId} references unknown S-23 route ${rid}.`,
+        );
       }
     }
-    if (pkg.prerequisiteCorrection && !knownRouteIds.has(pkg.prerequisiteCorrection.targetRouteId)) {
-      throw new Error(`S-25@${S25_ENGINE_DISCOVERY_V1_VERSION} package ${pkg.engineId} prerequisiteCorrection targets unknown route ${pkg.prerequisiteCorrection.targetRouteId}.`);
+    if (
+      pkg.prerequisiteCorrection &&
+      !knownRouteIds.has(pkg.prerequisiteCorrection.targetRouteId)
+    ) {
+      throw new Error(
+        `S-25@${S25_ENGINE_DISCOVERY_V1_VERSION} package ${pkg.engineId} prerequisiteCorrection targets unknown route ${pkg.prerequisiteCorrection.targetRouteId}.`,
+      );
     }
   }
 
@@ -1523,9 +1741,10 @@ export async function executeS25WithModelProvider(params: {
     timeoutMs: params.timeoutMs ?? 90_000,
   });
 
-  const rawText = typeof modelResponse.rawOutput === "string"
-    ? modelResponse.rawOutput
-    : JSON.stringify(modelResponse.rawOutput ?? modelResponse.output);
+  const rawText =
+    typeof modelResponse.rawOutput === "string"
+      ? modelResponse.rawOutput
+      : JSON.stringify(modelResponse.rawOutput ?? modelResponse.output);
 
   const completedAt = new Date().toISOString();
   const discovery = bindS25DraftToDiscoveryResult({

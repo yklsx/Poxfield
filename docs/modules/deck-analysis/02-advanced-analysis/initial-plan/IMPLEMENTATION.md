@@ -16,3 +16,16 @@
 | [src/lib/analysis-v2/deck-context.ts](../../../../../src/lib/analysis-v2/deck-context.ts) | 实现 | 保留原路径及源码身份 |
 
 详细算法和子节点流程继续在本目录维护；移动来源对照及兼容说明见项目结构文档。
+
+<!-- BEGIN:AUTO-INVENTORY -->
+## 模块全量实现清单（由 `config/implementation-map.json` 自动同步）
+
+| 文件 | 角色 | 放置分类 |
+|---|---|---|
+| [src/lib/analysis-v2/__fixtures__/deck-context-fixture.ts](../../../../../src/lib/analysis-v2/__fixtures__/deck-context-fixture.ts) | `implementation` | `provenance-sensitive-original` |
+| [src/lib/analysis-v2/deck-context-adapter.ts](../../../../../src/lib/analysis-v2/deck-context-adapter.ts) | `implementation` | `provenance-sensitive-original` |
+| [src/lib/analysis-v2/deck-context.test.ts](../../../../../src/lib/analysis-v2/deck-context.test.ts) | `test` | `provenance-sensitive-original` |
+| [src/lib/analysis-v2/deck-context.ts](../../../../../src/lib/analysis-v2/deck-context.ts) | `implementation` | `provenance-sensitive-original` |
+| [src/modules/deck-analysis/02-advanced-analysis/initial-plan/fixed-plan.ts](../../../../../src/modules/deck-analysis/02-advanced-analysis/initial-plan/fixed-plan.ts) | `implementation` | `module-owned` |
+| [src/modules/deck-analysis/02-advanced-analysis/initial-plan/plan-v2.ts](../../../../../src/modules/deck-analysis/02-advanced-analysis/initial-plan/plan-v2.ts) | `implementation` | `module-owned` |
+<!-- END:AUTO-INVENTORY -->

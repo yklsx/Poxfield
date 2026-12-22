@@ -15,7 +15,7 @@ import {
   intrinsicFactsSchema,
   type IntrinsicFacts,
 } from "@/lib/analysis-v2/intrinsic-semantics/contracts";
-import type { IntrinsicCapabilitySet } from "@/modules/deck-analysis/01-basic-analysis/contracts";
+import type { IntrinsicCapabilitySet } from "../capability-contracts";
 import { hashTerraBytes } from "./terra-agent-artifacts";
 import { openPreparedSemanticRepository } from "./prepared-snapshot-v3";
 import type { FrozenCatalogSelection, SelectedCardBinding } from "./semantic-catalog";
@@ -109,7 +109,11 @@ export class CatalogVerifiedPackagePool {
     databaseSha: string;
     receiptSha: string;
     consumptionMode: "development-fixture" | "published";
-  }): { repo: ReturnType<typeof openPreparedSemanticRepository>; packageDepsBySource: Record<string, JsonObject>; cacheHit: boolean } {
+  }): {
+    repo: ReturnType<typeof openPreparedSemanticRepository>;
+    packageDepsBySource: Record<string, JsonObject>;
+    cacheHit: boolean;
+  } {
     const absManifest = path.resolve(params.workspaceRoot, ...params.manifestPath.split("/"));
     const key = `${absManifest}|${params.manifestSha}|${params.databaseSha}|${params.receiptSha}|${params.consumptionMode}`;
     const existing = this.entries.get(key);
@@ -161,8 +165,14 @@ export class CatalogVerifiedPackagePool {
           `Opened package ${params.manifestSha} database/receipt SHA differs from frozen catalog selection.`,
         );
       }
-      const dbPathAbs = path.resolve(params.workspaceRoot, ...repo.manifest.database.relativePath.split("/"));
-      const receiptPathAbs = path.resolve(params.workspaceRoot, ...repo.manifest.auditReceipt.relativePath.split("/"));
+      const dbPathAbs = path.resolve(
+        params.workspaceRoot,
+        ...repo.manifest.database.relativePath.split("/"),
+      );
+      const receiptPathAbs = path.resolve(
+        params.workspaceRoot,
+        ...repo.manifest.auditReceipt.relativePath.split("/"),
+      );
       const dbStat = readStatSig(dbPathAbs);
       const receiptStat = readStatSig(receiptPathAbs);
       const receipt = JSON.parse(fs.readFileSync(receiptPathAbs, "utf8")) as {
@@ -264,10 +274,14 @@ export function readCatalogSelectionForConsumer(options: {
     }
     const factRec = factByOracle.get(entry.oracleId);
     if (!factRec) {
-      throw new Error(`Catalog selection references Oracle ${entry.oracleId} absent from deck facts.`);
+      throw new Error(
+        `Catalog selection references Oracle ${entry.oracleId} absent from deck facts.`,
+      );
     }
     if (entry.factsHash !== factRec.factsHash || entry.selected.factsHash !== factRec.factsHash) {
-      throw new Error(`Catalog selection factsHash mismatch for ${entry.oracleId} (${entry.name}).`);
+      throw new Error(
+        `Catalog selection factsHash mismatch for ${entry.oracleId} (${entry.name}).`,
+      );
     }
     if (selectedByOracle.has(entry.oracleId)) {
       throw new Error(`Duplicate catalog selection entry for Oracle ${entry.oracleId}.`);
@@ -295,7 +309,9 @@ export function readCatalogSelectionForConsumer(options: {
         existing.databaseSha !== binding.databaseSha ||
         existing.receiptSha !== binding.receiptSha
       ) {
-        throw new Error(`Inconsistent package metadata within selection for manifest ${binding.manifestSha}.`);
+        throw new Error(
+          `Inconsistent package metadata within selection for manifest ${binding.manifestSha}.`,
+        );
       }
       existing.bindings.push(binding);
     } else {
@@ -383,7 +399,9 @@ export function readCatalogSelectionForConsumer(options: {
     try {
       const tRead0 = performance.now();
 
-      const sortedBindings = [...group.bindings].sort((a, b) => a.oracleId.localeCompare(b.oracleId));
+      const sortedBindings = [...group.bindings].sort((a, b) =>
+        a.oracleId.localeCompare(b.oracleId),
+      );
       const subsetFacts = sortedBindings.map((b) => factByOracle.get(b.oracleId)!.fact);
       const consumed = repo.readForConsumer({
         consumer: {
@@ -404,7 +422,9 @@ export function readCatalogSelectionForConsumer(options: {
       for (const card of consumed.cards) {
         const expected = bindingByOracle.get(card.oracleId);
         if (!expected) {
-          throw new Error(`Unexpected Oracle ${card.oracleId} returned from package ${group.manifestSha}.`);
+          throw new Error(
+            `Unexpected Oracle ${card.oracleId} returned from package ${group.manifestSha}.`,
+          );
         }
         if (
           card.factsHash !== expected.factsHash ||
@@ -422,7 +442,9 @@ export function readCatalogSelectionForConsumer(options: {
         const namespacedSourceId = `${group.manifestSha.slice(0, 12)}/${card.sourceId}`;
         const rawDeps = packageDepsBySource[card.sourceId];
         if (!rawDeps) {
-          throw new Error(`Missing source dependencies for ${card.sourceId} in package ${group.manifestSha}.`);
+          throw new Error(
+            `Missing source dependencies for ${card.sourceId} in package ${group.manifestSha}.`,
+          );
         }
         semanticDependenciesBySource[namespacedSourceId] = rawDeps;
         cardsByOracle.set(card.oracleId, {

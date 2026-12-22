@@ -33,6 +33,7 @@ yarn-error.log*
 
 # env files (can opt-in for committing if needed)
 .env*
+!.env.example
 
 # vercel
 .vercel
@@ -51,13 +52,6 @@ data/
 *.db
 *.jsonl.gz
 
-# pox: environment
-.env
-.env.*
-!.env.example
-
-# pox: tsbuildinfo
-*.tsbuildinfo
 
 # pox: local agent/tooling config (not for public repo)
 /AGENTS.md
@@ -116,9 +110,10 @@ data/
 !/src/modules/data-foundation/__tests__/capability-projection.test.ts
 !/src/modules/data-foundation/__tests__/catalog-consumer.test.ts
 /src/modules/deck-analysis/01-basic-analysis/card-scores*
+/src/modules/deck-analysis/01-basic-analysis/__tests__/card-scores*
 /src/modules/deck-analysis/01-basic-analysis/scored-workflow*
 # Regression test whose fixture embeds the private card-score weight policy.
-/src/modules/deck-analysis/01-basic-analysis/v2-upgrades.test.ts
+/src/modules/deck-analysis/01-basic-analysis/__tests__/v2-upgrades.test.ts
 /src/modules/deck-analysis/02-advanced-analysis/card-scores*
 /src/modules/deck-analysis/02-advanced-analysis/semantic-authoring*
 /src/modules/deck-analysis/02-advanced-analysis/combos/combo-feature-scores-*.json
@@ -150,14 +145,6 @@ data/
 
 # Local card data, generated semantic artifacts and private audit inputs.
 /scripts/audit-role-evidence.ts
-/src/modules/deck-analysis/01-basic-analysis/*-fixture.json
-/src/modules/deck-analysis/03-review-and-evaluation/__tests__/*-fixture.json
-/src/modules/deck-analysis/01-basic-analysis/draw-choice-reference-fixture.json
-/src/modules/deck-analysis/03-review-and-evaluation/__tests__/scheduled-draw-fixture.json
+/src/modules/deck-analysis/01-basic-analysis/__fixtures__/*-fixture.json
+/src/modules/deck-analysis/03-review-and-evaluation/__fixtures__/*-fixture.json
 
-/src/modules/deck-analysis/03-review-and-evaluation/__tests__/attachment-draw-fixture.json
-
-/src/modules/deck-analysis/03-review-and-evaluation/__tests__/benefit-consumption-fixture.json
-
-/src/modules/deck-analysis/03-review-and-evaluation/__tests__/equipment-protection-fixture.json
-/src/modules/deck-analysis/03-review-and-evaluation/__tests__/equipment-source-fixture.json
