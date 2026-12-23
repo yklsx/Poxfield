@@ -167,6 +167,10 @@ Report31 显式消费 Review39 对应的就绪、共享支援和特征归因。�
 | [src/modules/deck-analysis/04-report/__tests__/workflow-v2-and-privacy.test.ts](../../../../src/modules/deck-analysis/04-report/__tests__/workflow-v2-and-privacy.test.ts) | `test` | `module-owned` |
 | [src/modules/deck-analysis/04-report/assistant-pack-v2.ts](../../../../src/modules/deck-analysis/04-report/assistant-pack-v2.ts) | `implementation` | `module-owned` |
 | [src/modules/deck-analysis/04-report/components/AnalysisReportView.tsx](../../../../src/modules/deck-analysis/04-report/components/AnalysisReportView.tsx) | `implementation` | `module-owned` |
+| [src/modules/deck-analysis/04-report/compose/report-labels.ts](../../../../src/modules/deck-analysis/04-report/compose/report-labels.ts) | `implementation` | `module-owned` |
+| [src/modules/deck-analysis/04-report/compose/report-mana-and-roles.ts](../../../../src/modules/deck-analysis/04-report/compose/report-mana-and-roles.ts) | `implementation` | `module-owned` |
+| [src/modules/deck-analysis/04-report/compose/report-markdown.ts](../../../../src/modules/deck-analysis/04-report/compose/report-markdown.ts) | `implementation` | `module-owned` |
+| [src/modules/deck-analysis/04-report/compose/report-sections.ts](../../../../src/modules/deck-analysis/04-report/compose/report-sections.ts) | `implementation` | `module-owned` |
 | [src/modules/deck-analysis/04-report/contracts.ts](../../../../src/modules/deck-analysis/04-report/contracts.ts) | `implementation` | `module-owned` |
 | [src/modules/deck-analysis/04-report/index.ts](../../../../src/modules/deck-analysis/04-report/index.ts) | `implementation` | `module-owned` |
 | [src/modules/deck-analysis/04-report/policies.ts](../../../../src/modules/deck-analysis/04-report/policies.ts) | `implementation` | `module-owned` |

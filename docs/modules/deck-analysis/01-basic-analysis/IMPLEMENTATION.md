@@ -244,6 +244,9 @@ BASIC_WORKFLOW_V9_LIBRARY 使用单独的 B-01/B-02 版本和阶段契约，输�
 | [src/modules/deck-analysis/01-basic-analysis/__tests__/tutor-use-facts.test.ts](../../../../src/modules/deck-analysis/01-basic-analysis/__tests__/tutor-use-facts.test.ts) | `test` | `module-owned` |
 | [src/modules/deck-analysis/01-basic-analysis/analysis-content-identity.ts](../../../../src/modules/deck-analysis/01-basic-analysis/analysis-content-identity.ts) | `implementation` | `module-owned` |
 | [src/modules/deck-analysis/01-basic-analysis/basic-v2.ts](../../../../src/modules/deck-analysis/01-basic-analysis/basic-v2.ts) | `implementation` | `module-owned` |
+| [src/modules/deck-analysis/01-basic-analysis/basic/basic-handoff-contracts.ts](../../../../src/modules/deck-analysis/01-basic-analysis/basic/basic-handoff-contracts.ts) | `implementation` | `module-owned` |
+| [src/modules/deck-analysis/01-basic-analysis/basic/role-classification.ts](../../../../src/modules/deck-analysis/01-basic-analysis/basic/role-classification.ts) | `implementation` | `module-owned` |
+| [src/modules/deck-analysis/01-basic-analysis/basic/stage-extraction.ts](../../../../src/modules/deck-analysis/01-basic-analysis/basic/stage-extraction.ts) | `implementation` | `module-owned` |
 | [src/modules/deck-analysis/01-basic-analysis/capability-features.ts](../../../../src/modules/deck-analysis/01-basic-analysis/capability-features.ts) | `implementation` | `module-owned` |
 | [src/modules/deck-analysis/01-basic-analysis/components/ManaLab.tsx](../../../../src/modules/deck-analysis/01-basic-analysis/components/ManaLab.tsx) | `implementation` | `module-owned` |
 | [src/modules/deck-analysis/01-basic-analysis/construction-v2.ts](../../../../src/modules/deck-analysis/01-basic-analysis/construction-v2.ts) | `implementation` | `module-owned` |
@@ -251,6 +254,8 @@ BASIC_WORKFLOW_V9_LIBRARY 使用单独的 B-01/B-02 版本和阶段契约，输�
 | [src/modules/deck-analysis/01-basic-analysis/foundation-nodes.ts](../../../../src/modules/deck-analysis/01-basic-analysis/foundation-nodes.ts) | `implementation` | `module-owned` |
 | [src/modules/deck-analysis/01-basic-analysis/index.ts](../../../../src/modules/deck-analysis/01-basic-analysis/index.ts) | `implementation` | `module-owned` |
 | [src/modules/deck-analysis/01-basic-analysis/mana-v2.ts](../../../../src/modules/deck-analysis/01-basic-analysis/mana-v2.ts) | `implementation` | `module-owned` |
+| [src/modules/deck-analysis/01-basic-analysis/mana/card-mana-classifiers.ts](../../../../src/modules/deck-analysis/01-basic-analysis/mana/card-mana-classifiers.ts) | `implementation` | `module-owned` |
+| [src/modules/deck-analysis/01-basic-analysis/mana/mana-contracts.ts](../../../../src/modules/deck-analysis/01-basic-analysis/mana/mana-contracts.ts) | `implementation` | `module-owned` |
 | [src/modules/deck-analysis/01-basic-analysis/roles/draw/draw-choice-reference.ts](../../../../src/modules/deck-analysis/01-basic-analysis/roles/draw/draw-choice-reference.ts) | `implementation` | `module-owned` |
 | [src/modules/deck-analysis/01-basic-analysis/roles/draw/draw-hand-accounting.ts](../../../../src/modules/deck-analysis/01-basic-analysis/roles/draw/draw-hand-accounting.ts) | `implementation` | `module-owned` |
 | [src/modules/deck-analysis/01-basic-analysis/roles/draw/draw-scaling-reference.ts](../../../../src/modules/deck-analysis/01-basic-analysis/roles/draw/draw-scaling-reference.ts) | `implementation` | `module-owned` |

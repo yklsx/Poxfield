@@ -3331,6 +3331,228 @@
       "moduleId": "workflow",
       "role": "command",
       "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/deck-analysis/04-report/compose/report-labels.ts",
+      "moduleId": "report",
+      "role": "implementation",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/deck-analysis/04-report/compose/report-mana-and-roles.ts",
+      "moduleId": "report",
+      "role": "implementation",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/deck-analysis/04-report/compose/report-sections.ts",
+      "moduleId": "report",
+      "role": "implementation",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/deck-analysis/04-report/compose/report-markdown.ts",
+      "moduleId": "report",
+      "role": "implementation",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/deck-analysis/03-review-and-evaluation/feasibility/joint/slot-probability.ts",
+      "moduleId": "review",
+      "role": "implementation",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/deck-analysis/03-review-and-evaluation/feasibility/joint/combo-requirements.ts",
+      "moduleId": "review",
+      "role": "implementation",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/deck-analysis/03-review-and-evaluation/feasibility/joint/win-line-reachability.ts",
+      "moduleId": "review",
+      "role": "implementation",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/deck-analysis/03-review-and-evaluation/feasibility/joint/route-diagnostics.ts",
+      "moduleId": "review",
+      "role": "implementation",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/deck-analysis/02-advanced-analysis/synergies/engine/mechanism-contracts.ts",
+      "moduleId": "synergy",
+      "role": "implementation",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/deck-analysis/02-advanced-analysis/synergies/engine/selector-predicates.ts",
+      "moduleId": "synergy",
+      "role": "implementation",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/deck-analysis/02-advanced-analysis/synergies/engine/core-synergy-detectors.ts",
+      "moduleId": "synergy",
+      "role": "implementation",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/deck-analysis/02-advanced-analysis/synergies/engine/extended-synergy-detectors.ts",
+      "moduleId": "synergy",
+      "role": "implementation",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/deck-analysis/02-advanced-analysis/synergies/engine/anti-synergy-detector.ts",
+      "moduleId": "synergy",
+      "role": "implementation",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/deck-analysis/02-advanced-analysis/synergies/engine/chain-and-anchor-synthesis.ts",
+      "moduleId": "synergy",
+      "role": "implementation",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/deck-analysis/03-review-and-evaluation/access/source-bound/contracts-and-policies.ts",
+      "moduleId": "review",
+      "role": "implementation",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/deck-analysis/03-review-and-evaluation/access/source-bound/access-compiler.ts",
+      "moduleId": "review",
+      "role": "implementation",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/deck-analysis/03-review-and-evaluation/access/source-bound/turn-and-sampling-factories.ts",
+      "moduleId": "review",
+      "role": "implementation",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/deck-analysis/03-review-and-evaluation/access/source-bound/support-and-tutor-factories.ts",
+      "moduleId": "review",
+      "role": "implementation",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/deck-analysis/03-review-and-evaluation/access/source-bound/physical-recovery-executor.ts",
+      "moduleId": "review",
+      "role": "implementation",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/deck-analysis/03-review-and-evaluation/access/source-bound/physical-support-executor.ts",
+      "moduleId": "review",
+      "role": "implementation",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/deck-analysis/03-review-and-evaluation/access/source-bound/extended-kernel-factories.ts",
+      "moduleId": "review",
+      "role": "implementation",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/deck-analysis/03-review-and-evaluation/workflow/workflow-declarations.ts",
+      "moduleId": "review",
+      "role": "implementation",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/deck-analysis/03-review-and-evaluation/workflow/workflow-alignment.ts",
+      "moduleId": "review",
+      "role": "implementation",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/deck-analysis/03-review-and-evaluation/workflow/workflow-registry-core.ts",
+      "moduleId": "review",
+      "role": "implementation",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/deck-analysis/03-review-and-evaluation/workflow/workflow-registry-phase2.ts",
+      "moduleId": "review",
+      "role": "implementation",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/deck-analysis/03-review-and-evaluation/workflow/workflow-runners.ts",
+      "moduleId": "review",
+      "role": "implementation",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/deck-analysis/01-basic-analysis/mana/mana-contracts.ts",
+      "moduleId": "basic",
+      "role": "implementation",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/deck-analysis/01-basic-analysis/mana/card-mana-classifiers.ts",
+      "moduleId": "basic",
+      "role": "implementation",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/deck-analysis/01-basic-analysis/basic/basic-handoff-contracts.ts",
+      "moduleId": "basic",
+      "role": "implementation",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/deck-analysis/01-basic-analysis/basic/role-classification.ts",
+      "moduleId": "basic",
+      "role": "implementation",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/deck-analysis/01-basic-analysis/basic/stage-extraction.ts",
+      "moduleId": "basic",
+      "role": "implementation",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/deck-analysis/03-review-and-evaluation/feasibility/readiness/readiness-policies.ts",
+      "moduleId": "review",
+      "role": "implementation",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/deck-analysis/03-review-and-evaluation/feasibility/readiness/readiness-preparers.ts",
+      "moduleId": "review",
+      "role": "implementation",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/deck-analysis/03-review-and-evaluation/feasibility/readiness/sampled-readiness-evaluators.ts",
+      "moduleId": "review",
+      "role": "implementation",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/deck-analysis/03-review-and-evaluation/feasibility/readiness/support-readiness-evaluators.ts",
+      "moduleId": "review",
+      "role": "implementation",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/deck-analysis/03-review-and-evaluation/evaluation/aggregate/contribution-attribution.ts",
+      "moduleId": "review",
+      "role": "implementation",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/deck-analysis/03-review-and-evaluation/evaluation/aggregate/non-combo-closers.ts",
+      "moduleId": "review",
+      "role": "implementation",
+      "placement": "module-owned"
     }
   ]
 }
