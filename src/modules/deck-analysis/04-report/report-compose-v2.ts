@@ -1,6 +1,7 @@
 import { createWorkflowContentHash as hash } from "@/lib/workflow/content-hash";
 import type { NodeManifest } from "@/lib/workflow/contracts";
 import type { RoleAwareBasicHandoff as BasicAnalysisHandoffV7 } from "../01-basic-analysis/basic-v2";
+import { isUtilityAlwaysTappedLandCard } from "../01-basic-analysis/mana-v2";
 import type {
   AdvancedAnalysisHandoffV4,
   AdvancedAnalysisHandoffAny,
@@ -680,6 +681,9 @@ export function composePlayerReportV2(params: {
       cards: commanders,
     });
   }
+  const snapshotByOracle = new Map(
+    [...basic.snapshot.commanders, ...basic.snapshot.mainboard].map((c) => [c.oracleId, c]),
+  );
   const gateLandCount = basic.cardFacts
     .filter(
       (f) =>
@@ -697,12 +701,34 @@ export function composePlayerReportV2(params: {
         cards: manaBaseAnalysis.landSummary.entryUntappers.slice(0, 6),
       });
     } else {
-      tuningHighlights.push({
-        goal: "mana-tempo",
-        title: `Trim ${manaBaseAnalysis.landSummary.alwaysTappedLandCards.length} always-tapped lands to speed up curve`,
-        detail: `Always-tapped lands currently make up ${((manaBaseAnalysis.landSummary.alwaysTappedLands / Math.max(1, manaBaseAnalysis.landSummary.totalLandSources)) * 100).toFixed(1)}% of the mana base.`,
-        cards: manaBaseAnalysis.landSummary.alwaysTappedLandCards.slice(0, 6),
-      });
+      const utilityAlwaysTappedCards = manaBaseAnalysis.landSummary.alwaysTappedLandCards.filter(
+        (c) => {
+          const snap = snapshotByOracle.get(c.oracleId);
+          return Boolean(snap && isUtilityAlwaysTappedLandCard(snap));
+        },
+      );
+      const vanillaAlwaysTappedCards = manaBaseAnalysis.landSummary.alwaysTappedLandCards.filter(
+        (c) => {
+          const snap = snapshotByOracle.get(c.oracleId);
+          return !snap || !isUtilityAlwaysTappedLandCard(snap);
+        },
+      );
+      if (vanillaAlwaysTappedCards.length >= 3) {
+        tuningHighlights.push({
+          goal: "mana-tempo",
+          title: `Trim ${vanillaAlwaysTappedCards.length} non-utility always-tapped lands to speed up curve`,
+          detail: `${vanillaAlwaysTappedCards.length} non-utility always-tapped land(s) (${manaBaseAnalysis.landSummary.alwaysTappedLands} total always-tapped, ${((manaBaseAnalysis.landSummary.alwaysTappedLands / Math.max(1, manaBaseAnalysis.landSummary.totalLandSources)) * 100).toFixed(1)}% of the mana base) slow early curve deployment without adding spell or engine utility.`,
+          cards: vanillaAlwaysTappedCards.slice(0, 6),
+        });
+      }
+      if (utilityAlwaysTappedCards.length >= 3) {
+        tuningHighlights.push({
+          goal: "preserve-theme",
+          title: `Evaluate ${utilityAlwaysTappedCards.length} functional tapped utility lands (Surveil/utility) vs tempo`,
+          detail: `These tapped lands provide spell/graveyard/modal utility rather than being vanilla taplands; weigh their synergy value against early-turn tempo before cutting them.`,
+          cards: utilityAlwaysTappedCards.slice(0, 6),
+        });
+      }
     }
   }
   for (const lever of adjustmentLevers.slice(0, 2)) {

@@ -174,7 +174,7 @@ export function stripReminderParens(text: string): string {
 }
 
 export const SELF_FREE_ALT_COST_RX =
-  /\byou\s+may\s+cast\s+this\s+spell\s+without\s+paying\s+its\s+mana\s+cost\b|\byou\s+may\s+pay\s+(?:0|\{0\}|\d+\s+life)\s+rather\s+than\s+pay\s+this\s+spell['’]s\s+mana\s+cost\b|\b(?:exile|discard|sacrifice|return)\s+(?:a|an|one|two)\s+[^.\n]{1,65}\brather\s+than\s+pay\s+this\s+spell['’]s\s+mana\s+cost\b|\bevoke\s*[—–-]\s*(?:exile|discard|sacrifice|pay\s+\d+\s+life|\{0\})\b/i;
+  /\byou\s+may\s+cast\s+this\s+spell\s+without\s+paying\s+its\s+mana\s+cost\b|\byou\s+may\s+pay\s+(?:0|\{0\}|\d+\s+life)\s+rather\s+than\s+pay\s+this\s+spell['’]s\s+mana\s+cost\b|\b(?:exile|discard|sacrifice|return)\s+(?:a|an|one|two)\s+[^.\n]{1,65}\brather\s+than\s+pay\s+this\s+spell['’]s\s+mana\s+cost\b|\bevoke(?:\s*[—–-]\s*|\s+)(?:exile\b|discard\b|sacrifice\b|pay\s+\d+\s+life\b|\{0\})|\bcycling(?:\s*[—–-]\s*|\s+)(?:pay\s+\d+\s+life\b|\{0\}|0\b)/i;
 
 export function isFreeAlternativeCostCard(fact: {
   manaValue?: number;

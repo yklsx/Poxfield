@@ -1229,6 +1229,7 @@ export const assistantAnalysisPackSchema = z
           event: nonEmptyText,
           activeSupportCount: nonNegInt,
           absorbedIntoComboCount: nonNegInt,
+          specificity: z.enum(["focused", "deck-wide"]).optional(),
           memberCards: z.array(resolvedCardRefSchema),
         }),
       ),

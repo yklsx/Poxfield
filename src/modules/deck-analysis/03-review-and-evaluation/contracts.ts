@@ -480,7 +480,14 @@ export const a31ReviewProvenanceSchema = z.strictObject({
   productionPublished: z.boolean().default(false),
   reviewedAt: z.string().datetime({ offset: true }),
   providerRequestId: text.optional(),
-  tokenUsage: z.strictObject({ input: nonNegInt, output: nonNegInt }).optional(),
+  tokenUsage: z
+    .strictObject({
+      input: nonNegInt,
+      output: nonNegInt,
+      reasoning: nonNegInt.optional(),
+      cachedInput: nonNegInt.optional(),
+    })
+    .optional(),
   durationMs: z.number().nonnegative().optional(),
 });
 export type A31ReviewProvenance = z.infer<typeof a31ReviewProvenanceSchema>;
@@ -658,7 +665,14 @@ export const a31BatchAuditSummarySchema = z.strictObject({
         estimatedInputTokens: positiveInt,
         rawResponseSha256: sha256Schema,
         modelLabel: text,
-        tokenUsage: z.strictObject({ input: nonNegInt, output: nonNegInt }).optional(),
+        tokenUsage: z
+    .strictObject({
+      input: nonNegInt,
+      output: nonNegInt,
+      reasoning: nonNegInt.optional(),
+      cachedInput: nonNegInt.optional(),
+    })
+    .optional(),
         durationMs: z.number().nonnegative().optional(),
       }),
     )

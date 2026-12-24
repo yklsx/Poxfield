@@ -72,6 +72,7 @@ export {
   getCurveDisplayCost,
   getEffectiveCastableCost,
   isAlwaysTappedLandCard,
+  isUtilityAlwaysTappedLandCard,
   isTrueFastManaProducer,
   parseManaCostV2,
   type CastableCostInput,

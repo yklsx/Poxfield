@@ -530,6 +530,21 @@ export function isAlwaysTappedLandCard(card: SnapshotCard): boolean {
   return classifyLandEntryProfile(card).speed === "always-tapped";
 }
 
+const UTILITY_TAPPED_LAND_RX =
+  /\bsurveil\b|\bchannel\b|\bcycling\b|\bdraw a card\b|\bexile target .*?graveyard|\bexile all cards from .*?graveyard|\breturn target .*? from your graveyard|\bsearch your library for a (?:card|creature|artifact|enchantment|instant|sorcery)|\bscry [1-9]\b|\bmill\b|\bcreate a .*?token|\bventure into the dungeon\b|\bproliferate\b/i;
+
+/**
+ * Identify always-tapped lands that intentionally trade entry tempo for real functional utility
+ * (MDFC spell-lands, Surveil lands, Channel/Cycling utility lands, graveyard hate/recursion/draw lands)
+ * so report tuning highlights and Assistant goalActionCatalog never lump them with vanilla taplands.
+ */
+export function isUtilityAlwaysTappedLandCard(card: SnapshotCard): boolean {
+  if (!isAlwaysTappedLandCard(card)) return false;
+  if (isMdfcBackLand(card)) return true;
+  const text = card.faceData[0]?.oracleText ?? card.oracleText ?? "";
+  return UTILITY_TAPPED_LAND_RX.test(text);
+}
+
 export type FetchableLandTarget = {
   oracleId: string;
   quantity: number;

@@ -140,10 +140,53 @@ function escapeRegExp(s: string): string {
   return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
+const SENTENCE_INITIAL_MTG_VERBS = new Set([
+  "Reanimate",
+  "Exhume",
+  "Entomb",
+  "Unearth",
+  "Flicker",
+  "Explore",
+  "Cultivate",
+  "Ponder",
+  "Opt",
+  "Silence",
+  "Cycle",
+  "Sacrifice",
+  "Animate",
+  "Clone",
+  "Exile",
+  "Evoke",
+  "Flashback",
+  "Dredge",
+  "Delve",
+  "Proliferate",
+  "Populate",
+  "Transmute",
+  "Vindicate",
+  "Rebound",
+  "Retrace",
+]);
+
+const CARD_SUBJECT_FOLLOWERS = /^(?:\s+(?:returns?|puts?|targets?|brings?|costs?|is|are|can|may|lets?|allows?|gives?|draws?|destroys?|exiles?|counters?|tutors?|searches?|triggers?|copies?|enters?|leaves?|sacrifices?|creates?|generates?|produces?|enables?|wins?|combos?|loops?|and|or|into|from|with|for|to)\b|[,.;:)])/i;
+
 function containsCardNameWithBoundary(body: string, rawName: string): boolean {
   const escaped = escapeRegExp(rawName);
-  const rx = new RegExp(`(?:^|[^A-Za-z0-9'])${escaped}(?=$|[^A-Za-z0-9'])`);
-  return rx.test(body);
+  const rx = new RegExp(`(^|[^A-Za-z0-9'])(${escaped})(?=$|[^A-Za-z0-9'])`, "g");
+  const isSentenceVerb = !rawName.includes(" ") && SENTENCE_INITIAL_MTG_VERBS.has(rawName);
+  for (const match of body.matchAll(rx)) {
+    if (!isSentenceVerb) return true;
+    const idx = (match.index ?? 0) + (match[1]?.length ?? 0);
+    const before = body.slice(0, idx);
+    const after = body.slice(idx + rawName.length);
+    const atSentenceStart = /(?:^|[\n.!?]\s*)$/.test(before);
+    // Mid-sentence capitalized word (e.g. "Cast Reanimate", "and Reanimate returns") always counts as card name.
+    // Sentence-initial verb followed by a predicate/punctuation (e.g. "Reanimate returns it", "Reanimate,") also counts.
+    if (!atSentenceStart || CARD_SUBJECT_FOLLOWERS.test(after)) {
+      return true;
+    }
+  }
+  return false;
 }
 
 function maskCardNameWithBoundary(body: string, rawName: string): string {
@@ -586,22 +629,23 @@ export const generalInitialPlanPromptV2 = [
 
 const shortCardRef = z.string().regex(/^C[1-9]\d*$/);
 const shortAbilityRef = z.string().regex(/^C[1-9]\d*\.(?:a|r)\d+$/);
+const shortDraftEvidenceRef = z.string().regex(/^C[1-9]\d*(?:\.(?:a|r)\d+)?$/);
 
 const draftClaim = z.strictObject({
   description: text,
-  evidenceRefs: z.array(shortAbilityRef).min(1).max(32),
+  evidenceRefs: z.array(shortDraftEvidenceRef).min(1).max(32),
 });
 const draftPhase = <T extends string>(value: T) => draftClaim.extend({ phase: z.literal(value) });
 
 export const s24DraftMulliganGuideSchema = z.strictObject({
   keepCriteria: z.array(text.max(450)).min(1).max(4),
   shipCriteria: z.array(text.max(450)).min(1).max(4),
-  evidenceRefs: z.array(shortAbilityRef).min(1).max(16),
+  evidenceRefs: z.array(shortDraftEvidenceRef).min(1).max(16),
 });
 
 export const s24DraftSequencingTipSchema = z.strictObject({
   tip: text.max(500),
-  evidenceRefs: z.array(shortAbilityRef).min(1).max(12),
+  evidenceRefs: z.array(shortDraftEvidenceRef).min(1).max(12),
 });
 
 export const s24DraftPathSchema = draftClaim.extend({
@@ -1110,18 +1154,44 @@ export function bindS24DraftToResponseV2(
   const draft = s24DraftResponseSchema.parse(normalizedDraft);
 
   const resolveEvidenceRefs = (refs: readonly string[], label: string): AbilityReference[] => {
-    const seen = new Set<string>();
-    return refs.map((ref) => {
-      if (seen.has(ref)) {
+    const seenRaw = new Set<string>();
+    const seenResolved = new Set<string>();
+    const results: AbilityReference[] = [];
+    for (const ref of refs) {
+      if (seenRaw.has(ref)) {
         throw new Error(`Duplicate short ability ref "${ref}" in ${label}.`);
       }
-      seen.add(ref);
-      const target = parsedMap.abilityRefToTarget[ref];
+      seenRaw.add(ref);
+      let resolvedKey = ref;
+      if (!ref.includes(".")) {
+        if (!parsedMap.cardRefToOracleId[ref]) {
+          throw new Error(`Unknown short card ref "${ref}" in ${label}.`);
+        }
+        const preferred = `${ref}.a0`;
+        const preferredRule = `${ref}.r0`;
+        if (parsedMap.abilityRefToTarget[preferred]) {
+          resolvedKey = preferred;
+        } else if (parsedMap.abilityRefToTarget[preferredRule]) {
+          resolvedKey = preferredRule;
+        } else {
+          const fallbackKey = Object.keys(parsedMap.abilityRefToTarget).find((k) =>
+            k.startsWith(`${ref}.`),
+          );
+          if (!fallbackKey) {
+            throw new Error(`No ability or rule ref registered for card "${ref}" in ${label}.`);
+          }
+          resolvedKey = fallbackKey;
+        }
+      }
+      const target = parsedMap.abilityRefToTarget[resolvedKey];
       if (!target) {
         throw new Error(`Unknown short ability ref "${ref}" in ${label}.`);
       }
-      return target;
-    });
+      if (seenResolved.has(resolvedKey)) continue;
+      seenResolved.add(resolvedKey);
+      results.push(target);
+    }
+    return results;
   };
 
   const resolveCardRefs = (

@@ -269,7 +269,14 @@ export const s25ProvenanceSchema = z.strictObject({
   productionPublished: z.boolean().default(false),
   completedAt: z.string().datetime({ offset: true }),
   providerRequestId: text.optional(),
-  tokenUsage: z.strictObject({ input: nonNegInt, output: nonNegInt }).optional(),
+  tokenUsage: z
+    .strictObject({
+      input: nonNegInt,
+      output: nonNegInt,
+      reasoning: nonNegInt.optional(),
+      cachedInput: nonNegInt.optional(),
+    })
+    .optional(),
   durationMs: z.number().nonnegative().optional(),
 });
 export type S25Provenance = z.infer<typeof s25ProvenanceSchema>;
@@ -325,6 +332,7 @@ export const s25RefMapSchema = z.strictObject({
 export type S25RefMap = z.infer<typeof s25RefMapSchema>;
 
 /** Short-ref model draft schema submitted by Hydrogen subagent or provider before deterministic binding. */
+const shortCardRefDraftSchema = z.string().regex(/^C?[1-9]\d*(?:\.(?:a|r)\d+)?$/);
 export const s25ModelDraftSchema = z.strictObject({
   packages: z
     .array(
@@ -335,7 +343,7 @@ export const s25ModelDraftSchema = z.strictObject({
         members: z
           .array(
             z.strictObject({
-              cardRef: shortCardRefSchema,
+              cardRef: shortCardRefDraftSchema,
               faceIndex: nonNegInt.default(0),
               abilityRefs: z.array(text.max(120)).max(8).default([]),
               oracleExcerpts: z.array(text.max(600)).min(1).max(4),
@@ -348,13 +356,13 @@ export const s25ModelDraftSchema = z.strictObject({
           .array(
             z.strictObject({
               stepOrder: positiveInt,
-              actorCardRef: shortCardRefSchema,
+              actorCardRef: shortCardRefDraftSchema,
               faceIndex: nonNegInt.default(0),
-              abilityRef: text.max(120).optional(),
+              abilityRef: z.string().trim().max(120).nullable().optional(),
               action: text.max(800),
               resourceDelta: text.max(500),
-              zoneTransition: text.max(500),
-              ruleBasis: text.max(500).optional(),
+              zoneTransition: z.string().trim().max(500).nullable().optional(),
+              ruleBasis: z.string().trim().max(500).nullable().optional(),
             }),
           )
           .min(1)
@@ -367,8 +375,8 @@ export const s25ModelDraftSchema = z.strictObject({
         startupConditions: z.array(text.max(600)).min(1).max(8),
         sustainedConditions: z.array(text.max(600)).max(8).default([]),
         payments: z.strictObject({
-          startupManaText: text.max(400).nullable().default(null),
-          perCycleManaText: text.max(400).nullable().default(null),
+          startupManaText: z.string().trim().max(400).nullable().default(null),
+          perCycleManaText: z.string().trim().max(400).nullable().default(null),
           nonManaPayments: z.array(text.max(400)).max(8).default([]),
         }),
         perTurnLimit: z.strictObject({
@@ -400,7 +408,7 @@ export const s25ModelDraftSchema = z.strictObject({
         relationToS23: z.strictObject({
           status: z.enum(["distinct-from-s23", "prerequisite-correction", "overlaps-s23-route"]),
           linkedComboRouteIds: z.array(text.max(120)).max(8).default([]),
-          correctionNote: text.max(800).optional(),
+          correctionNote: z.string().trim().max(800).nullable().optional(),
         }),
         ruleReferences: z
           .array(
@@ -414,9 +422,9 @@ export const s25ModelDraftSchema = z.strictObject({
         evidenceBindings: z
           .array(
             z.strictObject({
-              cardRef: shortCardRefSchema,
+              cardRef: shortCardRefDraftSchema,
               faceIndex: nonNegInt.default(0),
-              abilityRef: text.max(120).optional(),
+              abilityRef: z.string().trim().max(120).nullable().optional(),
               exactOracleExcerpt: text.max(700),
               supportsClaim: text.max(600),
             }),
@@ -429,7 +437,7 @@ export const s25ModelDraftSchema = z.strictObject({
               slotLabel: text.max(80),
               mode: z.enum(["all", "any-one"]),
               requiredDistinctCards: positiveInt.max(4).default(1),
-              cardRefs: z.array(shortCardRefSchema).min(1).max(8),
+              cardRefs: z.array(shortCardRefDraftSchema).min(1).max(8),
             }),
           )
           .max(6)
@@ -444,7 +452,7 @@ export const s25ModelDraftSchema = z.strictObject({
               "missing-zone-or-timing",
               "legend-or-replacement-rule",
             ]),
-            missingSlotCardRefs: z.array(shortCardRefSchema).max(16).default([]),
+            missingSlotCardRefs: z.array(shortCardRefDraftSchema).max(16).default([]),
             correctedOutletKind: engineOutletKindSchema,
             correctionRationale: text.max(800),
           })
@@ -1269,8 +1277,14 @@ export function bindS25DraftToDiscoveryResult(params: {
     (c) => !(c.faces[0]?.supertypes ?? []).includes("Basic"),
   );
 
+  const normalizeShortCardRef = (rawRef: string): string => {
+    const base = rawRef.trim().split(".")[0] ?? "";
+    return base.startsWith("C") ? base : `C${base}`;
+  };
+
   const resolveCardRef = (cardRef: string, context: string): string => {
-    const oracleId = request.refMap.cardRefToOracleId[cardRef];
+    const normalized = normalizeShortCardRef(cardRef);
+    const oracleId = request.refMap.cardRefToOracleId[normalized];
     if (!oracleId || !factByOracle.has(oracleId)) {
       throw new Error(
         `S-25@${S25_ENGINE_DISCOVERY_V1_VERSION} unknown cardRef "${cardRef}" in ${context}.`,
@@ -1364,23 +1378,26 @@ export function bindS25DraftToDiscoveryResult(params: {
           `S-25@${S25_ENGINE_DISCOVERY_V1_VERSION} invalid faceIndex ${step.faceIndex} for ${fact.name} in ${ctxLabel}.causalSteps[${sIdx}].`,
         );
       }
-      verifyAbilityRef(actorOracleId, step.abilityRef, `${ctxLabel}.causalSteps[${sIdx}]`);
+      const normalizedAbilityRef = step.abilityRef?.trim() || undefined;
+      const normalizedRuleBasis = step.ruleBasis?.trim() || undefined;
+      verifyAbilityRef(actorOracleId, normalizedAbilityRef, `${ctxLabel}.causalSteps[${sIdx}]`);
       return {
         stepOrder: step.stepOrder,
         actorOracleId,
         faceIndex: step.faceIndex,
-        ...(step.abilityRef ? { abilityRef: step.abilityRef } : {}),
+        ...(normalizedAbilityRef ? { abilityRef: normalizedAbilityRef } : {}),
         action: step.action,
         resourceDelta: step.resourceDelta,
-        zoneTransition: step.zoneTransition,
-        ...(step.ruleBasis ? { ruleBasis: step.ruleBasis } : {}),
+        zoneTransition: step.zoneTransition?.trim() || "none",
+        ...(normalizedRuleBasis ? { ruleBasis: normalizedRuleBasis } : {}),
       };
     });
 
     // Resolve and validate evidenceBindings
     const boundEvidence = draftPkg.evidenceBindings.map((ev, eIdx) => {
       const oracleId = resolveCardRef(ev.cardRef, `${ctxLabel}.evidenceBindings[${eIdx}]`);
-      verifyAbilityRef(oracleId, ev.abilityRef, `${ctxLabel}.evidenceBindings[${eIdx}]`);
+      const normalizedEvAbilityRef = ev.abilityRef?.trim() || undefined;
+      verifyAbilityRef(oracleId, normalizedEvAbilityRef, `${ctxLabel}.evidenceBindings[${eIdx}]`);
       verifyFaceAndExcerpt(
         oracleId,
         ev.faceIndex,
@@ -1390,7 +1407,7 @@ export function bindS25DraftToDiscoveryResult(params: {
       return {
         oracleId,
         faceIndex: ev.faceIndex,
-        ...(ev.abilityRef ? { abilityRef: ev.abilityRef } : {}),
+        ...(normalizedEvAbilityRef ? { abilityRef: normalizedEvAbilityRef } : {}),
         exactOracleExcerpt: ev.exactOracleExcerpt,
         supportsClaim: ev.supportsClaim,
       };
@@ -1539,7 +1556,11 @@ export function bindS25DraftToDiscoveryResult(params: {
       resourcesAndZones: draftPkg.resourcesAndZones,
       startupConditions: draftPkg.startupConditions,
       sustainedConditions: draftPkg.sustainedConditions,
-      payments: draftPkg.payments,
+      payments: {
+        startupManaText: draftPkg.payments.startupManaText?.trim() || null,
+        perCycleManaText: draftPkg.payments.perCycleManaText?.trim() || null,
+        nonManaPayments: draftPkg.payments.nonManaPayments,
+      },
       perTurnLimit: draftPkg.perTurnLimit,
       outlet: draftPkg.outlet,
       commanderDependence: draftPkg.commanderDependence,
@@ -1549,7 +1570,13 @@ export function bindS25DraftToDiscoveryResult(params: {
       },
       interruptionPoints: draftPkg.interruptionPoints,
       relationToS21: draftPkg.relationToS21,
-      relationToS23: draftPkg.relationToS23,
+      relationToS23: {
+        status: draftPkg.relationToS23.status,
+        linkedComboRouteIds: draftPkg.relationToS23.linkedComboRouteIds,
+        ...(draftPkg.relationToS23.correctionNote?.trim()
+          ? { correctionNote: draftPkg.relationToS23.correctionNote.trim() }
+          : {}),
+      },
       ruleReferences: draftPkg.ruleReferences.map((r) => ({
         crNumber: r.crNumber,
         ruleVersion: S25_RULE_REFERENCE_VERSION,

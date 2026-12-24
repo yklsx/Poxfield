@@ -98,7 +98,18 @@ export const A32_LEDGER_V45_MANIFEST: NodeManifest = {
 
 const sha256Schema = z.string().regex(/^[a-f0-9]{64}$/);
 const text = z.string().trim().min(1);
-const shortCardRefSchema = z.string().regex(/^C[1-9]\d*$/);
+const shortCardRefSchema = z
+  .string()
+  .trim()
+  .regex(/^C?[1-9]\d*(?:\.(?:a|r)\d+)?$/)
+  .transform((value) => {
+    const base = value.split(".")[0]!;
+    return base.startsWith("C") ? base : `C${base}`;
+  });
+const optionalNullish = <T extends z.ZodTypeAny>(schema: T) =>
+  z.preprocess((v) => (v === null || v === "" ? undefined : v), schema.optional());
+const defaultedArray = <T extends z.ZodTypeAny>(schema: T) =>
+  z.preprocess((v) => (v === null || v === undefined ? [] : v), schema);
 const nonNegInt = z.number().int().nonnegative();
 const positiveInt = z.number().int().positive();
 
@@ -166,107 +177,119 @@ export const a31BatchModelDraftSchema = z.strictObject({
       z.strictObject({
         itemId: text,
         verdict: z.enum(["accepted", "rejected", "unresolved"]),
-        fulfilledObligations: z
-          .array(
-            z.enum([
-              "evidence-binding",
-              "cross-branch-consistency",
-              "zone-resource-sanity",
-              "plan-alignment",
-              "target-and-timing-legality",
-              "payment-and-cap-verification",
-              "outlet-and-rule-verification",
-            ]),
-          )
-          .min(1)
-          .optional(),
+        fulfilledObligations: z.preprocess(
+          (v) => (v === null || (Array.isArray(v) && v.length === 0) ? undefined : v),
+          z
+            .array(
+              z.enum([
+                "evidence-binding",
+                "cross-branch-consistency",
+                "zone-resource-sanity",
+                "plan-alignment",
+                "target-and-timing-legality",
+                "payment-and-cap-verification",
+                "outlet-and-rule-verification",
+              ]),
+            )
+            .min(1)
+            .optional(),
+        ),
         rationale: text.max(1500),
         evidenceCardRefs: z.array(shortCardRefSchema).min(1).max(32),
-        dependencyBlockers: z.array(text).default([]),
+        dependencyBlockers: defaultedArray(z.array(text)),
       }),
     )
     .min(1),
-  crossBatchResolutions: z.array(a31CrossBatchResolutionSchema).default([]),
-  planRevisions: z
-    .array(
+  crossBatchResolutions: defaultedArray(z.array(a31CrossBatchResolutionSchema)),
+  planRevisions: defaultedArray(
+    z.array(
       z.strictObject({
         claimId: text,
-        adjustedDescription: text.max(1200).optional(),
-        adjustedCommanderDependence: z.enum(["required", "helps", "independent"]).optional(),
-        adjustedTargetTurnWindow: z
-          .strictObject({
-            earliestTurn: z.number().int().min(1).max(20),
-            typicalTurn: z.number().int().min(1).max(20),
-          })
-          .refine((w) => w.earliestTurn <= w.typicalTurn, "earliestTurn must be <= typicalTurn.")
-          .optional(),
-        adjustedManaThreshold: z.number().int().min(0).max(30).optional(),
-        addedMechanismTags: z.array(text).max(8).optional(),
-        linkedComboRouteIds: z.array(text).max(8).optional(),
+        adjustedDescription: optionalNullish(text.max(1200)),
+        adjustedCommanderDependence: optionalNullish(
+          z.enum(["required", "helps", "independent"]),
+        ),
+        adjustedTargetTurnWindow: optionalNullish(
+          z
+            .strictObject({
+              earliestTurn: z.number().int().min(1).max(20),
+              typicalTurn: z.number().int().min(1).max(20),
+            })
+            .refine((w) => w.earliestTurn <= w.typicalTurn, "earliestTurn must be <= typicalTurn."),
+        ),
+        adjustedManaThreshold: optionalNullish(z.number().int().min(0).max(30)),
+        addedMechanismTags: optionalNullish(z.array(text).max(8)),
+        linkedComboRouteIds: optionalNullish(z.array(text).max(8)),
         rationale: text.max(1200),
         evidenceCardRefs: z.array(shortCardRefSchema).min(1).max(20),
       }),
-    )
-    .default([]),
-  phaseRevisions: z
-    .array(
+    ),
+  ),
+  phaseRevisions: defaultedArray(
+    z.array(
       z.strictObject({
         claimId: text,
         adjustedDescription: text.max(1200),
         rationale: text.max(1200),
         evidenceCardRefs: z.array(shortCardRefSchema).min(1).max(20),
       }),
-    )
-    .default([]),
-  supplementalPaths: z
-    .array(
-      z.strictObject({
-        description: text.max(1200),
-        commanderDependence: z.enum(["required", "helps", "independent"]),
-        requiredZones: z.array(text).max(8),
-        actions: z.array(text.max(450)).min(1).max(8),
-        interruptions: z.array(text.max(450)).min(1).max(6),
-        recovery: text.max(600),
-        targetTurnWindow: z
-          .strictObject({
-            earliestTurn: z.number().int().min(1).max(20),
-            typicalTurn: z.number().int().min(1).max(20),
-          })
-          .refine((w) => w.earliestTurn <= w.typicalTurn, "earliestTurn must be <= typicalTurn.")
-          .optional(),
-        manaThreshold: z.number().int().min(0).max(30).optional(),
-        mechanismTags: z.array(text).max(8).optional(),
-        keySlotCardRefs: z.array(shortCardRefSchema).min(1).max(4),
-        linkedComboRouteIds: z.array(text).max(8).optional(),
-        evidenceCardRefs: z.array(shortCardRefSchema).min(1).max(20),
-        rationale: text.max(800),
-      }),
-    )
-    .max(2)
-    .default([]),
-  deckPlaystyleSummary: text.max(1000).optional(),
-  actionableWatchouts: z
-    .array(
-      z.strictObject({
-        title: text.max(160),
-        detail: text.max(800),
-        category: actionableWatchoutCategorySchema,
-        severity: z.enum(["info", "warning", "critical"]),
-        evidenceCardRefs: z.array(shortCardRefSchema).min(1).max(16),
-      }),
-    )
-    .max(4)
-    .default([]),
-  crossBranchNotes: z
-    .array(
+    ),
+  ),
+  supplementalPaths: defaultedArray(
+    z
+      .array(
+        z.strictObject({
+          description: text.max(1200),
+          commanderDependence: z.enum(["required", "helps", "independent"]),
+          requiredZones: z.array(text).max(8),
+          actions: z.array(text.max(450)).min(1).max(8),
+          interruptions: z.array(text.max(450)).min(1).max(6),
+          recovery: text.max(600),
+          targetTurnWindow: optionalNullish(
+            z
+              .strictObject({
+                earliestTurn: z.number().int().min(1).max(20),
+                typicalTurn: z.number().int().min(1).max(20),
+              })
+              .refine(
+                (w) => w.earliestTurn <= w.typicalTurn,
+                "earliestTurn must be <= typicalTurn.",
+              ),
+          ),
+          manaThreshold: optionalNullish(z.number().int().min(0).max(30)),
+          mechanismTags: optionalNullish(z.array(text).max(8)),
+          keySlotCardRefs: z.array(shortCardRefSchema).min(1).max(4),
+          linkedComboRouteIds: optionalNullish(z.array(text).max(8)),
+          evidenceCardRefs: z.array(shortCardRefSchema).min(1).max(20),
+          rationale: text.max(800),
+        }),
+      )
+      .max(2),
+  ),
+  deckPlaystyleSummary: optionalNullish(text.max(1000)),
+  actionableWatchouts: defaultedArray(
+    z
+      .array(
+        z.strictObject({
+          title: text.max(160),
+          detail: text.max(800),
+          category: actionableWatchoutCategorySchema,
+          severity: z.enum(["info", "warning", "critical"]),
+          evidenceCardRefs: z.array(shortCardRefSchema).min(1).max(16),
+        }),
+      )
+      .max(4),
+  ),
+  crossBranchNotes: defaultedArray(
+    z.array(
       z.strictObject({
         topic: text.max(200),
         finding: text.max(1500),
         affectedItemIds: z.array(text).min(1),
         severity: z.enum(["info", "warning", "critical"]),
       }),
-    )
-    .default([]),
+    ),
+  ),
 });
 export type A31BatchModelDraft = z.infer<typeof a31BatchModelDraftSchema>;
 
@@ -282,7 +305,14 @@ export const a31BatchResponsePackageSchema = z.strictObject({
     productionPublished: z.boolean().default(false),
     reviewedAt: z.string().datetime({ offset: true }),
     providerRequestId: text.optional(),
-    tokenUsage: z.strictObject({ input: nonNegInt, output: nonNegInt }).optional(),
+    tokenUsage: z
+      .strictObject({
+        input: nonNegInt,
+        output: nonNegInt,
+        reasoning: nonNegInt.optional(),
+        cachedInput: nonNegInt.optional(),
+      })
+      .optional(),
     durationMs: z.number().nonnegative().optional(),
   }),
   rawResponseText: z.string().min(2).optional(),

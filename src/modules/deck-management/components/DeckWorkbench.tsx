@@ -39,11 +39,17 @@ import type { ResolvedCard } from "@/modules/deck-management/deck-card-contracts
 import { type PrintingOption } from "@/modules/data-foundation/printing-selection";
 import DeckStatistics, { statsCards } from "@/modules/deck-management/components/DeckStatistics";
 import DeckSearch from "@/modules/deck-management/components/DeckSearch";
-import DeckToolsDrawer from "@/modules/deck-management/components/DeckToolsDrawer";
 import DeckStatus from "@/modules/deck-management/components/DeckStatus";
+import AnalysisReportView from "@/modules/deck-analysis/04-report/components/AnalysisReportView";
+import VersionDiffView from "@/modules/deck-analysis/04-report/components/VersionDiffView";
+import AssistantPanel from "@/modules/assistant/components/AssistantPanel";
+import type { LocalizedCardPreview } from "@/modules/assistant/contracts";
 import { cardForEntry, resolutionIdentity } from "@/modules/deck-management/card-resolution-cache";
 import { Icon } from "@/modules/data-foundation/components/ManaSymbols";
+import { computeAnalysisDeckKey } from "@/modules/deck-analysis/01-basic-analysis/analysis-deck-key";
 import type { PlayerAnalysisReportV2 } from "@/modules/deck-analysis/04-report/contracts";
+import type { PlayerSafeWorkbenchRunView } from "@/modules/deck-analysis/04-report/workbench-analysis-store";
+import { checkDeckConstruction } from "@/modules/deck-management/deck-construction";
 
 const EMPTY: DeckEntry[] = [];
 const VIEWS: { value: DeckView; label: string }[] = [
@@ -67,6 +73,38 @@ const GROUPS: { value: DeckGrouping; label: string }[] = [
 ];
 const zoneText = (deck: Deck, zone: DeckZone) => (deck[zone] ?? []).map(serializeEntry).join("\n");
 const quantity = (entries: DeckEntry[]) => entries.reduce((sum, entry) => sum + entry.quantity, 0);
+
+type WorkspaceMode = "deck" | "analysis" | "assistant";
+
+const ANALYSIS_STAGE_LABELS: Record<string, string> = {
+  queued: "Queued for analysis…",
+  resolving: "Step 1/5 · Resolving cards & canonical deck identity…",
+  basic: "Step 2/5 · Running basic analysis (mana, roles, construction)…",
+  advanced: "Step 3/5 · Running game plan (S-24), engine discovery (S-25), combos & synergies…",
+  review: "Step 4/5 · Running rules audit (A-31), feasibility & bracket evaluation…",
+  report: "Step 5/5 · Assembling player report & assistant pack…",
+  complete: "Complete",
+  failed: "Failed",
+};
+
+const ANALYSIS_STAGE_STEPS: ReadonlyArray<{ id: string; label: string }> = [
+  { id: "resolving", label: "Resolve" },
+  { id: "basic", label: "Basic" },
+  { id: "advanced", label: "Plan & Engines" },
+  { id: "review", label: "Audit & Eval" },
+  { id: "report", label: "Report" },
+];
+
+function formatElapsedMs(ms: number): string {
+  const totalSec = Math.max(0, Math.floor(ms / 1000));
+  const mins = Math.floor(totalSec / 60);
+  const secs = totalSec % 60;
+  return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
+}
+
+function baselineRunStorageKey(deckId: string): string {
+  return `pox/deck-baseline-run/${deckId}`;
+}
 
 export default function DeckWorkbench({
   deckId,
@@ -97,8 +135,8 @@ export default function DeckWorkbench({
   const [printingError, setPrintingError] = useState("");
   const printingFocus = useRef<string | null>(null);
   const [preferenceError, setPreferenceError] = useState("");
-  const [toolsOpen, setToolsOpen] = useState(false);
-  const [pinned, setPinned] = useState(false);
+  const [workspaceMode, setWorkspaceMode] = useState<WorkspaceMode>("deck");
+  const [nowMs, setNowMs] = useState(() => Date.now());
   const [reportPreviewOracleId, setReportPreviewOracleId] = useState<string | null>(null);
   const [hoverHighlight, setHoverHighlight] = useState<{
     oracleIds: ReadonlySet<string>;
@@ -119,6 +157,57 @@ export default function DeckWorkbench({
   });
   const [bulkError, setBulkError] = useState("");
   const [exporting, setExporting] = useState(false);
+  const [analysisRun, setAnalysisRun] = useState<PlayerSafeWorkbenchRunView | null>(null);
+  const [baselineAnalysisRun, setBaselineAnalysisRun] = useState<PlayerSafeWorkbenchRunView | null>(
+    null,
+  );
+  const [lastCompletedRunId, setLastCompletedRunId] = useState<string | null>(null);
+  const [analysisLookupLoading, setAnalysisLookupLoading] = useState(false);
+  const [analysisError, setAnalysisError] = useState<string | null>(null);
+  const [assistantPreviewCard, setAssistantPreviewCard] = useState<LocalizedCardPreview | null>(
+    null,
+  );
+
+  // Restore last completed baseline analysis run for this deck so edits never lock Assistant.
+  useEffect(() => {
+    if (analysisReport) return;
+    let cancelled = false;
+    setBaselineAnalysisRun(null);
+    setLastCompletedRunId(null);
+    void get<string>(baselineRunStorageKey(deckId))
+      .then(async (savedRunId) => {
+        if (cancelled || !savedRunId) return;
+        const res = await fetch(`/api/decks/analyze/${encodeURIComponent(savedRunId)}`, {
+          cache: "no-store",
+        });
+        if (cancelled || !res.ok) return;
+        const data = (await res.json()) as { run?: PlayerSafeWorkbenchRunView };
+        if (cancelled || !data.run) return;
+        if (data.run.status === "complete" && data.run.report) {
+          setBaselineAnalysisRun(data.run);
+          setLastCompletedRunId(data.run.runId);
+        }
+      })
+      .catch(() => {
+        // Non-fatal: exact lookup below will still find any analyzed version.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [deckId, analysisReport]);
+
+  const rememberBaselineRun = useCallback(
+    (run: PlayerSafeWorkbenchRunView) => {
+      if (run.status === "complete" && run.report) {
+        setBaselineAnalysisRun(run);
+        setLastCompletedRunId(run.runId);
+        void set(baselineRunStorageKey(deckId), run.runId).catch(() => {
+          // Non-fatal storage error.
+        });
+      }
+    },
+    [deckId],
+  );
 
   useEffect(() => {
     let cancelled = false;
@@ -216,6 +305,190 @@ export default function DeckWorkbench({
   const statsReady = [...commanders, ...mainboard].every((entry) =>
     Boolean(cardForEntry(map, entry)),
   );
+  const construction = useMemo(
+    () => (deck && statsReady ? checkDeckConstruction(deck, map) : null),
+    [deck, map, statsReady],
+  );
+  const resolvedDataVersion = useMemo(() => {
+    const first = [...commanders, ...mainboard]
+      .map((entry) => cardForEntry(map, entry))
+      .find(Boolean);
+    return first?.dataVersion ?? null;
+  }, [commanders, mainboard, map]);
+  const currentAnalysisDeckKey = useMemo(() => {
+    if (!statsReady || !resolvedDataVersion || commanders.length === 0 || mainboard.length === 0) {
+      return null;
+    }
+    try {
+      return computeAnalysisDeckKey({
+        commanders: commanders.map((entry) => ({
+          oracleId: cardForEntry(map, entry)!.oracle_id,
+          quantity: entry.quantity,
+        })),
+        mainboard: mainboard.map((entry) => ({
+          oracleId: cardForEntry(map, entry)!.oracle_id,
+          quantity: entry.quantity,
+        })),
+        cardDataVersion: resolvedDataVersion,
+      }).analysisDeckKey;
+    } catch {
+      return null;
+    }
+  }, [statsReady, resolvedDataVersion, commanders, mainboard, map]);
+
+  // Read-only lookup when canonical analysisDeckKey changes; never starts analysis automatically.
+  useEffect(() => {
+    if (analysisReport) return;
+    if (!currentAnalysisDeckKey) {
+      setAnalysisRun(null);
+      return;
+    }
+    let cancelled = false;
+    setAnalysisLookupLoading(true);
+    setAnalysisError(null);
+    void fetch("/api/decks/analyze/lookup", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        commanders: commanders.map((e) => ({ name: e.name, quantity: e.quantity })),
+        mainboard: mainboard.map((e) => ({ name: e.name, quantity: e.quantity })),
+      }),
+    })
+      .then(async (res) => {
+        if (cancelled) return;
+        if (!res.ok) {
+          const data = (await res.json().catch(() => null)) as { error?: string } | null;
+          setAnalysisError(data?.error ?? null);
+          setAnalysisRun(null);
+          return;
+        }
+        const data = (await res.json()) as { run: PlayerSafeWorkbenchRunView | null };
+        if (data.run?.status === "complete" && data.run.report) {
+          rememberBaselineRun(data.run);
+        }
+        setAnalysisRun(data.run);
+      })
+      .catch(() => {
+        if (!cancelled) setAnalysisRun(null);
+      })
+      .finally(() => {
+        if (!cancelled) setAnalysisLookupLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+    // Keyed strictly on currentAnalysisDeckKey so printing switches, flavor aliases (Zethi/Chun-Li),
+    // deck renames, or maybeboard edits do not re-fetch or invalidate the current analysis.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [currentAnalysisDeckKey, analysisReport]);
+
+  // Poll active analysis run until terminal status (complete or failed).
+  const isAnalysisRunning =
+    analysisRun?.status === "queued" || analysisRun?.status === "running";
+  useEffect(() => {
+    if (!isAnalysisRunning) return;
+    setNowMs(Date.now());
+    const tick = setInterval(() => setNowMs(Date.now()), 1000);
+    return () => clearInterval(tick);
+  }, [isAnalysisRunning]);
+
+  useEffect(() => {
+    if (!analysisRun || (analysisRun.status !== "queued" && analysisRun.status !== "running")) {
+      return;
+    }
+    let cancelled = false;
+    const runId = analysisRun.runId;
+    const timer = setInterval(() => {
+      void fetch(`/api/decks/analyze/${encodeURIComponent(runId)}`, { cache: "no-store" })
+        .then(async (res) => {
+          if (cancelled || !res.ok) return;
+          const data = (await res.json()) as { run: PlayerSafeWorkbenchRunView };
+          if (cancelled) return;
+          setAnalysisRun(data.run);
+          if (data.run.status === "complete" && data.run.report) {
+            rememberBaselineRun(data.run);
+          }
+        })
+        .catch(() => {
+          // Keep polling on transient local hiccup; server remains source of truth.
+        });
+    }, 2000);
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+    };
+  }, [analysisRun?.runId, analysisRun?.status, rememberBaselineRun]);
+
+  // Effective baseline analysis run: exact match first, otherwise last completed baseline for this deck.
+  const exactCurrentRun =
+    analysisRun && analysisRun.analysisDeckKey === currentAnalysisDeckKey ? analysisRun : null;
+  const effectiveBaselineRun =
+    exactCurrentRun?.status === "complete" && exactCurrentRun.report
+      ? exactCurrentRun
+      : baselineAnalysisRun;
+  const isAnalysisStale = Boolean(
+    effectiveBaselineRun &&
+      currentAnalysisDeckKey &&
+      effectiveBaselineRun.analysisDeckKey !== currentAnalysisDeckKey,
+  );
+
+  const canAnalyze = Boolean(
+    deck &&
+      statsReady &&
+      construction &&
+      (construction.status === "legal" || construction.status === "review") &&
+      currentAnalysisDeckKey,
+  );
+  const analyzeDisabledReason = !statsReady
+    ? "Wait for all cards to resolve before running analysis."
+    : construction && construction.status === "invalid"
+      ? `Fix Commander construction errors first (${construction.errors[0] ?? "invalid deck"}).`
+      : null;
+
+  const handleStartAnalysis = useCallback(() => {
+    if (!deck || !canAnalyze) return;
+    setAnalysisError(null);
+    setWorkspaceMode("analysis");
+    const parentRunId =
+      lastCompletedRunId && analysisRun?.analysisDeckKey !== currentAnalysisDeckKey
+        ? lastCompletedRunId
+        : null;
+    void fetch("/api/decks/analyze", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        deckName: deck.name,
+        commanders: deck.commanders.map((e) => ({ name: e.name, quantity: e.quantity })),
+        mainboard: deck.mainboard.map((e) => ({ name: e.name, quantity: e.quantity })),
+        parentRunId,
+      }),
+    })
+      .then(async (res) => {
+        const data = (await res.json().catch(() => null)) as
+          | { run?: PlayerSafeWorkbenchRunView; error?: string }
+          | null;
+        if (!res.ok || !data?.run) {
+          setAnalysisError(data?.error ?? `Failed to start analysis (HTTP ${res.status}).`);
+          return;
+        }
+        setAnalysisRun(data.run);
+        if (data.run.status === "complete" && data.run.report) {
+          rememberBaselineRun(data.run);
+        }
+      })
+      .catch((cause) => {
+        setAnalysisError(
+          cause instanceof Error ? cause.message : "Could not reach local analysis endpoint.",
+        );
+      });
+  }, [
+    deck,
+    canAnalyze,
+    lastCompletedRunId,
+    analysisRun?.analysisDeckKey,
+    currentAnalysisDeckKey,
+    rememberBaselineRun,
+  ]);
   const stats = useMemo(
     () => computeDeckStats(statsCards(commanders, map), statsCards(mainboard, map)),
     [commanders, mainboard, map],
@@ -258,6 +531,54 @@ export default function DeckWorkbench({
         ? cardForEntry(map, defaultEntry)
         : undefined);
   const previewName = previewCard?.name || selectedName.split("|")[0] || defaultEntry?.name || "";
+  const flushAndPauseAutosave = useCallback(async () => {
+    await autosave.current?.flushAndPause();
+  }, []);
+  const handleCommittedDeck = useCallback((savedDeck: Deck) => {
+    autosave.current?.resume(savedDeck);
+    setDeck(savedDeck);
+  }, []);
+  const effectivePreviewCard = useMemo<ResolvedCard | undefined>(() => {
+    if (assistantPreviewCard) {
+      const existing = cardByOracleId.get(assistantPreviewCard.oracleId);
+      if (existing) {
+        return {
+          ...existing,
+          image_normal: assistantPreviewCard.imageUrl ?? existing.image_normal,
+        };
+      }
+      return {
+        oracle_id: assistantPreviewCard.oracleId,
+        name: assistantPreviewCard.canonicalName,
+        mana_cost: assistantPreviewCard.manaCost,
+        cmc: assistantPreviewCard.manaValue,
+        colors: [],
+        color_identity: [],
+        produced_mana: [],
+        type_line: assistantPreviewCard.typeLine,
+        oracle_text: null,
+        keywords: [],
+        power: null,
+        toughness: null,
+        loyalty: null,
+        layout: "normal",
+        edhrec_rank: null,
+        image_small: assistantPreviewCard.imageUrl,
+        image_normal: assistantPreviewCard.imageUrl,
+        image_png: null,
+        image_art_crop: null,
+        price_usd:
+          assistantPreviewCard.priceUsd !== null ? String(assistantPreviewCard.priceUsd) : null,
+        legal_commander: true,
+        released_at: null,
+        data_updated_at: assistantPreviewCard.priceSnapshotDate ?? "",
+        dataVersion: resolvedDataVersion ?? "",
+        faces: [],
+      };
+    }
+    return previewCard;
+  }, [assistantPreviewCard, cardByOracleId, previewCard, resolvedDataVersion]);
+  const effectivePreviewName = assistantPreviewCard?.canonicalName || previewName;
   const cover = commanders[0] ? cardForEntry(map, commanders[0]) : undefined;
   const coverUrl = cover?.image_art_crop || cover?.image_normal;
 
@@ -490,39 +811,94 @@ export default function DeckWorkbench({
         <p>{commanders.map((entry) => entry.name).join(" · ") || "No commander selected"}</p>
       </header>
       <div className="wb-toolbar">
-        <div className="wb-actions">
-          <button type="button" className="wb-link" disabled={bulkOpen} onClick={() => openBulk()}>
-            Bulk Edit
+        <div className="wb-mode-switcher" role="tablist" aria-label="Workspace mode">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={workspaceMode === "deck"}
+            className={workspaceMode === "deck" ? "is-active" : ""}
+            onClick={() => setWorkspaceMode("deck")}
+          >
+            Deck Editor
           </button>
           <button
             type="button"
-            className="wb-link"
-            disabled={bulkOpen}
-            onClick={() =>
-              document
-                .getElementById("deck-statistics")
-                ?.scrollIntoView({ behavior: "smooth", block: "start" })
-            }
+            role="tab"
+            aria-selected={workspaceMode === "analysis"}
+            className={workspaceMode === "analysis" ? "is-active" : ""}
+            onClick={() => setWorkspaceMode("analysis")}
           >
-            <Icon name="stats" /> Statistics
+            Analysis
+            {isAnalysisRunning ? (
+              <span className="wb-mode-pill is-running">
+                <span className="wb-live-dot" aria-hidden="true" />
+                {formatElapsedMs(
+                  nowMs - Date.parse(analysisRun?.startedAt ?? new Date().toISOString()),
+                )}
+              </span>
+            ) : effectiveBaselineRun ? (
+              <span className={`wb-mode-pill ${isAnalysisStale ? "is-stale" : "is-ready"}`}>
+                {isAnalysisStale ? "Outdated" : "Ready"}
+              </span>
+            ) : null}
           </button>
-          <details className="wb-more">
-            <summary>More ▾</summary>
-            <div>
-              <button type="button" disabled={bulkOpen} onClick={() => openBulk()}>
-                Edit / import text
-              </button>
-              <button type="button" disabled={bulkOpen} onClick={() => openBulk(true)}>
-                Export decklist
-              </button>
-            </div>
-          </details>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={workspaceMode === "assistant"}
+            className={workspaceMode === "assistant" ? "is-active" : ""}
+            onClick={() => setWorkspaceMode("assistant")}
+          >
+            AI Assistant
+            {effectiveBaselineRun && isAnalysisStale ? (
+              <span className="wb-mode-pill is-stale">Old analysis</span>
+            ) : null}
+          </button>
         </div>
-        <DeckSearch
-          disabled={bulkOpen}
-          commanderIdentity={commanderIdentity}
-          onAdd={(name) => update((current) => addCardToZone(current, "mainboard", name))}
-        />
+
+        {workspaceMode === "deck" && (
+          <>
+            <div className="wb-actions">
+              <button
+                type="button"
+                className="wb-link"
+                disabled={bulkOpen}
+                onClick={() => openBulk()}
+              >
+                Bulk Edit
+              </button>
+              <button
+                type="button"
+                className="wb-link"
+                disabled={bulkOpen}
+                onClick={() =>
+                  document
+                    .getElementById("deck-statistics")
+                    ?.scrollIntoView({ behavior: "smooth", block: "start" })
+                }
+              >
+                <Icon name="stats" /> Statistics
+              </button>
+              <details className="wb-more">
+                <summary>More ▾</summary>
+                <div>
+                  <button type="button" disabled={bulkOpen} onClick={() => openBulk()}>
+                    Edit / import text
+                  </button>
+                  <button type="button" disabled={bulkOpen} onClick={() => openBulk(true)}>
+                    Export decklist
+                  </button>
+                </div>
+              </details>
+            </div>
+            <DeckSearch
+              disabled={bulkOpen}
+              commanderIdentity={commanderIdentity}
+              onAdd={(name) => update((current) => addCardToZone(current, "mainboard", name))}
+            />
+          </>
+        )}
+
         <div className="wb-actions">
           <span className="wb-save-state" role="status" aria-live="polite" aria-atomic="true">
             {saveError ? (
@@ -542,14 +918,38 @@ export default function DeckWorkbench({
               "Saved"
             )}
           </span>
-          <button
-            type="button"
-            className="wb-primary"
-            disabled
-            title="Deck analysis is not available yet"
-          >
-            Analyze deck
-          </button>
+          {isAnalysisRunning ? (
+            <button
+              type="button"
+              className="wb-primary"
+              onClick={() => setWorkspaceMode("analysis")}
+            >
+              Analyzing…{" "}
+              {formatElapsedMs(
+                nowMs - Date.parse(analysisRun?.startedAt ?? new Date().toISOString()),
+              )}
+            </button>
+          ) : exactCurrentRun?.status === "complete" && exactCurrentRun.report ? (
+            <button
+              type="button"
+              className="wb-button"
+              onClick={() =>
+                setWorkspaceMode(workspaceMode === "assistant" ? "analysis" : "assistant")
+              }
+            >
+              {workspaceMode === "assistant" ? "View Analysis" : "Open AI Assistant"}
+            </button>
+          ) : (
+            <button
+              type="button"
+              className="wb-primary"
+              disabled={!canAnalyze}
+              title={analyzeDisabledReason ?? "Run full M1–M4 deck analysis"}
+              onClick={handleStartAnalysis}
+            >
+              {isAnalysisStale ? "Re-analyze deck" : "Analyze deck"}
+            </button>
+          )}
         </div>
       </div>
       {saveError && (
@@ -557,9 +957,210 @@ export default function DeckWorkbench({
           {saveError}
         </p>
       )}
-      <div className="wb-layout" data-pinned={pinned && toolsOpen}>
+      <div className="wb-layout wb-layout--full">
         <div className="wb-content">
-          {bulkOpen ? (
+          {workspaceMode === "assistant" ? (
+            <AssistantPanel
+              deck={deck}
+              map={map}
+              currentAnalysisDeckKey={currentAnalysisDeckKey}
+              analysisRun={effectiveBaselineRun}
+              isAnalysisStale={isAnalysisStale}
+              canReanalyze={canAnalyze}
+              isReanalyzing={isAnalysisRunning}
+              onReanalyze={handleStartAnalysis}
+              onGoToAnalysisTab={() => setWorkspaceMode("analysis")}
+              onHoverPreview={setAssistantPreviewCard}
+              onHoverDeckOracle={handleReportHoverCard}
+              onSelectCard={(oracleId) => {
+                handleReportSelectCard(oracleId);
+              }}
+              flushAndPauseAutosave={flushAndPauseAutosave}
+              onCommittedDeck={handleCommittedDeck}
+            />
+          ) : workspaceMode === "analysis" ? (
+            <section className="wb-analysis-workspace" aria-label="Deck analysis workspace">
+              <aside className="wb-card-preview" aria-label="Card preview">
+                {previewName && (
+                  <CardPreview
+                    key={effectivePreviewCard?.printing?.id ?? effectivePreviewName}
+                    card={effectivePreviewCard}
+                    name={effectivePreviewName}
+                    faceIndex={previewFaceIndex}
+                    onFaceChange={setPreviewFaceIndex}
+                  />
+                )}
+              </aside>
+              <div className="wb-analysis-main">
+                {isAnalysisRunning && (
+                  <div className="wb-analysis-progress" role="status" aria-busy="true">
+                    <div className="wb-analysis-progress-top">
+                      <span className="wb-live-indicator">
+                        <span className="wb-live-dot" aria-hidden="true" />
+                        Running normally
+                      </span>
+                      <span className="wb-elapsed-timer">
+                        Elapsed{" "}
+                        <strong>
+                          {formatElapsedMs(
+                            nowMs - Date.parse(analysisRun?.startedAt ?? new Date().toISOString()),
+                          )}
+                        </strong>
+                      </span>
+                    </div>
+                    <p className="wb-analysis-stage-text">
+                      {ANALYSIS_STAGE_LABELS[analysisRun?.stage ?? "running"] ??
+                        "Running deck analysis…"}
+                    </p>
+                    <ol className="wb-stage-steps">
+                      {ANALYSIS_STAGE_STEPS.map((s, idx) => {
+                        const activeIdx = ANALYSIS_STAGE_STEPS.findIndex(
+                          (x) => x.id === analysisRun?.stage,
+                        );
+                        const stateClass =
+                          activeIdx === -1
+                            ? ""
+                            : idx < activeIdx
+                              ? "is-done"
+                              : idx === activeIdx
+                                ? "is-active"
+                                : "";
+                        return (
+                          <li key={s.id} className={stateClass}>
+                            {s.label}
+                          </li>
+                        );
+                      })}
+                    </ol>
+                    <p className="wb-caption">
+                      Last server heartbeat:{" "}
+                      {Math.max(
+                        0,
+                        Math.floor(
+                          (nowMs - Date.parse(analysisRun?.updatedAt ?? new Date().toISOString())) /
+                            1000,
+                        ),
+                      )}
+                      s ago · Thinking models typically take 2–4 minutes for full M1–M4 analysis.
+                    </p>
+                  </div>
+                )}
+
+                {!isAnalysisRunning && analysisLookupLoading && (
+                  <p className="wb-notice" role="status">
+                    Checking saved analysis for this deck version…
+                  </p>
+                )}
+
+                {(analysisError || exactCurrentRun?.status === "failed") && (
+                  <div className="wb-error" role="alert">
+                    <p>
+                      Analysis failed:{" "}
+                      {analysisError ??
+                        (exactCurrentRun?.status === "failed" ? exactCurrentRun.errorMessage : "")}
+                    </p>
+                  </div>
+                )}
+
+                {(() => {
+                  const activeReport = analysisReport ?? effectiveBaselineRun?.report ?? null;
+                  if (!activeReport) {
+                    return (
+                      <div className="wb-analysis-empty-card">
+                        <p className="wb-eyebrow">DECK ANALYSIS</p>
+                        <h2>Understand your deck before tuning</h2>
+                        <p>
+                          Run full M1–M4 analysis to inspect mana reliability, game plans,
+                          discovered engines, confirmed combos, synergy anchors, and bracket
+                          evidence — and unlock the AI Assistant.
+                        </p>
+                        <p className="wb-caption">
+                          Switching printings or flavor-name aliases (e.g. Zethi / Chun-Li) keeps
+                          your existing analysis valid without re-running.
+                        </p>
+                        <div className="wb-actions" style={{ marginTop: "1rem" }}>
+                          <button
+                            type="button"
+                            className="wb-primary"
+                            disabled={!canAnalyze || isAnalysisRunning}
+                            title={analyzeDisabledReason ?? undefined}
+                            onClick={handleStartAnalysis}
+                          >
+                            Analyze deck
+                          </button>
+                          {analyzeDisabledReason && (
+                            <span className="wb-caption">{analyzeDisabledReason}</span>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  }
+                  return (
+                    <>
+                      {isAnalysisStale && (
+                        <div className="wb-stale-banner" role="status">
+                          <div>
+                            <strong>Viewing previous baseline analysis</strong>
+                            <span>
+                              This deck has been edited since the report below was generated. You
+                              can keep tuning in AI Assistant or re-analyze to refresh metrics.
+                            </span>
+                          </div>
+                          <div className="wb-actions">
+                            <button
+                              type="button"
+                              className="wb-button"
+                              onClick={() => setWorkspaceMode("assistant")}
+                            >
+                              Continue in Assistant
+                            </button>
+                            <button
+                              type="button"
+                              className="wb-primary"
+                              disabled={!canAnalyze || isAnalysisRunning}
+                              onClick={handleStartAnalysis}
+                            >
+                              Re-analyze current deck
+                            </button>
+                          </div>
+                        </div>
+                      )}
+                      {!isAnalysisStale && (
+                        <div className="wb-analysis-top-bar">
+                          <div>
+                            <p className="wb-eyebrow">ANALYSIS COMPLETE</p>
+                            <h2>{deck.name}</h2>
+                          </div>
+                          <button
+                            type="button"
+                            className="wb-primary"
+                            onClick={() => setWorkspaceMode("assistant")}
+                          >
+                            Open AI Assistant →
+                          </button>
+                        </div>
+                      )}
+                      {effectiveBaselineRun?.versionDiff && (
+                        <VersionDiffView
+                          diff={effectiveBaselineRun.versionDiff}
+                          onHoverCard={handleReportHoverCard}
+                          onSelectCard={handleReportSelectCard}
+                        />
+                      )}
+                      <AnalysisReportView
+                        report={activeReport}
+                        onHoverCard={handleReportHoverCard}
+                        onSelectCard={handleReportSelectCard}
+                        onHighlightGroup={handleReportHighlightGroup}
+                        onTogglePinHighlight={handleTogglePinHighlight}
+                        pinnedHighlightLabel={pinnedHighlight?.label ?? null}
+                      />
+                    </>
+                  );
+                })()}
+              </div>
+            </section>
+          ) : bulkOpen ? (
             <section className="wb-bulk" aria-label={exporting ? "Export decklist" : "Bulk edit"}>
               <h1>
                 {exporting ? "Export" : "Bulk Edit"} » {deck.name}
@@ -645,9 +1246,9 @@ export default function DeckWorkbench({
                         Close card preview
                       </button>
                       <CardPreview
-                        key={previewCard?.printing?.id ?? previewName}
-                        card={previewCard}
-                        name={previewName}
+                        key={effectivePreviewCard?.printing?.id ?? effectivePreviewName}
+                        card={effectivePreviewCard}
+                        name={effectivePreviewName}
                         faceIndex={previewFaceIndex}
                         onFaceChange={setPreviewFaceIndex}
                       />
@@ -874,17 +1475,6 @@ export default function DeckWorkbench({
             </>
           )}
         </div>
-        <DeckToolsDrawer
-          open={toolsOpen}
-          onOpenChange={setToolsOpen}
-          onPinnedChange={setPinned}
-          report={analysisReport}
-          onHoverCard={handleReportHoverCard}
-          onSelectCard={handleReportSelectCard}
-          onHighlightGroup={handleReportHighlightGroup}
-          onTogglePinHighlight={handleTogglePinHighlight}
-          pinnedHighlightLabel={pinnedHighlight?.label ?? null}
-        />
       </div>
       <div className="wb-bottom-status" aria-label="Deck status bar">
         <div className="wb-bottom-primary">

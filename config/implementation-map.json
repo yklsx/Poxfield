@@ -3553,6 +3553,216 @@
       "moduleId": "review",
       "role": "implementation",
       "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/deck-analysis/01-basic-analysis/analysis-deck-key.ts",
+      "moduleId": "basic",
+      "role": "implementation",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/deck-analysis/01-basic-analysis/analysis-deck-key-server.ts",
+      "moduleId": "basic",
+      "role": "implementation",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/deck-analysis/01-basic-analysis/__tests__/analysis-deck-key.test.ts",
+      "moduleId": "basic",
+      "role": "test",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/deck-analysis/04-report/workbench-analysis-store.ts",
+      "moduleId": "report",
+      "role": "implementation",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/deck-analysis/04-report/workbench-analysis-runner.ts",
+      "moduleId": "report",
+      "role": "implementation",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/deck-analysis/04-report/components/VersionDiffView.tsx",
+      "moduleId": "report",
+      "role": "implementation",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/deck-management/deck-version-store.ts",
+      "moduleId": "management",
+      "role": "implementation",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/app/api/decks/analyze/route.ts",
+      "moduleId": "report",
+      "role": "next-entry",
+      "placement": "framework-convention"
+    },
+    {
+      "path": "src/app/api/decks/analyze/lookup/route.ts",
+      "moduleId": "report",
+      "role": "next-entry",
+      "placement": "framework-convention"
+    },
+    {
+      "path": "src/app/api/decks/analyze/[runId]/route.ts",
+      "moduleId": "report",
+      "role": "next-entry",
+      "placement": "framework-convention"
+    },
+    {
+      "path": "src/modules/assistant/contracts.ts",
+      "moduleId": "assistant",
+      "role": "contract",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/assistant/rich-text.ts",
+      "moduleId": "assistant",
+      "role": "implementation",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/assistant/card-preview.ts",
+      "moduleId": "assistant",
+      "role": "implementation",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/assistant/privacy-gate.ts",
+      "moduleId": "assistant",
+      "role": "implementation",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/assistant/preflight.ts",
+      "moduleId": "assistant",
+      "role": "implementation",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/assistant/context-builder.ts",
+      "moduleId": "assistant",
+      "role": "implementation",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/assistant/validator.ts",
+      "moduleId": "assistant",
+      "role": "implementation",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/assistant/prompts.ts",
+      "moduleId": "assistant",
+      "role": "implementation",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/assistant/workflow.ts",
+      "moduleId": "assistant",
+      "role": "implementation",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/assistant/session-store.ts",
+      "moduleId": "assistant",
+      "role": "implementation",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/assistant/apply-command.ts",
+      "moduleId": "assistant",
+      "role": "implementation",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/assistant/retrieval/card-search-tool.ts",
+      "moduleId": "assistant",
+      "role": "implementation",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/assistant/retrieval/derived-index.ts",
+      "moduleId": "assistant",
+      "role": "implementation",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/assistant/retrieval/candidate-retriever.ts",
+      "moduleId": "assistant",
+      "role": "implementation",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/assistant/components/CardMentionText.tsx",
+      "moduleId": "assistant",
+      "role": "implementation",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/assistant/components/AssistantPanel.tsx",
+      "moduleId": "assistant",
+      "role": "implementation",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/assistant/card-facts.ts",
+      "moduleId": "assistant",
+      "role": "implementation",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/assistant/chat-workflow.ts",
+      "moduleId": "assistant",
+      "role": "implementation",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/assistant/__tests__/assistant-pipeline.test.ts",
+      "moduleId": "assistant",
+      "role": "test",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/assistant/__tests__/assistant-v2-chat.test.ts",
+      "moduleId": "assistant",
+      "role": "test",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/app/api/assistant/chat/route.ts",
+      "moduleId": "assistant",
+      "role": "next-entry",
+      "placement": "framework-convention"
+    },
+    {
+      "path": "src/app/api/assistant/propose/route.ts",
+      "moduleId": "assistant",
+      "role": "next-entry",
+      "placement": "framework-convention"
+    },
+    {
+      "path": "src/app/api/assistant/validate-selection/route.ts",
+      "moduleId": "assistant",
+      "role": "next-entry",
+      "placement": "framework-convention"
+    },
+    {
+      "path": "scripts/eval-assistant-dialogue.ts",
+      "moduleId": "assistant",
+      "role": "command",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/lib/workflow/feedback-recorder.ts",
+      "moduleId": "workflow",
+      "role": "implementation",
+      "placement": "shared-original"
     }
   ]
 }

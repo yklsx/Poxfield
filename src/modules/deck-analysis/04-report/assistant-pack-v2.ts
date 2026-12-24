@@ -1,9 +1,13 @@
 import { createWorkflowContentHash as hash } from "@/lib/workflow/content-hash";
 import type { NodeManifest } from "@/lib/workflow/contracts";
 import type { RoleAwareBasicHandoff as BasicAnalysisHandoffV7 } from "../01-basic-analysis/basic-v2";
-import { isAlwaysTappedLandCard } from "../01-basic-analysis/mana-v2";
+import {
+  isAlwaysTappedLandCard,
+  isUtilityAlwaysTappedLandCard,
+} from "../01-basic-analysis/mana-v2";
 import type { AdvancedAnalysisHandoffAny } from "../02-advanced-analysis/workflow-v2";
 import type { ReviewEvaluationHandoff } from "../03-review-and-evaluation/contracts";
+import { isFreeAlternativeCostCard } from "../03-review-and-evaluation/evaluation/feature-aggregate-v2";
 import { assertPlayerSafeProjection } from "../03-review-and-evaluation/handoff";
 import {
   assistantAnalysisPackSchema,
@@ -453,6 +457,12 @@ export function buildAssistantAnalysisPackV2(params: {
         credit.targetOracleId,
         (synergyHubCountByOracle.get(credit.targetOracleId) ?? 0) + credit.activeRelations,
       );
+      const memberCards = rawGroup
+        ? resolveMany(
+            rawGroup.memberOracleIds,
+            `assistant-synergy-members:${credit.equivalenceKey}`,
+          )
+        : [];
       return {
         equivalenceKey: credit.equivalenceKey,
         family: credit.family,
@@ -460,12 +470,10 @@ export function buildAssistantAnalysisPackV2(params: {
         event: rawGroup?.event ?? "mechanism-support",
         activeSupportCount: credit.activeRelations,
         absorbedIntoComboCount: credit.absorbedRelations,
-        memberCards: rawGroup
-          ? resolveMany(
-              rawGroup.memberOracleIds,
-              `assistant-synergy-members:${credit.equivalenceKey}`,
-            )
-          : [],
+        specificity: (memberCards.length <= 16 ? "focused" : "deck-wide") as
+          | "focused"
+          | "deck-wide",
+        memberCards,
       };
     });
 
@@ -546,10 +554,13 @@ export function buildAssistantAnalysisPackV2(params: {
   const adjustmentLevers = computeBracketAdjustmentLevers(reviewHandoff, resolveMany);
 
   // Build deterministic goal-conditioned action catalog (strictly from structural evidence — NEVER internal card scores).
+  // Filter out empty internal-state placeholders ("Additional role modes require state evaluation" with no affected cards).
   const improveConsistency: AssistantGoalTarget[] = diagnostics
     .filter(
       (d) =>
-        d.goalFocusTags.includes("improve-consistency") || d.goalFocusTags.includes("mana-tempo"),
+        (d.goalFocusTags.includes("improve-consistency") ||
+          d.goalFocusTags.includes("mana-tempo")) &&
+        !(d.affectedCards.length === 0 && /require state evaluation/i.test(d.title)),
     )
     .slice(0, policy.maxGoalTargetsPerCategory)
     .map((d) =>
@@ -611,17 +622,41 @@ export function buildAssistantAnalysisPackV2(params: {
     ),
   ].slice(0, policy.maxGoalTargetsPerCategory);
 
-  // Structural swap candidates: always-tapped lands and high-MV mainboard nonlands with no confirmed combo,
-  // no primary plan anchor, no core synergy hub role, and no core draw/ramp/interaction/tutor role.
+  // Structural swap candidates: non-utility always-tapped lands (excluding Surveil/utility tapped lands,
+  // Gates in dedicated Gate decks, and focused synergy-group fuel lands) and high-MV mainboard nonlands
+  // (excluding free alternative-cost / 0-mana cycling cards) with no confirmed combo, plan anchor, synergy hub, or role.
   const structuralSwapCandidates: AssistantGoalTarget[] = [];
-  const alwaysTappedLands = deckRoster.filter((c) => c.zone === "main" && c.isAlwaysTappedLand);
-  if (alwaysTappedLands.length > 0) {
+  const mainSnapshotByOracle = new Map(basic.snapshot.mainboard.map((c) => [c.oracleId, c]));
+  const gateLandCount = basic.cardFacts
+    .filter(
+      (f) =>
+        f.faces[0]?.cardTypes.includes("Land") && (f.faces[0]?.subtypes ?? []).includes("Gate"),
+    )
+    .reduce((sum, f) => sum + f.quantity, 0);
+  const focusedSynergyMemberOracles = new Set<string>();
+  for (const grp of synergyGroups) {
+    if (grp.specificity === "focused") {
+      for (const m of grp.memberCards) focusedSynergyMemberOracles.add(m.oracleId);
+    }
+  }
+  const vanillaAlwaysTappedLands = deckRoster.filter((c) => {
+    if (c.zone !== "main" || !c.isAlwaysTappedLand) return false;
+    const snapCard = mainSnapshotByOracle.get(c.oracleId);
+    if (snapCard && isUtilityAlwaysTappedLandCard(snapCard)) return false;
+    if (focusedSynergyMemberOracles.has(c.oracleId)) return false;
+    const fact = factByOracle.get(c.oracleId);
+    if (gateLandCount >= 6 && (fact?.faces[0]?.subtypes ?? []).includes("Gate")) return false;
+    return true;
+  });
+  if (vanillaAlwaysTappedLands.length > 0) {
     structuralSwapCandidates.push(
       assistantGoalTargetSchema.parse({
         targetId: `goal:swap:always-tapped-lands`,
-        actionHint: `Consider upgrading ${alwaysTappedLands.length} always-tapped land(s) to improve tempo`,
-        rationale: "Always-tapped lands delay curve execution without adding spell flexibility.",
-        cards: alwaysTappedLands.slice(0, 8).map(({ oracleId, name }) => ({ oracleId, name })),
+        actionHint: `Consider upgrading ${vanillaAlwaysTappedLands.length} always-tapped land(s) to improve tempo`,
+        rationale: "Vanilla always-tapped lands delay curve execution without adding spell or engine utility.",
+        cards: vanillaAlwaysTappedLands
+          .slice(0, 8)
+          .map(({ oracleId, name }) => ({ oracleId, name })),
         evidencePointers: ["manaAnalysis.quantities.alwaysTappedLands"],
       }),
     );
@@ -645,18 +680,24 @@ export function buildAssistantAnalysisPackV2(params: {
     }
   }
   const lowRoleOffPlanCards = deckRoster
-    .filter(
-      (c) =>
-        c.zone === "main" &&
-        !c.isLand &&
-        c.quantity < 4 &&
-        c.manaValue >= 4 &&
-        c.roles.length === 0 &&
-        c.confirmedComboRouteIds.length === 0 &&
-        c.planPathIds.length === 0 &&
-        c.synergyHubSupportCount === 0 &&
-        !protectedMultiplierOrComboOracles.has(c.oracleId),
-    )
+    .filter((c) => {
+      if (
+        c.zone !== "main" ||
+        c.isLand ||
+        c.quantity >= 4 ||
+        c.manaValue < 4 ||
+        c.roles.length > 0 ||
+        c.confirmedComboRouteIds.length > 0 ||
+        c.planPathIds.length > 0 ||
+        c.synergyHubSupportCount > 0 ||
+        protectedMultiplierOrComboOracles.has(c.oracleId)
+      ) {
+        return false;
+      }
+      const fact = factByOracle.get(c.oracleId);
+      if (fact && isFreeAlternativeCostCard(fact)) return false;
+      return true;
+    })
     .sort((a, b) => b.manaValue - a.manaValue || a.name.localeCompare(b.name))
     .slice(0, 8);
   if (lowRoleOffPlanCards.length > 0) {

@@ -224,6 +224,7 @@ BASIC_WORKFLOW_V9_LIBRARY 使用单独的 B-01/B-02 版本和阶段契约，输�
 | [src/lib/workflow/nodes/i03-deck-validate.ts](../../../../src/lib/workflow/nodes/i03-deck-validate.ts) | `implementation` | `provenance-sensitive-original` |
 | [src/lib/workflow/nodes/i04-snapshot-build.ts](../../../../src/lib/workflow/nodes/i04-snapshot-build.ts) | `implementation` | `provenance-sensitive-original` |
 | [src/modules/deck-analysis/01-basic-analysis/__tests__/analysis-content-identity.test.ts](../../../../src/modules/deck-analysis/01-basic-analysis/__tests__/analysis-content-identity.test.ts) | `test` | `module-owned` |
+| [src/modules/deck-analysis/01-basic-analysis/__tests__/analysis-deck-key.test.ts](../../../../src/modules/deck-analysis/01-basic-analysis/__tests__/analysis-deck-key.test.ts) | `test` | `module-owned` |
 | [src/modules/deck-analysis/01-basic-analysis/__tests__/basic-entry.test.ts](../../../../src/modules/deck-analysis/01-basic-analysis/__tests__/basic-entry.test.ts) | `test` | `module-owned` |
 | [src/modules/deck-analysis/01-basic-analysis/__tests__/capability-features.test.ts](../../../../src/modules/deck-analysis/01-basic-analysis/__tests__/capability-features.test.ts) | `test` | `module-owned` |
 | [src/modules/deck-analysis/01-basic-analysis/__tests__/draw-choice-reference.test.ts](../../../../src/modules/deck-analysis/01-basic-analysis/__tests__/draw-choice-reference.test.ts) | `test` | `module-owned` |
@@ -243,6 +244,8 @@ BASIC_WORKFLOW_V9_LIBRARY 使用单独的 B-01/B-02 版本和阶段契约，输�
 | [src/modules/deck-analysis/01-basic-analysis/__tests__/stack-interaction-modes.test.ts](../../../../src/modules/deck-analysis/01-basic-analysis/__tests__/stack-interaction-modes.test.ts) | `test` | `module-owned` |
 | [src/modules/deck-analysis/01-basic-analysis/__tests__/tutor-use-facts.test.ts](../../../../src/modules/deck-analysis/01-basic-analysis/__tests__/tutor-use-facts.test.ts) | `test` | `module-owned` |
 | [src/modules/deck-analysis/01-basic-analysis/analysis-content-identity.ts](../../../../src/modules/deck-analysis/01-basic-analysis/analysis-content-identity.ts) | `implementation` | `module-owned` |
+| [src/modules/deck-analysis/01-basic-analysis/analysis-deck-key-server.ts](../../../../src/modules/deck-analysis/01-basic-analysis/analysis-deck-key-server.ts) | `implementation` | `module-owned` |
+| [src/modules/deck-analysis/01-basic-analysis/analysis-deck-key.ts](../../../../src/modules/deck-analysis/01-basic-analysis/analysis-deck-key.ts) | `implementation` | `module-owned` |
 | [src/modules/deck-analysis/01-basic-analysis/basic-v2.ts](../../../../src/modules/deck-analysis/01-basic-analysis/basic-v2.ts) | `implementation` | `module-owned` |
 | [src/modules/deck-analysis/01-basic-analysis/basic/basic-handoff-contracts.ts](../../../../src/modules/deck-analysis/01-basic-analysis/basic/basic-handoff-contracts.ts) | `implementation` | `module-owned` |
 | [src/modules/deck-analysis/01-basic-analysis/basic/role-classification.ts](../../../../src/modules/deck-analysis/01-basic-analysis/basic/role-classification.ts) | `implementation` | `module-owned` |

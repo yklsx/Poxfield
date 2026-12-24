@@ -1,8 +1,8 @@
 import type { Deck } from "@/lib/deck";
 import type { ResolutionMap, ResolvedCard } from "@/modules/deck-management/deck-cards";
 import { cardForEntry } from "@/modules/deck-management/card-resolution-cache";
-import policy from "../../../config/policies/commander-brackets-2026-02-09.json";
-import { isGameChangerName } from "@/lib/game-changers";
+import policy from "../../../config/policies/commander-brackets-2026-12-14.json";
+import { isGameChangerName, isPermanentFastManaGameChangerName } from "@/lib/game-changers";
 
 export const MANAGEMENT_RULE_VERSION = "commander-construction-ui@1";
 export const BRACKET_POLICY_VERSION = policy.policyVersion;
@@ -165,12 +165,20 @@ export function checkDeckConstruction(
 /** A lower bound from identified card facts only; never infers an absence of combos or player intent. */
 export function bracketCardFloor(cards: { card: ResolvedCard; quantity: number }[]) {
   const changers = cards.filter(({ card }) => isGameChangerName(card.name));
+  const permanentFastMana = cards.filter(({ card }) =>
+    isPermanentFastManaGameChangerName(card.name),
+  );
   const count = changers.reduce((sum, { quantity }) => sum + quantity, 0),
+    fastManaCount = permanentFastMana.reduce((sum, { quantity }) => sum + quantity, 0),
     reasons: string[] = [];
-  let minimum = count > 3 ? 4 : count ? 3 : 1;
+  let minimum = fastManaCount > 0 || count > 3 ? 4 : count ? 3 : 1;
   if (count)
     reasons.push(
       `${count} Game Changer${count === 1 ? "" : "s"}: ${changers.map(({ card }) => card.name).join(", ")}.`,
+    );
+  if (fastManaCount)
+    reasons.push(
+      `${fastManaCount} Permanent Fast Mana Game Changer${fastManaCount === 1 ? "" : "s"}: ${permanentFastMana.map(({ card }) => card.name).join(", ")}.`,
     );
   for (const { card } of cards) {
     const text = card.oracle_text ?? "";

@@ -7,6 +7,7 @@ export type ModelProviderFailureCode =
   | "MODEL_HTTP_FAILED"
   | "MODEL_RESPONSE_INVALID"
   | "MODEL_TIMEOUT"
+  | "MODEL_CANCELLED"
   | "MODEL_JSON_INVALID"
   | "MODEL_SCHEMA_INVALID"
   | "MODEL_POLICY_DISABLED"
@@ -34,13 +35,36 @@ export type ModelArtifactBatch = {
   taxonomyVersion?: string;
 };
 
+export type ModelMessageRole = "system" | "user" | "assistant";
+
+export type ModelChatMessage = {
+  role: ModelMessageRole;
+  content: string;
+};
+
+export type ModelReasoningEffort = "none" | "low" | "medium" | "high" | "max";
+
+export type ModelThinkingControl = {
+  type: "enabled" | "disabled";
+};
+
+export type ModelTokenUsage = {
+  input: number;
+  output: number;
+  reasoning?: number;
+  cachedInput?: number;
+};
+
 export type ModelGenerateRequest<T> = {
   promptVersion: string;
   modelSnapshot: string;
-  messages: Array<{ role: "system" | "user"; content: string }>;
+  messages: Array<ModelChatMessage>;
   outputSchema: z.ZodType<T>;
   maximumOutputTokens: number;
   timeoutMs: number;
+  signal?: AbortSignal;
+  reasoningEffort?: ModelReasoningEffort;
+  thinking?: ModelThinkingControl;
   artifactBatch?: ModelArtifactBatch;
 };
 
@@ -51,21 +75,62 @@ export type ModelGenerateResponse<T> = {
   modelSnapshot: string;
   promptVersion: string;
   providerRequestId: string;
-  tokenUsage: { input: number; output: number };
+  tokenUsage: ModelTokenUsage;
   durationMs: number;
 };
+
+export type ModelTextStreamRequest = {
+  promptVersion: string;
+  modelSnapshot: string;
+  messages: Array<ModelChatMessage>;
+  maximumOutputTokens: number;
+  timeoutMs: number;
+  temperature?: number;
+  signal?: AbortSignal;
+  reasoningEffort?: ModelReasoningEffort;
+  thinking?: ModelThinkingControl;
+};
+
+export type ModelTextStreamEvent =
+  | { type: "delta"; text: string }
+  | { type: "reasoning-delta"; text: string }
+  | {
+      type: "done";
+      text: string;
+      reasoningContent: string | null;
+      modelFamily: string;
+      modelSnapshot: string;
+      promptVersion: string;
+      providerRequestId: string;
+      finishReason: string | null;
+      tokenUsage: ModelTokenUsage;
+      durationMs: number;
+      ttftMs: number | null;
+    };
 
 export interface ModelProvider {
   readonly modelFamily: string;
   generate<T>(request: ModelGenerateRequest<T>): Promise<ModelGenerateResponse<T>>;
+  generateTextStream?(request: ModelTextStreamRequest): AsyncIterable<ModelTextStreamEvent>;
 }
 
 type MockResponse = {
   kind: "response";
   rawOutput: unknown;
   providerRequestId?: string;
-  tokenUsage?: { input: number; output: number };
+  tokenUsage?: ModelTokenUsage;
   durationMs?: number;
+};
+
+type MockTextStream = {
+  kind: "text-stream";
+  chunks: string[];
+  reasoningContent?: string | null;
+  providerRequestId?: string;
+  finishReason?: string | null;
+  tokenUsage?: ModelTokenUsage;
+  durationMs?: number;
+  ttftMs?: number | null;
 };
 
 type MockFailure = {
@@ -74,7 +139,7 @@ type MockFailure = {
   message: string;
 };
 
-export type MockModelQueueItem = MockResponse | MockFailure;
+export type MockModelQueueItem = MockResponse | MockTextStream | MockFailure;
 
 export class MockModelProvider implements ModelProvider {
   readonly modelFamily: string;
@@ -95,6 +160,9 @@ export class MockModelProvider implements ModelProvider {
   }
 
   async generate<T>(request: ModelGenerateRequest<T>): Promise<ModelGenerateResponse<T>> {
+    if (request.signal?.aborted) {
+      throw new ModelProviderError("MODEL_CANCELLED", "Model request was cancelled.");
+    }
     this.#callCount += 1;
     const queued = this.#queue.shift();
     if (!queued) {
@@ -102,6 +170,12 @@ export class MockModelProvider implements ModelProvider {
     }
     if (queued.kind === "failure") {
       throw new ModelProviderError(queued.code, queued.message);
+    }
+    if (queued.kind === "text-stream") {
+      throw new ModelProviderError(
+        "MODEL_RESPONSE_INVALID",
+        "Queued mock item is a text-stream but generate() was called.",
+      );
     }
 
     let decoded: unknown = queued.rawOutput;
@@ -130,6 +204,65 @@ export class MockModelProvider implements ModelProvider {
       providerRequestId: queued.providerRequestId ?? `mock-request-${this.#callCount}`,
       tokenUsage: queued.tokenUsage ?? { input: 0, output: 0 },
       durationMs: queued.durationMs ?? 0,
+    };
+  }
+
+  async *generateTextStream(
+    request: ModelTextStreamRequest,
+  ): AsyncIterable<ModelTextStreamEvent> {
+    if (request.signal?.aborted) {
+      throw new ModelProviderError("MODEL_CANCELLED", "Model request was cancelled.");
+    }
+    this.#callCount += 1;
+    const queued = this.#queue.shift();
+    if (!queued) {
+      throw new ModelProviderError("MODEL_PROVIDER_UNAVAILABLE", "Mock model response queue is empty.");
+    }
+    if (queued.kind === "failure") {
+      throw new ModelProviderError(queued.code, queued.message);
+    }
+    if (queued.kind === "response") {
+      const text =
+        typeof queued.rawOutput === "string"
+          ? queued.rawOutput
+          : JSON.stringify(queued.rawOutput);
+      yield { type: "delta", text };
+      yield {
+        type: "done",
+        text,
+        reasoningContent: null,
+        modelFamily: this.modelFamily,
+        modelSnapshot: request.modelSnapshot,
+        promptVersion: request.promptVersion,
+        providerRequestId: queued.providerRequestId ?? `mock-stream-${this.#callCount}`,
+        finishReason: "stop",
+        tokenUsage: queued.tokenUsage ?? { input: 0, output: 0 },
+        durationMs: queued.durationMs ?? 0,
+        ttftMs: 0,
+      };
+      return;
+    }
+
+    let fullText = "";
+    for (const chunk of queued.chunks) {
+      if (request.signal?.aborted) {
+        throw new ModelProviderError("MODEL_CANCELLED", "Model request was cancelled.");
+      }
+      fullText += chunk;
+      yield { type: "delta", text: chunk };
+    }
+    yield {
+      type: "done",
+      text: fullText,
+      reasoningContent: queued.reasoningContent ?? null,
+      modelFamily: this.modelFamily,
+      modelSnapshot: request.modelSnapshot,
+      promptVersion: request.promptVersion,
+      providerRequestId: queued.providerRequestId ?? `mock-stream-${this.#callCount}`,
+      finishReason: queued.finishReason ?? "stop",
+      tokenUsage: queued.tokenUsage ?? { input: 0, output: 0 },
+      durationMs: queued.durationMs ?? 0,
+      ttftMs: queued.ttftMs ?? 0,
     };
   }
 }

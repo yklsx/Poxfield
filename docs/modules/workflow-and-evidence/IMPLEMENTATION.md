@@ -237,6 +237,7 @@ ObservedEventFamilyCompiler@1 只组合已有终止事件，不引入独立性�
 | [src/lib/workflow/content-hash.ts](../../../src/lib/workflow/content-hash.ts) | `implementation` | `provenance-sensitive-original` |
 | [src/lib/workflow/contracts.ts](../../../src/lib/workflow/contracts.ts) | `implementation` | `provenance-sensitive-original` |
 | [src/lib/workflow/engine.ts](../../../src/lib/workflow/engine.ts) | `implementation` | `provenance-sensitive-original` |
+| [src/lib/workflow/feedback-recorder.ts](../../../src/lib/workflow/feedback-recorder.ts) | `implementation` | `shared-original` |
 | [src/lib/workflow/luna6-agent-artifacts.ts](../../../src/lib/workflow/luna6-agent-artifacts.ts) | `implementation` | `provenance-sensitive-original` |
 | [src/lib/workflow/luna6-gate-attempt.ts](../../../src/lib/workflow/luna6-gate-attempt.ts) | `implementation` | `provenance-sensitive-original` |
 | [src/lib/workflow/model-provider-config.ts](../../../src/lib/workflow/model-provider-config.ts) | `implementation` | `provenance-sensitive-original` |

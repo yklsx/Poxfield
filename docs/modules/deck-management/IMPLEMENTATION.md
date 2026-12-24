@@ -166,6 +166,7 @@
 | [src/modules/deck-management/deck-printing-picker.ts](../../../src/modules/deck-management/deck-printing-picker.ts) | `implementation` | `module-owned` |
 | [src/modules/deck-management/deck-store.ts](../../../src/modules/deck-management/deck-store.ts) | `implementation` | `module-owned` |
 | [src/modules/deck-management/deck-template-selection.ts](../../../src/modules/deck-management/deck-template-selection.ts) | `implementation` | `module-owned` |
+| [src/modules/deck-management/deck-version-store.ts](../../../src/modules/deck-management/deck-version-store.ts) | `implementation` | `module-owned` |
 | [src/modules/deck-management/deck-workbench.ts](../../../src/modules/deck-management/deck-workbench.ts) | `implementation` | `module-owned` |
 | [src/modules/deck-management/editor-default-printing.ts](../../../src/modules/deck-management/editor-default-printing.ts) | `implementation` | `module-owned` |
 | [src/modules/deck-management/import/deck-export-profiles.ts](../../../src/modules/deck-management/import/deck-export-profiles.ts) | `implementation` | `module-owned` |

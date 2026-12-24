@@ -160,6 +160,9 @@ Report31 显式消费 Review39 对应的就绪、共享支援和特征归因。�
 | [scripts/dev-analysis-v2-driver.ts](../../../../scripts/dev-analysis-v2-driver.ts) | `command` | `preserved-source` |
 | [scripts/run-module4-v2-report.ts](../../../../scripts/run-module4-v2-report.ts) | `command` | `preserved-source` |
 | [scripts/run-phase2-full-chain.ts](../../../../scripts/run-phase2-full-chain.ts) | `command` | `module-owned` |
+| [src/app/api/decks/analyze/[runId]/route.ts](../../../../src/app/api/decks/analyze/[runId]/route.ts) | `next-entry` | `framework-convention` |
+| [src/app/api/decks/analyze/lookup/route.ts](../../../../src/app/api/decks/analyze/lookup/route.ts) | `next-entry` | `framework-convention` |
+| [src/app/api/decks/analyze/route.ts](../../../../src/app/api/decks/analyze/route.ts) | `next-entry` | `framework-convention` |
 | [src/modules/deck-analysis/04-report/__tests__/analysis-report-view.test.ts](../../../../src/modules/deck-analysis/04-report/__tests__/analysis-report-view.test.ts) | `test` | `module-owned` |
 | [src/modules/deck-analysis/04-report/__tests__/assistant-pack-and-diff-v2.test.ts](../../../../src/modules/deck-analysis/04-report/__tests__/assistant-pack-and-diff-v2.test.ts) | `test` | `module-owned` |
 | [src/modules/deck-analysis/04-report/__tests__/m4-optimization.test.ts](../../../../src/modules/deck-analysis/04-report/__tests__/m4-optimization.test.ts) | `test` | `module-owned` |
@@ -167,6 +170,7 @@ Report31 显式消费 Review39 对应的就绪、共享支援和特征归因。�
 | [src/modules/deck-analysis/04-report/__tests__/workflow-v2-and-privacy.test.ts](../../../../src/modules/deck-analysis/04-report/__tests__/workflow-v2-and-privacy.test.ts) | `test` | `module-owned` |
 | [src/modules/deck-analysis/04-report/assistant-pack-v2.ts](../../../../src/modules/deck-analysis/04-report/assistant-pack-v2.ts) | `implementation` | `module-owned` |
 | [src/modules/deck-analysis/04-report/components/AnalysisReportView.tsx](../../../../src/modules/deck-analysis/04-report/components/AnalysisReportView.tsx) | `implementation` | `module-owned` |
+| [src/modules/deck-analysis/04-report/components/VersionDiffView.tsx](../../../../src/modules/deck-analysis/04-report/components/VersionDiffView.tsx) | `implementation` | `module-owned` |
 | [src/modules/deck-analysis/04-report/compose/report-labels.ts](../../../../src/modules/deck-analysis/04-report/compose/report-labels.ts) | `implementation` | `module-owned` |
 | [src/modules/deck-analysis/04-report/compose/report-mana-and-roles.ts](../../../../src/modules/deck-analysis/04-report/compose/report-mana-and-roles.ts) | `implementation` | `module-owned` |
 | [src/modules/deck-analysis/04-report/compose/report-markdown.ts](../../../../src/modules/deck-analysis/04-report/compose/report-markdown.ts) | `implementation` | `module-owned` |
@@ -178,5 +182,7 @@ Report31 显式消费 Review39 对应的就绪、共享支援和特征归因。�
 | [src/modules/deck-analysis/04-report/report-enrichers-v2.ts](../../../../src/modules/deck-analysis/04-report/report-enrichers-v2.ts) | `implementation` | `module-owned` |
 | [src/modules/deck-analysis/04-report/reusable-workflow-v1.ts](../../../../src/modules/deck-analysis/04-report/reusable-workflow-v1.ts) | `implementation` | `module-owned` |
 | [src/modules/deck-analysis/04-report/version-diff-v2.ts](../../../../src/modules/deck-analysis/04-report/version-diff-v2.ts) | `implementation` | `module-owned` |
+| [src/modules/deck-analysis/04-report/workbench-analysis-runner.ts](../../../../src/modules/deck-analysis/04-report/workbench-analysis-runner.ts) | `implementation` | `module-owned` |
+| [src/modules/deck-analysis/04-report/workbench-analysis-store.ts](../../../../src/modules/deck-analysis/04-report/workbench-analysis-store.ts) | `implementation` | `module-owned` |
 | [src/modules/deck-analysis/04-report/workflow-v2.ts](../../../../src/modules/deck-analysis/04-report/workflow-v2.ts) | `implementation` | `module-owned` |
 <!-- END:AUTO-INVENTORY -->

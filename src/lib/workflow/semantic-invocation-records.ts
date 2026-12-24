@@ -51,7 +51,7 @@ const agentGateRequestInputSchema = z.object({
   batchIndex: z.number().int().nonnegative(),
   expectedEntityIds: z.array(z.string().min(1)).min(1),
   messages: z.array(z.object({
-    role: z.enum(["system", "user"]),
+    role: z.enum(["system", "user", "assistant"]),
     content: z.string(),
   }).strict()).min(1),
   maximumOutputTokens: z.number().int().positive(),

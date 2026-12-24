@@ -269,7 +269,14 @@ export const nodeMetricsSchema = z.object({
   cache: z.enum(["hit", "miss", "bypass"]),
   model: z.string().min(1).optional(),
   promptVersion: z.string().min(1).optional(),
-  tokenUsage: z.object({ input: z.number().int().nonnegative(), output: z.number().int().nonnegative() }).optional(),
+  tokenUsage: z
+    .object({
+      input: z.number().int().nonnegative(),
+      output: z.number().int().nonnegative(),
+      reasoning: z.number().int().nonnegative().optional(),
+      cachedInput: z.number().int().nonnegative().optional(),
+    })
+    .optional(),
 });
 
 const nodeResultBaseSchema = z.object({
