@@ -3853,6 +3853,84 @@
       "moduleId": "data",
       "role": "test",
       "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/data-foundation/forge-compiler/contracts.ts",
+      "moduleId": "data",
+      "role": "contract",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/data-foundation/forge-compiler/lexer-and-faces.ts",
+      "moduleId": "data",
+      "role": "implementation",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/data-foundation/forge-compiler/svar-resolver.ts",
+      "moduleId": "data",
+      "role": "implementation",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/data-foundation/forge-compiler/selector-parser.ts",
+      "moduleId": "data",
+      "role": "implementation",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/data-foundation/forge-compiler/count-and-cost-parser.ts",
+      "moduleId": "data",
+      "role": "implementation",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/data-foundation/forge-compiler/card-matcher.ts",
+      "moduleId": "data",
+      "role": "implementation",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/data-foundation/forge-compiler/verb-lowering.ts",
+      "moduleId": "data",
+      "role": "implementation",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/data-foundation/forge-compiler/forge-catalog-store.ts",
+      "moduleId": "data",
+      "role": "implementation",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/data-foundation/forge-compiler/compatibility-adapter.ts",
+      "moduleId": "data",
+      "role": "implementation",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/data-foundation/forge-compiler/cross-validator.ts",
+      "moduleId": "data",
+      "role": "implementation",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/data-foundation/forge-compiler/index.ts",
+      "moduleId": "data",
+      "role": "implementation",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/data-foundation/forge-compiler/__tests__/forge-compiler.test.ts",
+      "moduleId": "data",
+      "role": "test",
+      "placement": "module-owned"
+    },
+    {
+      "path": "scripts/build-forge-semantic-catalog.ts",
+      "moduleId": "data",
+      "role": "command",
+      "placement": "module-owned"
     }
   ]
 }

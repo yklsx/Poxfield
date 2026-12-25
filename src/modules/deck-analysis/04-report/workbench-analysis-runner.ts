@@ -24,11 +24,12 @@ import { buildResolvedDeckSnapshot } from "@/lib/workflow/nodes/i04-snapshot-bui
 import { collectIntrinsicFacts } from "@/lib/analysis-v2/intrinsic-semantics/contracts";
 import { createD13DeckIdentity } from "@/lib/analysis-v2/combo-retrieval-v2";
 import { extractCardFactsV2 } from "@/modules/data-foundation/card-facts-v2";
-import { SemanticLibraryCatalog } from "@/modules/data-foundation/semantics/semantic-catalog";
 import {
   CatalogVerifiedPackagePool,
-  readCatalogSelectionForConsumer,
+  readDeckCapabilitiesWithSemanticSource,
 } from "@/modules/data-foundation/semantics/catalog-consumer";
+import type { ForgeSemanticSourceMode } from "@/modules/data-foundation/forge-compiler/contracts";
+import { resolveDefaultForgeCatalogPath } from "@/modules/data-foundation/forge-compiler/forge-catalog-store";
 import {
   DEFAULT_ANALYSIS_BRACKET_POLICY_VERSION,
   DEFAULT_ANALYSIS_COMMANDER_POLICY_VERSION,
@@ -193,9 +194,26 @@ export async function executeUnifiedWorkbenchAnalysis(
   const catalogPath = process.env.POX_SEMANTIC_CATALOG_PATH
     ? path.resolve(process.env.POX_SEMANTIC_CATALOG_PATH)
     : path.join(repoRoot, ".runtime", "analysis-v2", "semantic-library", "catalog-v1.sqlite");
-  if (!fs.existsSync(catalogPath)) {
+  const forgeCatalogPath = process.env.POX_FORGE_SEMANTIC_CATALOG_PATH
+    ? path.resolve(process.env.POX_FORGE_SEMANTIC_CATALOG_PATH)
+    : resolveDefaultForgeCatalogPath(repoRoot);
+  const envSource = process.env.POX_SEMANTIC_SOURCE as ForgeSemanticSourceMode | undefined;
+  const semanticSource: ForgeSemanticSourceMode =
+    envSource === "legacy-catalog" ||
+    envSource === "forge-ir" ||
+    envSource === "forge-with-legacy-fallback"
+      ? envSource
+      : fs.existsSync(forgeCatalogPath)
+        ? "forge-with-legacy-fallback"
+        : "legacy-catalog";
+  if (semanticSource === "legacy-catalog" && !fs.existsSync(catalogPath)) {
     throw new Error(
       "Local semantic catalog (catalog-v1.sqlite) is unavailable. Prepare the semantic library before running full analysis.",
+    );
+  }
+  if (semanticSource !== "legacy-catalog" && !fs.existsSync(forgeCatalogPath)) {
+    throw new Error(
+      "Local Forge semantic catalog (forge-catalog-v1.sqlite) is unavailable. Build it via scripts/build-forge-semantic-catalog.ts.",
     );
   }
 
@@ -241,28 +259,24 @@ export async function executeUnifiedWorkbenchAnalysis(
   ctx.onStage("basic");
   const preFacts = extractCardFactsV2(snapshot, EXTRACTOR_VERSION);
   const intrinsicFacts = collectIntrinsicFacts(preFacts);
-  const catalog = new SemanticLibraryCatalog(catalogPath);
-  const policySha = resolveCatalogPolicySha(catalogPath);
-  const selection = catalog.selectForDeck({
+  const packagePool = new CatalogVerifiedPackagePool();
+  const legacyPolicySha = fs.existsSync(catalogPath)
+    ? resolveCatalogPolicySha(catalogPath)
+    : undefined;
+  const consumed = readDeckCapabilitiesWithSemanticSource({
+    semanticSource,
     deckId: canonicalSourceId,
-    policySha,
+    facts: intrinsicFacts,
+    consumer: generalCapabilityConsumer,
+    repoRoot,
+    forgeCatalogPath,
+    legacyCatalogPath: catalogPath,
+    legacyPolicySha,
     cardDataset: {
       relativePath: pointer.relativePath,
       sha256: pointer.sha256,
       dataVersion: ctx.resolution.cardDataVersion,
     },
-    facts: intrinsicFacts,
-  });
-  if (!selection.summary.completeForConsumption) {
-    throw new Error(
-      `Semantic catalog coverage incomplete for this deck (${selection.summary.selected}/${selection.summary.totalOracles} selected, ${selection.summary.missing} missing).`,
-    );
-  }
-  const packagePool = new CatalogVerifiedPackagePool();
-  const consumed = readCatalogSelectionForConsumer({
-    selection,
-    facts: intrinsicFacts,
-    consumer: generalCapabilityConsumer,
     packagePool,
   });
   const basicCompiled = compileWorkflow(CURRENT_BASIC_WORKFLOW, createCurrentBasicRegistry());

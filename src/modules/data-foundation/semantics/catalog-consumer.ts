@@ -18,7 +18,18 @@ import {
 import type { IntrinsicCapabilitySet } from "../capability-contracts";
 import { hashTerraBytes } from "./terra-agent-artifacts";
 import { openPreparedSemanticRepository } from "./prepared-snapshot-v3";
-import type { FrozenCatalogSelection, SelectedCardBinding } from "./semantic-catalog";
+import { SemanticLibraryCatalog, type FrozenCatalogSelection, type SelectedCardBinding } from "./semantic-catalog";
+import { CR_205_3I_RULE_SNAPSHOT } from "../cr-rules/cr-205-types";
+import type { ForgeCardIR, ForgeSemanticSourceMode } from "../forge-compiler/contracts";
+import {
+  adaptForgeCardIRToCapabilityCard,
+  assembleForgeIntrinsicCapabilitySet,
+  buildCrPartialFallbackCapabilityCard,
+} from "../forge-compiler/compatibility-adapter";
+import {
+  ForgeCatalogStore,
+  resolveDefaultForgeCatalogPath,
+} from "../forge-compiler/forge-catalog-store";
 
 export type CatalogConsumerSpec = {
   id: string;
@@ -524,5 +535,270 @@ export function readCatalogSelectionForConsumer(options: {
       openTotalMs: Number(openTotalMs.toFixed(3)),
       readTotalMs: Number(readTotalMs.toFixed(3)),
     },
+  };
+}
+
+export type SemanticSourceConsumptionSummary = {
+  semanticSource: ForgeSemanticSourceMode;
+  totalOracles: number;
+  forgeHits: number;
+  legacyFallbackHits: number;
+  llmFallbackHits: number;
+  crPartialFallbackHits: number;
+  totalUnmappedAbilities: number;
+  totalUnmodeledLines: number;
+  alignedByText: number;
+  faceFallback: number;
+  missingOracles: string[];
+};
+
+export type SemanticSourceReadResult = {
+  intrinsicCapabilities: IntrinsicCapabilitySet;
+  semanticDependenciesBySource: Record<string, Record<string, unknown>>;
+  consumptionSummary: SemanticSourceConsumptionSummary;
+  timings: {
+    totalMs: number;
+  };
+};
+
+/**
+ * Unified deck semantic consumer supporting smooth shadow-testing and cutover between:
+ * - `"legacy-catalog"`: strict immutable `SemanticLibraryCatalog` packages only (original behavior)
+ * - `"forge-ir"`: compiled `forge-catalog-v1.sqlite` + optional fallback / CR partial degradation (zero crash)
+ * - `"forge-with-legacy-fallback"`: `forge-catalog-v1.sqlite` first (99.8%+ hit rate), falling back to
+ *   accepted legacy `catalog-v1.sqlite` entries if present, then optional LLM fallback or CR partial fallback.
+ */
+export function readDeckCapabilitiesWithSemanticSource(options: {
+  semanticSource: ForgeSemanticSourceMode;
+  deckId: string;
+  facts: readonly IntrinsicFacts[];
+  consumer: CatalogConsumerSpec;
+  repoRoot?: string;
+  forgeCatalogPath?: string;
+  legacyCatalogPath?: string;
+  legacyPolicySha?: string;
+  cardDataset?: {
+    relativePath: string;
+    sha256: string;
+    dataVersion: string;
+  };
+  packagePool?: CatalogVerifiedPackagePool;
+  llmFallbackResolver?: (fact: IntrinsicFacts) => ForgeCardIR | null;
+}): SemanticSourceReadResult {
+  const tStart = performance.now();
+  const repoRoot = options.repoRoot ?? process.cwd();
+  const parsedFacts = options.facts.map((raw) => intrinsicFactsSchema.parse(raw));
+
+  // Mode 1: Strict legacy catalog
+  if (options.semanticSource === "legacy-catalog") {
+    if (!options.legacyCatalogPath || !options.legacyPolicySha || !options.cardDataset) {
+      throw new Error(
+        "legacy-catalog mode requires legacyCatalogPath, legacyPolicySha, and cardDataset.",
+      );
+    }
+    const catalog = new SemanticLibraryCatalog(options.legacyCatalogPath);
+    const selection = catalog.selectForDeck({
+      deckId: options.deckId,
+      policySha: options.legacyPolicySha,
+      cardDataset: options.cardDataset,
+      facts: parsedFacts,
+    });
+    const legacyRes = readCatalogSelectionForConsumer({
+      selection,
+      facts: parsedFacts,
+      consumer: options.consumer,
+      packagePool: options.packagePool,
+    });
+    return {
+      intrinsicCapabilities: legacyRes.intrinsicCapabilities,
+      semanticDependenciesBySource: legacyRes.semanticDependenciesBySource,
+      consumptionSummary: {
+        semanticSource: "legacy-catalog",
+        totalOracles: parsedFacts.length,
+        forgeHits: 0,
+        legacyFallbackHits: parsedFacts.length,
+        llmFallbackHits: 0,
+        crPartialFallbackHits: 0,
+        totalUnmappedAbilities: 0,
+        totalUnmodeledLines: 0,
+        alignedByText: 0,
+        faceFallback: 0,
+        missingOracles: [],
+      },
+      timings: { totalMs: Number((performance.now() - tStart).toFixed(3)) },
+    };
+  }
+
+  // Modes 2 & 3: Forge IR primary (+ optional legacy fallback for the ~15 missing cards)
+  const forgeCatalogPath =
+    options.forgeCatalogPath ?? resolveDefaultForgeCatalogPath(repoRoot);
+  if (!fs.existsSync(forgeCatalogPath)) {
+    throw new Error(
+      `Forge semantic catalog not found at ${forgeCatalogPath}. Build it via scripts/build-forge-semantic-catalog.ts.`,
+    );
+  }
+
+  const store = new ForgeCatalogStore(forgeCatalogPath, { readonly: true });
+  let forgeCommitSha = "unknown";
+  let forgeMap: Map<string, ForgeCardIR>;
+  try {
+    forgeCommitSha = store.getManifest()?.forgeCommitSha ?? "unknown";
+    forgeMap = store.getByOracleIds(parsedFacts.map((f) => f.oracleId));
+  } finally {
+    store.close();
+  }
+
+  // Collect facts missing from Forge to optionally resolve via legacy catalog
+  const missingFromForge = parsedFacts.filter((f) => !forgeMap.has(f.oracleId));
+  const legacyCardMap = new Map<string, IntrinsicCapabilitySet["cards"][number]>();
+  const semanticDependenciesBySource: Record<string, Record<string, unknown>> = {};
+
+  if (
+    options.semanticSource === "forge-with-legacy-fallback" &&
+    missingFromForge.length > 0 &&
+    options.legacyCatalogPath &&
+    fs.existsSync(options.legacyCatalogPath) &&
+    options.legacyPolicySha &&
+    options.cardDataset
+  ) {
+    try {
+      const legacyCatalog = new SemanticLibraryCatalog(options.legacyCatalogPath);
+      const selection = legacyCatalog.selectForDeck({
+        deckId: `${options.deckId}:legacy-fallback`,
+        policySha: options.legacyPolicySha,
+        cardDataset: options.cardDataset,
+        facts: missingFromForge,
+      });
+      const selectedEntries = selection.entries.filter((e) => e.disposition === "selected");
+      if (selectedEntries.length > 0) {
+        const subsetFacts = selectedEntries
+          .map((e) => missingFromForge.find((f) => f.oracleId === e.oracleId))
+          .filter((f): f is IntrinsicFacts => Boolean(f));
+        const subsetSelection = legacyCatalog.selectForDeck({
+          deckId: `${options.deckId}:legacy-fallback-hit`,
+          policySha: options.legacyPolicySha,
+          cardDataset: options.cardDataset,
+          facts: subsetFacts,
+        });
+        if (subsetSelection.summary.completeForConsumption) {
+          const read = readCatalogSelectionForConsumer({
+            selection: subsetSelection,
+            facts: subsetFacts,
+            consumer: options.consumer,
+            packagePool: options.packagePool,
+          });
+          for (const card of read.intrinsicCapabilities.cards) {
+            legacyCardMap.set(card.oracleId, card);
+          }
+          Object.assign(semanticDependenciesBySource, read.semanticDependenciesBySource);
+        }
+      }
+    } catch {
+      // Legacy fallback failure must not abort Forge deck analysis; degrade cleanly to CR partial fallback.
+    }
+  }
+
+  const forgeSourceId = `forge:${forgeCommitSha.slice(0, 12)}`;
+  const fallbackSourceId = `forge-cr-fallback:${forgeCommitSha.slice(0, 12)}`;
+  const llmFallbackSourceId = `forge-llm-fallback:${forgeCommitSha.slice(0, 12)}`;
+
+  const baseDeps = {
+    semanticSource: options.semanticSource,
+    forgeCommitSha,
+    compiler: "forge-semantic-compiler@1.0.0",
+    rulesSha256: CR_205_3I_RULE_SNAPSHOT.sourceSha256,
+  };
+  semanticDependenciesBySource[forgeSourceId] = baseDeps;
+  semanticDependenciesBySource[fallbackSourceId] = { ...baseDeps, fallback: "cr-partial-fallback" };
+  semanticDependenciesBySource[llmFallbackSourceId] = { ...baseDeps, fallback: "llm-fallback" };
+
+  const assembledCards: IntrinsicCapabilitySet["cards"][number][] = [];
+  let forgeHits = 0;
+  let legacyFallbackHits = 0;
+  let llmFallbackHits = 0;
+  let crPartialFallbackHits = 0;
+  let totalUnmappedAbilities = 0;
+  let totalUnmodeledLines = 0;
+  let alignedByText = 0;
+  let faceFallback = 0;
+  const missingOracles: string[] = [];
+
+  for (const fact of parsedFacts) {
+    const ir = forgeMap.get(fact.oracleId);
+    if (ir) {
+      const adapted = adaptForgeCardIRToCapabilityCard({
+        ir,
+        facts: fact,
+        sourceId: ir.source === "llm-fallback" ? llmFallbackSourceId : forgeSourceId,
+      });
+      assembledCards.push(adapted.card);
+      if (ir.source === "llm-fallback") llmFallbackHits += 1;
+      else forgeHits += 1;
+      totalUnmappedAbilities += adapted.unmappedAbilityCount;
+      totalUnmodeledLines += adapted.unmodeledLineCount;
+      alignedByText += adapted.alignment.matchedByText;
+      faceFallback += adapted.alignment.faceFallback;
+      continue;
+    }
+
+    const legacyCard = legacyCardMap.get(fact.oracleId);
+    if (legacyCard) {
+      assembledCards.push(legacyCard);
+      legacyFallbackHits += 1;
+      continue;
+    }
+
+    if (options.llmFallbackResolver) {
+      const llmIr = options.llmFallbackResolver(fact);
+      if (llmIr) {
+        const adapted = adaptForgeCardIRToCapabilityCard({
+          ir: { ...llmIr, source: "llm-fallback" },
+          facts: fact,
+          sourceId: llmFallbackSourceId,
+        });
+        assembledCards.push(adapted.card);
+        llmFallbackHits += 1;
+        totalUnmappedAbilities += adapted.unmappedAbilityCount;
+        totalUnmodeledLines += adapted.unmodeledLineCount;
+        alignedByText += adapted.alignment.matchedByText;
+        faceFallback += adapted.alignment.faceFallback;
+        continue;
+      }
+    }
+
+    // Graceful zero-LLM CR partial fallback (never throws on missing ~15 long-tail cards!)
+    const partial = buildCrPartialFallbackCapabilityCard({
+      facts: fact,
+      sourceId: fallbackSourceId,
+    });
+    assembledCards.push(partial.card);
+    crPartialFallbackHits += 1;
+    totalUnmodeledLines += partial.unmodeledLineCount;
+    missingOracles.push(fact.oracleId);
+  }
+
+  const intrinsicCapabilities = assembleForgeIntrinsicCapabilitySet({
+    cards: assembledCards,
+    forgeCommitSha,
+    consumerVersion: options.consumer.version as "1" | "2",
+  });
+
+  return {
+    intrinsicCapabilities,
+    semanticDependenciesBySource,
+    consumptionSummary: {
+      semanticSource: options.semanticSource,
+      totalOracles: parsedFacts.length,
+      forgeHits,
+      legacyFallbackHits,
+      llmFallbackHits,
+      crPartialFallbackHits,
+      totalUnmappedAbilities,
+      totalUnmodeledLines,
+      alignedByText,
+      faceFallback,
+      missingOracles,
+    },
+    timings: { totalMs: Number((performance.now() - tStart).toFixed(3)) },
   };
 }

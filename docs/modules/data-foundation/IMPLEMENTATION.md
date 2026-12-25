@@ -84,6 +84,7 @@ prepared-snapshot-v3.ts 的 archivedArtifactPathSchema 保留 docs/policies/comp
 | 文件 | 角色 | 放置分类 |
 |---|---|---|
 | [scripts/activate-card-data.ts](../../../scripts/activate-card-data.ts) | `command` | `provenance-sensitive-original` |
+| [scripts/build-forge-semantic-catalog.ts](../../../scripts/build-forge-semantic-catalog.ts) | `command` | `module-owned` |
 | [scripts/fetch-scryfall-resources.ts](../../../scripts/fetch-scryfall-resources.ts) | `command` | `provenance-sensitive-original` |
 | [scripts/fetch-scryfall.ts](../../../scripts/fetch-scryfall.ts) | `command` | `provenance-sensitive-original` |
 | [scripts/sync-mana-symbols.ts](../../../scripts/sync-mana-symbols.ts) | `command` | `provenance-sensitive-original` |
@@ -152,6 +153,18 @@ prepared-snapshot-v3.ts 的 archivedArtifactPathSchema 保留 docs/policies/comp
 | [src/modules/data-foundation/cr-rules/cr-text-utils.ts](../../../src/modules/data-foundation/cr-rules/cr-text-utils.ts) | `implementation` | `module-owned` |
 | [src/modules/data-foundation/cr-rules/index.ts](../../../src/modules/data-foundation/cr-rules/index.ts) | `implementation` | `module-owned` |
 | [src/modules/data-foundation/cr-rules/profile.ts](../../../src/modules/data-foundation/cr-rules/profile.ts) | `implementation` | `module-owned` |
+| [src/modules/data-foundation/forge-compiler/__tests__/forge-compiler.test.ts](../../../src/modules/data-foundation/forge-compiler/__tests__/forge-compiler.test.ts) | `test` | `module-owned` |
+| [src/modules/data-foundation/forge-compiler/card-matcher.ts](../../../src/modules/data-foundation/forge-compiler/card-matcher.ts) | `implementation` | `module-owned` |
+| [src/modules/data-foundation/forge-compiler/compatibility-adapter.ts](../../../src/modules/data-foundation/forge-compiler/compatibility-adapter.ts) | `implementation` | `module-owned` |
+| [src/modules/data-foundation/forge-compiler/contracts.ts](../../../src/modules/data-foundation/forge-compiler/contracts.ts) | `contract` | `module-owned` |
+| [src/modules/data-foundation/forge-compiler/count-and-cost-parser.ts](../../../src/modules/data-foundation/forge-compiler/count-and-cost-parser.ts) | `implementation` | `module-owned` |
+| [src/modules/data-foundation/forge-compiler/cross-validator.ts](../../../src/modules/data-foundation/forge-compiler/cross-validator.ts) | `implementation` | `module-owned` |
+| [src/modules/data-foundation/forge-compiler/forge-catalog-store.ts](../../../src/modules/data-foundation/forge-compiler/forge-catalog-store.ts) | `implementation` | `module-owned` |
+| [src/modules/data-foundation/forge-compiler/index.ts](../../../src/modules/data-foundation/forge-compiler/index.ts) | `implementation` | `module-owned` |
+| [src/modules/data-foundation/forge-compiler/lexer-and-faces.ts](../../../src/modules/data-foundation/forge-compiler/lexer-and-faces.ts) | `implementation` | `module-owned` |
+| [src/modules/data-foundation/forge-compiler/selector-parser.ts](../../../src/modules/data-foundation/forge-compiler/selector-parser.ts) | `implementation` | `module-owned` |
+| [src/modules/data-foundation/forge-compiler/svar-resolver.ts](../../../src/modules/data-foundation/forge-compiler/svar-resolver.ts) | `implementation` | `module-owned` |
+| [src/modules/data-foundation/forge-compiler/verb-lowering.ts](../../../src/modules/data-foundation/forge-compiler/verb-lowering.ts) | `implementation` | `module-owned` |
 | [src/modules/data-foundation/index.ts](../../../src/modules/data-foundation/index.ts) | `implementation` | `module-owned` |
 | [src/modules/data-foundation/printing-selection.ts](../../../src/modules/data-foundation/printing-selection.ts) | `implementation` | `module-owned` |
 | [src/modules/data-foundation/scryfall-card-data.ts](../../../src/modules/data-foundation/scryfall-card-data.ts) | `implementation` | `module-owned` |
