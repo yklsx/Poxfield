@@ -616,6 +616,7 @@ export async function executeAssistantProposalWorkflow(
           keepOracleIds,
           banOracleIds,
           db,
+          derivedIndexDb: deps.derivedIndexDb,
           liveDeckOverlay,
         });
         return {
@@ -745,6 +746,13 @@ export async function executeAssistantProposalWorkflow(
           dominantSubtype: pack.deckIdentity.archetypeProfile.dominantSubtype?.subtype ?? null,
           dominantSubtypeCount: pack.deckIdentity.archetypeProfile.dominantSubtype?.count ?? 0,
           needsLoopOutlet: hydratedContext!.deckAffinity.needsLoopOutlet,
+          commanderForgeNeedSlugs:
+            hydratedContext!.deckAffinity.forgeHintProfile?.commanderNeedSlugs.length
+              ? hydratedContext!.deckAffinity.forgeHintProfile.commanderNeedSlugs
+              : hydratedContext!.deckAffinity.forgeHintProfile?.deckTopNeeds
+                  .filter((k) => k.startsWith("ability:"))
+                  .map((k) => k.slice("ability:".length))
+                  .slice(0, 3),
           requestedAddNames: request.requestedAddNames,
         });
         const mergedQueries = [

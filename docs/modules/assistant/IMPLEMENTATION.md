@@ -36,6 +36,7 @@
 | [src/app/api/assistant/validate-selection/route.ts](../../../src/app/api/assistant/validate-selection/route.ts) | `next-entry` | `framework-convention` |
 | [src/modules/assistant/__tests__/assistant-pipeline.test.ts](../../../src/modules/assistant/__tests__/assistant-pipeline.test.ts) | `test` | `module-owned` |
 | [src/modules/assistant/__tests__/assistant-v2-chat.test.ts](../../../src/modules/assistant/__tests__/assistant-v2-chat.test.ts) | `test` | `module-owned` |
+| [src/modules/assistant/__tests__/forge-derived-index.test.ts](../../../src/modules/assistant/__tests__/forge-derived-index.test.ts) | `test` | `module-owned` |
 | [src/modules/assistant/apply-command.ts](../../../src/modules/assistant/apply-command.ts) | `implementation` | `module-owned` |
 | [src/modules/assistant/card-facts.ts](../../../src/modules/assistant/card-facts.ts) | `implementation` | `module-owned` |
 | [src/modules/assistant/card-preview.ts](../../../src/modules/assistant/card-preview.ts) | `implementation` | `module-owned` |

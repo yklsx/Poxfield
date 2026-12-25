@@ -20,7 +20,7 @@ export type CandidateRetrievalInput = SearchLocalCardsInput;
 /**
  * Deterministic multi-source candidate retriever bound to the active local SQLite snapshot.
  * Delegates to the unified `searchLocalCards` tool (Scryfall oracle_tags + derived FTS5/role
- * index + catalog-v1.sqlite + full `cards` fields). Never consumes offline card scores.
+ * + 32,642-card ForgeCardIR hints index + full `cards` fields). Never consumes offline card scores.
  */
 export function retrieveAssistantCandidates(
   input: CandidateRetrievalInput,
@@ -65,6 +65,7 @@ export function buildDeterministicBaselineQueries(input: {
   dominantSubtype?: string | null;
   dominantSubtypeCount?: number;
   needsLoopOutlet?: boolean;
+  commanderForgeNeedSlugs?: readonly string[];
   requestedAddNames?: readonly string[];
 }): AssistantCandidateSubQuery[] {
   const queries: AssistantCandidateSubQuery[] = [];
@@ -168,6 +169,25 @@ export function buildDeterministicBaselineQueries(input: {
     });
   }
 
+  // Commander Forge `DeckNeeds`/`DeckHints` bidirectional synergy query (0-LLM, 32k catalog)
+  if (
+    input.commanderForgeNeedSlugs &&
+    input.commanderForgeNeedSlugs.length > 0 &&
+    (input.primaryGoal === "preserve-theme" ||
+      input.primaryGoal === "fix-structural-gaps" ||
+      input.primaryGoal === "improve-consistency")
+  ) {
+    queries.push({
+      queryId: "q-commander-forge-synergy",
+      purpose: `Cards supplying commander mechanics (${input.commanderForgeNeedSlugs.slice(0, 3).join(", ")})`,
+      targetGoal: input.primaryGoal,
+      isLand: false,
+      forgeSynergyTags: input.commanderForgeNeedSlugs.slice(0, 3),
+      manaValueMax: 4,
+      limit: 10,
+    });
+  }
+
   return queries.slice(0, 8);
 }
 
@@ -261,10 +281,11 @@ export function refilterCachedCandidatePool(input: {
   };
 }
 
-export type { DeckSearchAffinity };
+export type { DeckForgeHintProfile, DeckSearchAffinity } from "./card-search-tool";
 export {
   isRestrictedTribalOnlyLand,
   queryDeckAltCostOracleIds,
+  queryDeckForgeHintProfile,
   queryDeckTopOracleTags,
   resolveOracleTagIds,
   searchLocalCards,

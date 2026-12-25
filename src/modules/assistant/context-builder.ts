@@ -19,9 +19,12 @@ import type {
 import { assertOutboundPromptPrivacySafe } from "./privacy-gate";
 import {
   queryDeckAltCostOracleIds,
+  queryDeckForgeHintProfile,
   queryDeckTopOracleTags,
+  type DeckForgeHintProfile,
   type DeckSearchAffinity,
 } from "./retrieval/card-search-tool";
+import { ensureDerivedAssistantIndex } from "./retrieval/derived-index";
 import type { ShortRefEntry } from "./rich-text";
 
 export type DeckCardFunctionalTag =
@@ -474,9 +477,20 @@ export function buildCompactAssistantContext(input: {
   keepOracleIds: ReadonlySet<string>;
   banOracleIds: ReadonlySet<string>;
   db: Database.Database;
+  derivedIndexDb?: Database.Database;
   liveDeckOverlay?: LiveDeckContextOverlay | null;
 }): HydratedContextPacket {
-  const { pack, report, request, dossier, keepOracleIds, banOracleIds, db, liveDeckOverlay } = input;
+  const {
+    pack,
+    report,
+    request,
+    dossier,
+    keepOracleIds,
+    banOracleIds,
+    db,
+    derivedIndexDb,
+    liveDeckOverlay,
+  } = input;
   const deckShortRefMap = new Map<string, ShortRefEntry>();
   const oracleToDeckRef = new Map<string, string>();
   const evidenceRefMap = new Map<string, AssistantResolvedEvidenceRef>();
@@ -501,8 +515,31 @@ export function buildCompactAssistantContext(input: {
   const localByOracle = new Map(localRows.map((r) => [r.oracle_id, r]));
 
   const baselineOracleIds = pack.deckRoster.map((c) => c.oracleId);
+  const commanderOracleIds = pack.deckIdentity.commanders.map((c) => c.oracleId);
   const altCostOracleIds = queryDeckAltCostOracleIds(db, baselineOracleIds);
   const deckTopOracleTags = queryDeckTopOracleTags(db, baselineOracleIds, 16);
+
+  let forgeHintProfile: DeckForgeHintProfile | undefined;
+  if (derivedIndexDb) {
+    forgeHintProfile = queryDeckForgeHintProfile(
+      derivedIndexDb,
+      db,
+      commanderOracleIds,
+      baselineOracleIds,
+    );
+  } else if (db.name && db.name !== ":memory:") {
+    const openedDerived = ensureDerivedAssistantIndex(db);
+    try {
+      forgeHintProfile = queryDeckForgeHintProfile(
+        openedDerived,
+        db,
+        commanderOracleIds,
+        baselineOracleIds,
+      );
+    } finally {
+      openedDerived.close();
+    }
+  }
 
   const { tagsByOracle, hasNonUtilityAlwaysTappedLands } = computeDeckCardFunctionalTags(
     pack,
@@ -534,6 +571,10 @@ export function buildCompactAssistantContext(input: {
     dominantSubtypeCount: pack.deckIdentity.archetypeProfile.dominantSubtype?.count ?? 0,
     needsLoopOutlet,
     deckTopOracleTagSlugs: new Set(deckTopOracleTags.map((t) => t.slug)),
+    ...(forgeHintProfile &&
+    (forgeHintProfile.commanderNeeds.length > 0 || forgeHintProfile.topSupplies.length > 0)
+      ? { forgeHintProfile }
+      : {}),
   };
 
   // 1. Assign deterministic baseline refs d1..dN purely from immutable pack.deckRoster
@@ -646,6 +687,20 @@ export function buildCompactAssistantContext(input: {
     baselineSections.push(
       `DECK ORACLE TAGS (real Scryfall otag slugs for searchLocalCards): ${deckTopOracleTags.map((t) => `${t.slug}(${t.count})`).join(", ")}`,
     );
+  }
+  if (
+    forgeHintProfile &&
+    (forgeHintProfile.commanderNeedSlugs.length > 0 || forgeHintProfile.topSupplies.length > 0)
+  ) {
+    const cmdPart =
+      forgeHintProfile.commanderNeedSlugs.length > 0
+        ? `cmdNeeds=${forgeHintProfile.commanderNeedSlugs.slice(0, 6).join(",")}`
+        : "cmdNeeds=none";
+    const supplyPart =
+      forgeHintProfile.topSupplies.length > 0
+        ? `deckSupply=${forgeHintProfile.topSupplies.slice(0, 8).map((s) => `${s.slug}(${s.count})`).join(",")}`
+        : "deckSupply=none";
+    baselineSections.push(`FORGE SYNERGY PROFILE (use in forgeSynergyTags): ${cmdPart} | ${supplyPart}`);
   }
   baselineSections.push(
     `ACCEL & INTERACTION: fastMana0-1=${accel.fastManaZeroOneMvCount}, 2mvRamp=${accel.twoMvRampCount}, 3+Ramp=${accel.threePlusMvRampCount}, costReducers=${accel.costReductionCount} | Interaction=${roles.interaction.totalOracles}(instant/flash=${(roles.interaction.instantOrFlashRatio * 100).toFixed(0)}%, avgMV=${roles.interaction.averageEffectiveManaValue.toFixed(1)}, covered=[${roles.interaction.coveredAxes.join(",")}], missing=[${pack.vulnerabilityProfile.missingInteractionAxes.join(",") || "none"}])`,

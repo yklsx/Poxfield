@@ -592,6 +592,7 @@ export async function executeAssistantChatWorkflow(
             keepOracleIds: keepSet,
             banOracleIds: banSet,
             db,
+            derivedIndexDb: deps.derivedIndexDb,
             liveDeckOverlay,
           });
 

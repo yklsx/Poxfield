@@ -123,7 +123,7 @@ Then on a new line output the exact delimiter ${ADVISOR_METADATA_DELIMITER} foll
   "inferredGoal": "improve-consistency"|"lower-bracket-or-power"|"preserve-theme"|"increase-resilience"|"budget-control"|"fix-structural-gaps"|null,
   ${
     input.canQuickSearch && !input.quickSearchResultsText
-      ? `"quickSearchQueries"?: [{ "queryId": "qs1", "purpose": string, "targetGoal": GoalTag, "oracleTags"?: [string], "roleTags"?: [string], "types"?: [string], "manaValueMax"?: number, "priceUsdMax"?: number, "sortBy"?: "edhrec-popular"|"budget-first"|"low-mv"|"tag-match", "limit": 8 }],`
+      ? `"quickSearchQueries"?: [{ "queryId": "qs1", "purpose": string, "targetGoal": GoalTag, "oracleTags"?: [string], "forgeSynergyTags"?: [string], "roleTags"?: [string], "types"?: [string], "manaValueMax"?: number, "priceUsdMax"?: number, "sortBy"?: "edhrec-popular"|"budget-first"|"low-mv"|"tag-match", "limit": 8 }],`
       : ""
   }
   "dossierPatch": {
@@ -179,7 +179,8 @@ Schema:
       "targetGoal": "improve-consistency"|"lower-bracket-or-power"|"preserve-theme"|"increase-resilience"|"budget-control"|"fix-structural-gaps",
       "oracleTags"?: ["drain-life"|"graveyard-fuel"|"reanimate-creature"|"flicker-creature"|"draw-engine"|...],
       "oracleTagMatchMode"?: "any"|"all",
-      "roleTags"?: ["ramp"|"mana-rock"|"land-ramp"|"card-draw"|"tutor"|"removal"|"board-wipe"|"counterspell"|"graveyard-hate"|"protection"|"recursion"|"enchantment-synergy"|"artifact-synergy"|"sacrifice-outlet"|"token-generator"|"lifegain"|"untapped-land"|"fixing-land"|"graveyard-enabler"|"blink-flicker"|"clone-copy"|"etb-value-creature"|"modal-utility-land"|"cheap-interaction"|"etb-death-outlet"|"looter-discard"|"creature-ramp"|"creature-removal"|"utility-untapped-land"],
+      "forgeSynergyTags"?: ["counters"|"token"|"sacrifice"|"graveyard"|"proliferate"|"lifegain"|"discard"|...],
+      "roleTags"?: ["ramp"|"mana-rock"|"land-ramp"|"card-draw"|"tutor"|"removal"|"board-wipe"|"counterspell"|"graveyard-hate"|"protection"|"recursion"|"enchantment-synergy"|"artifact-synergy"|"sacrifice-outlet"|"free-sac-outlet"|"counter-synergy"|"trigger-or-token-doubler"|"cost-reducer"|"stax-lock"|"untap-engine"|"token-generator"|"lifegain"|"untapped-land"|"fixing-land"|"graveyard-enabler"|"blink-flicker"|"clone-copy"|"etb-value-creature"|"modal-utility-land"|"cheap-interaction"|"etb-death-outlet"|"looter-discard"|"creature-ramp"|"creature-removal"|"utility-untapped-land"],
       "types"?: ["Creature","Instant","Enchantment","Artifact","Sorcery","Land"],
       "subtypes"?: ["Zombie","Wizard",...],
       "excludeTypes"?: ["Land",...],

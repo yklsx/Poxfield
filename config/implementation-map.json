@@ -3735,6 +3735,12 @@
       "placement": "module-owned"
     },
     {
+      "path": "src/modules/assistant/__tests__/forge-derived-index.test.ts",
+      "moduleId": "assistant",
+      "role": "test",
+      "placement": "module-owned"
+    },
+    {
       "path": "src/app/api/assistant/chat/route.ts",
       "moduleId": "assistant",
       "role": "next-entry",

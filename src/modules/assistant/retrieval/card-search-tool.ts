@@ -5,12 +5,14 @@ import { createWorkflowContentHash as hash } from "@/lib/workflow/content-hash";
 import { cardDatasetVersion } from "@/modules/data-foundation/scryfall-card-data";
 import {
   assistantCandidatePoolSchema,
+  assistantRoleFilterTagSchema,
   type AssistantBanCategory,
   type AssistantBudgetConstraint,
   type AssistantCandidateCard,
   type AssistantCandidatePool,
   type AssistantCandidateSubQuery,
   type AssistantGoalTag,
+  type AssistantRoleFilterTag,
 } from "../contracts";
 import {
   classifyDeterministicRoleTags,
@@ -241,6 +243,147 @@ export function queryDeckAltCostOracleIds(
   return result;
 }
 
+export type DeckForgeHintProfile = {
+  /** Normalized `facet:value` keys needed/hinted by the deck's commander(s) (excluding color/name). */
+  commanderNeeds: string[];
+  /** Bare lowercase value slugs for commander needs (player/prompt-safe, e.g. `counters`, `graveyard`). */
+  commanderNeedSlugs: string[];
+  /** Normalized `facet:value` keys needed/hinted by >= 2 cards in the deck. */
+  deckTopNeeds: string[];
+  /** Supply counts per `facet:value` across the deck (from `DeckHas` + card type/subtype composition). */
+  deckSupplyCounts: Record<string, number>;
+  /** Top player-safe supply summaries (e.g., `[{ slug: "counters", count: 14 }]`). */
+  topSupplies: Array<{ slug: string; count: number }>;
+};
+
+function hasDerivedTable(derivedDb: Database.Database, tableName: string): boolean {
+  try {
+    const row = derivedDb
+      .prepare("SELECT name FROM sqlite_master WHERE type='table' AND name = ?")
+      .get(tableName);
+    return Boolean(row);
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Compute deterministic Forge `DeckHas`/`DeckNeeds`/`DeckHints` bidirectional synergy profile
+ * for the current deck from `AssistantDerivedIndex@5` (<3ms, 0-LLM, 0 offline card scores).
+ */
+export function queryDeckForgeHintProfile(
+  derivedIndexDb: Database.Database,
+  cardsDb: Database.Database,
+  commanderOracleIds: readonly string[],
+  deckOracleIds: readonly string[],
+): DeckForgeHintProfile {
+  const empty: DeckForgeHintProfile = {
+    commanderNeeds: [],
+    commanderNeedSlugs: [],
+    deckTopNeeds: [],
+    deckSupplyCounts: {},
+    topSupplies: [],
+  };
+  if (deckOracleIds.length === 0 || !hasDerivedTable(derivedIndexDb, "card_forge_hints")) {
+    return empty;
+  }
+
+  const deckSupplyCounts: Record<string, number> = {};
+  const incSupply = (key: string, amount = 1) => {
+    deckSupplyCounts[key] = (deckSupplyCounts[key] ?? 0) + amount;
+  };
+
+  const uniqueDeck = [...new Set(deckOracleIds)];
+  const deckPh = uniqueDeck.map(() => "?").join(",");
+
+  // 1. Commander Needs & Hints (`needs` + `hints`, excluding color/name)
+  const commanderNeedSet = new Set<string>();
+  const commanderSlugSet = new Set<string>();
+  const uniqueCmd = [...new Set(commanderOracleIds)];
+  if (uniqueCmd.length > 0) {
+    const cmdPh = uniqueCmd.map(() => "?").join(",");
+    const cmdRows = derivedIndexDb
+      .prepare(
+        `SELECT DISTINCT facet, value FROM card_forge_hints
+         WHERE oracle_id IN (${cmdPh})
+           AND hint_kind IN ('needs', 'hints')
+           AND facet NOT IN ('color', 'name')`,
+      )
+      .all(...uniqueCmd) as Array<{ facet: string; value: string }>;
+    for (const r of cmdRows) {
+      commanderNeedSet.add(`${r.facet}:${r.value}`);
+      commanderSlugSet.add(r.value);
+    }
+  }
+
+  // 2. Deck-wide Needs & Hints appearing on >= 2 distinct cards
+  const deckNeedRows = derivedIndexDb
+    .prepare(
+      `SELECT facet, value, COUNT(DISTINCT oracle_id) AS cnt
+       FROM card_forge_hints
+       WHERE oracle_id IN (${deckPh})
+         AND hint_kind IN ('needs', 'hints')
+         AND facet NOT IN ('color', 'name')
+       GROUP BY facet, value
+       HAVING cnt >= 2
+       ORDER BY cnt DESC, facet ASC, value ASC
+       LIMIT 24`,
+    )
+    .all(...uniqueDeck) as Array<{ facet: string; value: string; cnt: number }>;
+  const deckTopNeeds = deckNeedRows.map((r) => `${r.facet}:${r.value}`);
+
+  // 3. Deck-wide `DeckHas` supply counts
+  const deckHasRows = derivedIndexDb
+    .prepare(
+      `SELECT facet, value, COUNT(DISTINCT oracle_id) AS cnt
+       FROM card_forge_hints
+       WHERE oracle_id IN (${deckPh})
+         AND hint_kind = 'has'
+         AND facet NOT IN ('color', 'name')
+       GROUP BY facet, value
+       ORDER BY cnt DESC, facet ASC, value ASC`,
+    )
+    .all(...uniqueDeck) as Array<{ facet: string; value: string; cnt: number }>;
+  for (const r of deckHasRows) {
+    incSupply(`${r.facet}:${r.value}`, r.cnt);
+  }
+
+  // 4. Deck-wide card type & subtype composition so `Type$Artifact`, `Type$Snow`, `Type$Dragon`, etc. match accurately
+  try {
+    const typeRows = cardsDb
+      .prepare(`SELECT type_line FROM cards WHERE oracle_id IN (${deckPh})`)
+      .all(...uniqueDeck) as Array<{ type_line: string | null }>;
+    for (const row of typeRows) {
+      const tl = row.type_line ?? "";
+      const seenTypes = new Set<string>();
+      for (const facePart of tl.split("//")) {
+        for (const token of facePart.replace(/—/g, " ").split(/\s+/)) {
+          const clean = token.trim().toLowerCase().replace(/[^a-z0-9-]/g, "");
+          if (clean.length >= 2) seenTypes.add(clean);
+        }
+      }
+      for (const t of seenTypes) {
+        incSupply(`type:${t}`, 1);
+      }
+    }
+  } catch {
+    // Optional in minimal tests
+  }
+
+  const topSupplies = deckHasRows
+    .filter((r) => r.cnt >= 3)
+    .slice(0, 10)
+    .map((r) => ({ slug: r.value, count: r.cnt }));
+
+  return {
+    commanderNeeds: [...commanderNeedSet].sort(),
+    commanderNeedSlugs: [...commanderSlugSet].sort(),
+    deckTopNeeds,
+    deckSupplyCounts,
+    topSupplies,
+  };
+}
+
 export type DeckSearchAffinity = {
   /** True for creature-heavy / reanimator / ETB / blink decks where creature-based tools shine. */
   preferCreatureUtility?: boolean;
@@ -250,6 +393,8 @@ export type DeckSearchAffinity = {
   needsLoopOutlet?: boolean;
   /** Deck's top functional Scryfall oracle_tags for light deterministic relevance tie-breaking. */
   deckTopOracleTagSlugs?: ReadonlySet<string>;
+  /** Bidirectional Forge `DeckHas`/`DeckNeeds`/`DeckHints` synergy profile for deterministic ranking & parasitic filtering. */
+  forgeHintProfile?: DeckForgeHintProfile;
 };
 
 export type SearchLocalCardsInput = {
@@ -275,7 +420,8 @@ export type SearchLocalCardsInput = {
  * Unified, 100% deterministic local Card Search Tool (`searchLocalCards`).
  * Exploits ALL legal local database dimensions:
  *   - Scryfall official `oracle_tags` + `oracle_tag_aliases` + `card_oracle_tags` (241k mappings)
- *   - Derived FTS5 + role index (`AssistantDerivedIndex@3`) enriched by `catalog-v1.sqlite`
+ *   - Derived FTS5 + 32,642-card ForgeCardIR role, signal, and `DeckHas`/`DeckNeeds`/`DeckHints`
+ *     bidirectional synergy index (`AssistantDerivedIndex@5`)
  *   - `cards` table structured fields: `cmc`, `type_line`, `produced_mana`, `keywords`,
  *     `price_usd`, `edhrec_rank`, `power`, `toughness`, `layout` (MDFC), `oracle_text`
  *   - Built-in hard filters (Commander legality, color identity, singleton, bans, 2026-12-14
@@ -312,6 +458,26 @@ export function searchLocalCards(input: SearchLocalCardsInput): AssistantCandida
   const derivedDb = input.derivedIndexDb ?? ensureDerivedAssistantIndex(db);
   const ownsDerivedDb = !input.derivedIndexDb;
   const hasOtags = hasOracleTagsTables(db);
+  const hasForgeHints = hasDerivedTable(derivedDb, "card_forge_hints");
+  const hasForgeSignals = hasDerivedTable(derivedDb, "card_forge_signals");
+  const forgeProfile = input.deckAffinity?.forgeHintProfile;
+  const commanderNeedSet = new Set(forgeProfile?.commanderNeeds ?? []);
+  const deckTopNeedSet = new Set(forgeProfile?.deckTopNeeds ?? []);
+  const deckSupplyCounts = forgeProfile?.deckSupplyCounts ?? {};
+
+  const getForgeSignalStmt = hasForgeSignals
+    ? derivedDb.prepare(
+        "SELECT enters_tapped, has_extra_turn, has_tutor, has_mass_land_denial FROM card_forge_signals WHERE oracle_id = ?",
+      )
+    : null;
+  const getForgeHintsStmt = hasForgeHints
+    ? derivedDb.prepare(
+        "SELECT hint_kind, facet, value FROM card_forge_hints WHERE oracle_id = ?",
+      )
+    : null;
+  const getIndexedRolesStmt = derivedDb.prepare(
+    "SELECT role_tag FROM card_role_tags WHERE oracle_id = ?",
+  );
 
   try {
     const passesHardFilters = (
@@ -351,11 +517,34 @@ export function searchLocalCards(input: SearchLocalCardsInput): AssistantCandida
       ) {
         return false;
       }
-      if (effectiveBanCategories.has("extra-turns") && isExtraTurnCard(oracleText)) return false;
-      if (effectiveBanCategories.has("mass-land-denial") && isMassLandDenialCard(oracleText)) {
+      const forgeSig = getForgeSignalStmt
+        ? (getForgeSignalStmt.get(row.oracle_id) as
+            | {
+                enters_tapped: number;
+                has_extra_turn: number;
+                has_tutor: number;
+                has_mass_land_denial: number;
+              }
+            | undefined)
+        : undefined;
+      if (
+        effectiveBanCategories.has("extra-turns") &&
+        (forgeSig?.has_extra_turn === 1 || isExtraTurnCard(oracleText))
+      ) {
         return false;
       }
-      if (effectiveBanCategories.has("tutors") && isTutorCard(oracleText)) return false;
+      if (
+        effectiveBanCategories.has("mass-land-denial") &&
+        (forgeSig?.has_mass_land_denial === 1 || isMassLandDenialCard(oracleText))
+      ) {
+        return false;
+      }
+      if (
+        effectiveBanCategories.has("tutors") &&
+        (forgeSig?.has_tutor === 1 || isTutorCard(oracleText))
+      ) {
+        return false;
+      }
 
       if (singleCardPriceCeiling !== null) {
         const price = parsePriceUsd(row.price_usd);
@@ -390,6 +579,52 @@ export function searchLocalCards(input: SearchLocalCardsInput): AssistantCandida
         row.cmc <= 4
       ) {
         affinityBoost += 4;
+      }
+
+      // Deterministic bidirectional Forge `DeckHas`/`DeckNeeds`/`DeckHints` synergy scoring & parasitic suppression
+      if (source === "local-db" && getForgeHintsStmt && forgeProfile) {
+        const hintRows = getForgeHintsStmt.all(row.oracle_id) as Array<{
+          hint_kind: "has" | "needs" | "hints";
+          facet: string;
+          value: string;
+        }>;
+        if (hintRows.length > 0) {
+          let forgeBoost = 0;
+          let matchedCmdNeed = false;
+          let matchedDeckNeed = false;
+          let matchedDeckSupply = false;
+          const hardNonColorNeeds: string[] = [];
+
+          for (const hr of hintRows) {
+            if (hr.facet === "color" || hr.facet === "name") continue;
+            const key = `${hr.facet}:${hr.value}`;
+            if (hr.hint_kind === "has") {
+              if (!matchedCmdNeed && commanderNeedSet.has(key)) {
+                forgeBoost += 5;
+                matchedCmdNeed = true;
+              } else if (!matchedDeckNeed && deckTopNeedSet.has(key)) {
+                forgeBoost += 3;
+                matchedDeckNeed = true;
+              }
+            } else {
+              if (hr.hint_kind === "needs") hardNonColorNeeds.push(key);
+              if (!matchedDeckSupply && (deckSupplyCounts[key] ?? 0) >= 8) {
+                forgeBoost += 2;
+                matchedDeckSupply = true;
+              }
+            }
+          }
+          if (forgeBoost > 0) {
+            affinityBoost += Math.min(8, forgeBoost);
+          }
+          // Suppress parasitic cards whose hard `DeckNeeds` have practically zero support (< 3) in this deck
+          if (
+            hardNonColorNeeds.length > 0 &&
+            hardNonColorNeeds.every((k) => (deckSupplyCounts[k] ?? 0) < 3)
+          ) {
+            affinityBoost -= 6;
+          }
+        }
       }
 
       const prev = collected.get(row.oracle_id);
@@ -458,9 +693,9 @@ export function searchLocalCards(input: SearchLocalCardsInput): AssistantCandida
         if (resolvedOtagIds.length > 0) otagBoost = 8;
       }
 
-      // 3c. Derived role tags (includes fixed catalog-v1.sqlite semantic operations).
+      // 3c. Derived role tags (enriched across 32,642 cards from ForgeCardIR@1).
       //     Only apply roleTags as a filter if oracleTags didn't already resolve OR if user didn't pass oracleTags,
-      //     preventing overly strict empty intersections between Scryfall otags and regex role tags.
+      //     preventing overly strict empty intersections between Scryfall otags and role tags.
       if (q.roleTags && q.roleTags.length > 0 && resolvedOtagIds.length === 0) {
         const placeholders = q.roleTags.map(() => "?").join(",");
         const tagRows = derivedDb
@@ -469,6 +704,42 @@ export function searchLocalCards(input: SearchLocalCardsInput): AssistantCandida
           )
           .all(...q.roleTags) as Array<{ oracle_id: string }>;
         candidateIds = new Set(tagRows.map((r) => r.oracle_id));
+      }
+
+      // 3c-2. Forge `DeckHas` / `DeckHints` bidirectional synergy tags (`forgeSynergyTags`)
+      if (q.forgeSynergyTags && q.forgeSynergyTags.length > 0 && hasForgeHints) {
+        const normVals = [
+          ...new Set(
+            q.forgeSynergyTags
+              .map((t) =>
+                t
+                  .trim()
+                  .replace(/([a-z0-9])([A-Z])/g, "$1-$2")
+                  .replace(/[._\s]+/g, "-")
+                  .toLowerCase(),
+              )
+              .filter(Boolean),
+          ),
+        ];
+        if (normVals.length > 0) {
+          const ph = normVals.map(() => "?").join(",");
+          const hintMatchRows = derivedDb
+            .prepare(
+              `SELECT DISTINCT oracle_id FROM card_forge_hints
+               WHERE hint_kind IN ('has', 'hints') AND value IN (${ph})`,
+            )
+            .all(...normVals) as Array<{ oracle_id: string }>;
+          const hintSet = new Set(hintMatchRows.map((r) => r.oracle_id));
+          if (hintSet.size > 0) {
+            otagBoost = Math.max(otagBoost, 6);
+            candidateIds =
+              candidateIds === null
+                ? hintSet
+                : new Set([...candidateIds].filter((id) => hintSet.has(id)));
+          } else {
+            candidateIds = new Set();
+          }
+        }
       }
 
       // 3d. FTS5 oracle_text search
@@ -674,6 +945,20 @@ export function searchLocalCards(input: SearchLocalCardsInput): AssistantCandida
       );
       const frontType = typeLine.split("//")[0] ?? typeLine;
       const isLand = /\bLand\b/.test(frontType.split("—")[0] ?? frontType);
+      const indexedRoleRows = getIndexedRolesStmt.all(row.oracle_id) as Array<{ role_tag: string }>;
+      const mergedRoleTags = new Set<AssistantRoleFilterTag>(
+        classifyDeterministicRoleTags({
+          typeLine,
+          oracleText,
+          keywords,
+          producedMana,
+          cmc: row.cmc,
+        }),
+      );
+      for (const r of indexedRoleRows) {
+        const parsed = assistantRoleFilterTagSchema.safeParse(r.role_tag);
+        if (parsed.success) mergedRoleTags.add(parsed.data);
+      }
       return {
         shortRef: `k${idx + 1}`,
         oracleId: row.oracle_id,
@@ -689,13 +974,7 @@ export function searchLocalCards(input: SearchLocalCardsInput): AssistantCandida
         isAlwaysTappedLand: isCardAlwaysTappedLand(typeLine, oracleText),
         priceUsd: parsePriceUsd(row.price_usd),
         edhrecRank: row.edhrec_rank ?? null,
-        roleTags: classifyDeterministicRoleTags({
-          typeLine,
-          oracleText,
-          keywords,
-          producedMana,
-          cmc: row.cmc,
-        }),
+        roleTags: [...mergedRoleTags].sort(),
         matchedQueryIds: [...item.matchedQueryIds].sort(),
         source: item.source,
         isGameChanger: isGameChangerName(row.name),
