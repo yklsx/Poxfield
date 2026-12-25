@@ -6,7 +6,7 @@ import {
 import { declarationScopeSchema } from "@/lib/analysis-v2/intrinsic-semantics/rules-declarations";
 import { ruleAlignedProfileV2Schema } from "@/lib/analysis-v2/intrinsic-semantics/rules-grammar-v2";
 import { createSemanticArtifactHash as hash } from "@/lib/workflow/semantic-cache";
-import type { PreparedSemanticRepository } from "./prepared-snapshot-v2";
+import type { IntrinsicCapabilitySet } from "../capability-contracts";
 
 export const capabilityProjectionVersion = "PreparedCapabilityProjection@1";
 export const capabilityProjectionRules = {
@@ -14,8 +14,11 @@ export const capabilityProjectionRules = {
   sha256: "8d860e451f20f38865b725b42d82feb714c725373dd8f3b32b8652b3eeb070ca",
 } as const;
 
-type ReadCard = ReturnType<PreparedSemanticRepository["readForConsumer"]>["cards"][number];
-type CapabilityCard = Omit<ReadCard, "profileSchemaVersion"> & { profileSchemaVersion: string };
+type ReadCard = IntrinsicCapabilitySet["cards"][number];
+type CapabilityCard = Omit<ReadCard, "profileSchemaVersion" | "profile"> & {
+  profileSchemaVersion: string;
+  profile: ReadCard["profile"] | Record<string, unknown>;
+};
 type Face = IntrinsicFacts["faces"][number];
 type FaceAction =
   | {

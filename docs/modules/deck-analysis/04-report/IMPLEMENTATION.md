@@ -157,7 +157,6 @@ Report31 显式消费 Review39 对应的就绪、共享支援和特征归因。�
 | 文件 | 角色 | 放置分类 |
 |---|---|---|
 | [scripts/bench-hard10-m1-m4.ts](../../../../scripts/bench-hard10-m1-m4.ts) | `command` | `module-owned` |
-| [scripts/dev-analysis-v2-driver.ts](../../../../scripts/dev-analysis-v2-driver.ts) | `command` | `preserved-source` |
 | [scripts/run-module4-v2-report.ts](../../../../scripts/run-module4-v2-report.ts) | `command` | `preserved-source` |
 | [scripts/run-phase2-full-chain.ts](../../../../scripts/run-phase2-full-chain.ts) | `command` | `module-owned` |
 | [src/app/api/decks/analyze/[runId]/route.ts](../../../../src/app/api/decks/analyze/[runId]/route.ts) | `next-entry` | `framework-convention` |

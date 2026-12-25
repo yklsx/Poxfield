@@ -88,7 +88,6 @@ prepared-snapshot-v3.ts 的 archivedArtifactPathSchema 保留 docs/policies/comp
 | [scripts/fetch-scryfall-resources.ts](../../../scripts/fetch-scryfall-resources.ts) | `command` | `provenance-sensitive-original` |
 | [scripts/fetch-scryfall.ts](../../../scripts/fetch-scryfall.ts) | `command` | `provenance-sensitive-original` |
 | [scripts/sync-mana-symbols.ts](../../../scripts/sync-mana-symbols.ts) | `command` | `provenance-sensitive-original` |
-| [scripts/verify-capability-projection.ts](../../../scripts/verify-capability-projection.ts) | `command` | `module-owned` |
 | [src/app/api/cards/details/route.ts](../../../src/app/api/cards/details/route.ts) | `next-entry` | `framework-convention` |
 | [src/app/api/cards/printings/route.ts](../../../src/app/api/cards/printings/route.ts) | `next-entry` | `framework-convention` |
 | [src/app/api/cards/search/route.ts](../../../src/app/api/cards/search/route.ts) | `next-entry` | `framework-convention` |
@@ -116,7 +115,6 @@ prepared-snapshot-v3.ts 的 archivedArtifactPathSchema 保留 docs/policies/comp
 | [src/lib/scryfall-card-data.ts](../../../src/lib/scryfall-card-data.ts) | `implementation` | `compatibility-export` |
 | [src/lib/scryfall-oracle-tags.ts](../../../src/lib/scryfall-oracle-tags.ts) | `implementation` | `provenance-sensitive-original` |
 | [src/lib/scryfall-resources.ts](../../../src/lib/scryfall-resources.ts) | `implementation` | `compatibility-export` |
-| [src/modules/data-foundation/__tests__/capability-projection.test.ts](../../../src/modules/data-foundation/__tests__/capability-projection.test.ts) | `test` | `module-owned` |
 | [src/modules/data-foundation/__tests__/card-browser-routes.test.ts](../../../src/modules/data-foundation/__tests__/card-browser-routes.test.ts) | `test` | `module-owned` |
 | [src/modules/data-foundation/__tests__/card-dataset-location.test.ts](../../../src/modules/data-foundation/__tests__/card-dataset-location.test.ts) | `test` | `module-owned` |
 | [src/modules/data-foundation/__tests__/card-detail-route.test.ts](../../../src/modules/data-foundation/__tests__/card-detail-route.test.ts) | `test` | `module-owned` |
@@ -125,7 +123,6 @@ prepared-snapshot-v3.ts 的 archivedArtifactPathSchema 保留 docs/policies/comp
 | [src/modules/data-foundation/__tests__/card-query.test.ts](../../../src/modules/data-foundation/__tests__/card-query.test.ts) | `test` | `module-owned` |
 | [src/modules/data-foundation/__tests__/card-resolution-cache.test.ts](../../../src/modules/data-foundation/__tests__/card-resolution-cache.test.ts) | `test` | `module-owned` |
 | [src/modules/data-foundation/__tests__/cards-lifecycle.test.ts](../../../src/modules/data-foundation/__tests__/cards-lifecycle.test.ts) | `test` | `module-owned` |
-| [src/modules/data-foundation/__tests__/catalog-consumer.test.ts](../../../src/modules/data-foundation/__tests__/catalog-consumer.test.ts) | `test` | `module-owned` |
 | [src/modules/data-foundation/__tests__/editor-default-printing.test.ts](../../../src/modules/data-foundation/__tests__/editor-default-printing.test.ts) | `test` | `module-owned` |
 | [src/modules/data-foundation/__tests__/v2-upgrades.test.ts](../../../src/modules/data-foundation/__tests__/v2-upgrades.test.ts) | `test` | `module-owned` |
 | [src/modules/data-foundation/capability-contracts.ts](../../../src/modules/data-foundation/capability-contracts.ts) | `implementation` | `module-owned` |
@@ -174,5 +171,4 @@ prepared-snapshot-v3.ts 的 archivedArtifactPathSchema 保留 docs/policies/comp
 | [src/modules/data-foundation/semantics/capability-projection.ts](../../../src/modules/data-foundation/semantics/capability-projection.ts) | `implementation` | `module-owned` |
 | [src/modules/data-foundation/semantics/catalog-consumer.ts](../../../src/modules/data-foundation/semantics/catalog-consumer.ts) | `implementation` | `module-owned` |
 | [src/modules/data-foundation/semantics/selector-evaluator.ts](../../../src/modules/data-foundation/semantics/selector-evaluator.ts) | `implementation` | `module-owned` |
-| [src/modules/data-foundation/semantics/semantic-catalog.ts](../../../src/modules/data-foundation/semantics/semantic-catalog.ts) | `implementation` | `module-owned` |
 <!-- END:AUTO-INVENTORY -->

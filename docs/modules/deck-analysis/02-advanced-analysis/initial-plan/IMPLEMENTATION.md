@@ -24,7 +24,6 @@
 |---|---|---|
 | [src/lib/analysis-v2/__fixtures__/deck-context-fixture.ts](../../../../../src/lib/analysis-v2/__fixtures__/deck-context-fixture.ts) | `implementation` | `provenance-sensitive-original` |
 | [src/lib/analysis-v2/deck-context-adapter.ts](../../../../../src/lib/analysis-v2/deck-context-adapter.ts) | `implementation` | `provenance-sensitive-original` |
-| [src/lib/analysis-v2/deck-context.test.ts](../../../../../src/lib/analysis-v2/deck-context.test.ts) | `test` | `provenance-sensitive-original` |
 | [src/lib/analysis-v2/deck-context.ts](../../../../../src/lib/analysis-v2/deck-context.ts) | `implementation` | `provenance-sensitive-original` |
 | [src/modules/deck-analysis/02-advanced-analysis/initial-plan/fixed-plan.ts](../../../../../src/modules/deck-analysis/02-advanced-analysis/initial-plan/fixed-plan.ts) | `implementation` | `module-owned` |
 | [src/modules/deck-analysis/02-advanced-analysis/initial-plan/plan-v2.ts](../../../../../src/modules/deck-analysis/02-advanced-analysis/initial-plan/plan-v2.ts) | `implementation` | `module-owned` |

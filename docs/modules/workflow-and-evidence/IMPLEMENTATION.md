@@ -200,7 +200,6 @@ ObservedEventFamilyCompiler@1 只组合已有终止事件，不引入独立性�
 | [src/lib/analysis-v2/ability-contracts.test.ts](../../../src/lib/analysis-v2/ability-contracts.test.ts) | `test` | `provenance-sensitive-original` |
 | [src/lib/analysis-v2/ability-contracts.ts](../../../src/lib/analysis-v2/ability-contracts.ts) | `implementation` | `provenance-sensitive-original` |
 | [src/lib/analysis-v2/ability-methods.ts](../../../src/lib/analysis-v2/ability-methods.ts) | `implementation` | `provenance-sensitive-original` |
-| [src/lib/analysis-v2/agent-authoring-check.test.ts](../../../src/lib/analysis-v2/agent-authoring-check.test.ts) | `test` | `provenance-sensitive-original` |
 | [src/lib/analysis-v2/agent-authoring-verification.ts](../../../src/lib/analysis-v2/agent-authoring-verification.ts) | `implementation` | `provenance-sensitive-original` |
 | [src/lib/analysis-v2/agent-generation-context.test.ts](../../../src/lib/analysis-v2/agent-generation-context.test.ts) | `test` | `provenance-sensitive-original` |
 | [src/lib/analysis-v2/agent-generation-context.ts](../../../src/lib/analysis-v2/agent-generation-context.ts) | `implementation` | `provenance-sensitive-original` |

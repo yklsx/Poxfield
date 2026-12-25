@@ -43,8 +43,7 @@ import {
 import { CardScoreRepository } from "@/modules/data-foundation/card-scores/snapshot";
 import { cardScoreSelectionSchema, cardScoreWeightPolicySchema } from "@/modules/data-foundation/card-scores/contracts";
 import { extractCardFactsV2 } from "@/modules/data-foundation/card-facts-v2";
-import { SemanticLibraryCatalog } from "@/modules/data-foundation/semantics/semantic-catalog";
-import { CatalogVerifiedPackagePool, readCatalogSelectionForConsumer } from "@/modules/data-foundation/semantics/catalog-consumer";
+import { readDeckCapabilitiesWithSemanticSource } from "@/modules/data-foundation/semantics/catalog-consumer";
 import { validateCommanderDeckWithEvidenceV2 } from "@/modules/deck-analysis/01-basic-analysis/construction-v2";
 import { generalCapabilityConsumer } from "@/modules/deck-analysis/01-basic-analysis/foundation-nodes";
 import { createBasicCardScores, scoreDeckInput } from "@/modules/deck-analysis/01-basic-analysis/card-scores";
@@ -512,7 +511,6 @@ async function runM1Batch(
   ensureDir(path.join(benchDirAbs, "samples"));
   const { pointer, dbRelPath, db, version } = loadActiveCardDb();
   const cardRepo = createLocalCardRepository(version, db);
-  const catalog = new SemanticLibraryCatalog(path.join(REPO_ROOT, CATALOG_REL));
   const scoreSelection = cardScoreSelectionSchema.parse(
     JSON.parse(fs.readFileSync(path.join(REPO_ROOT, SCORE_SELECTION_PATH), "utf8")),
   );
@@ -520,7 +518,6 @@ async function runM1Batch(
     JSON.parse(fs.readFileSync(path.join(REPO_ROOT, SCORE_WEIGHT_POLICY_PATH), "utf8")),
   );
   const scoreRepo = new CardScoreRepository(REPO_ROOT, scoreSelection);
-  const packagePool = new CatalogVerifiedPackagePool();
 
   const summaryRows: Array<Record<string, unknown>> = [];
 
@@ -582,32 +579,20 @@ async function runM1Batch(
         const preFacts = extractCardFactsV2(snapshot, EXTRACTOR_VERSION);
         const intrinsicFacts = collectIntrinsicFacts(preFacts);
 
-        // CATALOG-SELECT
-        currentStage = "CATALOG-SELECT";
-        const tSel = performance.now();
-        const selection = catalog.selectForDeck({
-          deckId: sampleId,
-          policySha: GUARDED_POLICY_SHA,
-          cardDataset: { relativePath: dbRelPath, sha256: pointer.sha256, dataVersion: version },
-          facts: intrinsicFacts,
-        });
-        intakeTimings["CATALOG-SELECT"] = roundMs(performance.now() - tSel);
-        writeJsonAtomic(path.join(sampleDir, "catalog-selection.json"), selection);
-        if (!selection.summary.completeForConsumption) {
-          throw new Error(`Catalog selection incomplete for ${sampleId}: ${JSON.stringify(selection.summary)}`);
-        }
-
-        // CATALOG-READ (strict multi-package verification + readForConsumer)
+        // CATALOG-READ (ForgeCardIR@1 deterministic catalog)
         currentStage = "CATALOG-READ";
         const tCatRead = performance.now();
-        const consumed = readCatalogSelectionForConsumer({
-          selection,
+        const consumed = readDeckCapabilitiesWithSemanticSource({
+          semanticSource: "forge-ir",
+          deckId: sampleId,
           facts: intrinsicFacts,
           consumer: generalCapabilityConsumer,
-          packagePool,
+          repoRoot: REPO_ROOT,
         });
+        const selection = { selectionHash: consumed.intrinsicCapabilities.semanticSnapshotId };
+        intakeTimings["CATALOG-SELECT"] = 0;
         intakeTimings["CATALOG-READ"] = roundMs(performance.now() - tCatRead);
-        writeJsonAtomic(path.join(sampleDir, "catalog-consumption-proof.json"), consumed.consumptionProof);
+        writeJsonAtomic(path.join(sampleDir, "catalog-consumption-proof.json"), consumed.consumptionSummary);
 
         // CARD-SCORE-READ
         currentStage = "CARD-SCORE-READ";
@@ -800,7 +785,7 @@ async function runM1Batch(
           status: "success",
           commanders: basic.snapshot.commanders.map((c) => c.name),
           uniqueOracles: intrinsicFacts.length,
-          packagesOpened: consumed.consumptionProof.packageCount,
+          packagesOpened: 1,
           intakeMs: roundMs(Object.values(intakeTimings).reduce((a, b) => a + b, 0)),
           catalogReadMs: intakeTimings["CATALOG-READ"],
           m1WallMs,
@@ -828,9 +813,7 @@ async function runM1Batch(
       }
     }
   } finally {
-    packagePool.closeAll();
     scoreRepo.close();
-    catalog.close();
     db.close();
   }
 
@@ -1640,9 +1623,8 @@ function summarizeBench(benchDirAbs: string, samples: string[]) {
 async function precheckCustomDeck(benchDirAbs: string, sampleId: string, deckFile: string, fetchSpellbook: boolean) {
   const sampleDir = path.join(benchDirAbs, "samples", sampleId);
   ensureDir(sampleDir);
-  const { pointer, dbRelPath, db, version } = loadActiveCardDb();
+  const { db, version } = loadActiveCardDb();
   const cardRepo = createLocalCardRepository(version, db);
-  const catalog = new SemanticLibraryCatalog(path.join(REPO_ROOT, CATALOG_REL));
   const scoreSelection = cardScoreSelectionSchema.parse(
     JSON.parse(fs.readFileSync(path.join(REPO_ROOT, SCORE_SELECTION_PATH), "utf8")),
   );
@@ -1670,12 +1652,14 @@ async function precheckCustomDeck(benchDirAbs: string, sampleId: string, deckFil
     });
     const preFacts = extractCardFactsV2(snapshot, EXTRACTOR_VERSION);
     const intrinsicFacts = collectIntrinsicFacts(preFacts);
-    const selection = catalog.selectForDeck({
+    const consumed = readDeckCapabilitiesWithSemanticSource({
+      semanticSource: "forge-ir",
       deckId: sampleId,
-      policySha: GUARDED_POLICY_SHA,
-      cardDataset: { relativePath: dbRelPath, sha256: pointer.sha256, dataVersion: version },
       facts: intrinsicFacts,
+      consumer: generalCapabilityConsumer,
+      repoRoot: REPO_ROOT,
     });
+    const selection = { summary: consumed.consumptionSummary };
     let scoreStatus: Record<string, unknown>;
     try {
       const scoreRes = scoreRepo.scoreDeck(scoreDeckInput(snapshot), scoreWeightPolicy);
@@ -1734,7 +1718,6 @@ async function precheckCustomDeck(benchDirAbs: string, sampleId: string, deckFil
     );
   } finally {
     scoreRepo.close();
-    catalog.close();
     db.close();
   }
 }

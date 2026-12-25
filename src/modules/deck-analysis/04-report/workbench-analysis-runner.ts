@@ -1,7 +1,7 @@
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
-import Database from "better-sqlite3";
+import type Database from "better-sqlite3";
 import { getDb } from "@/lib/cards";
 import { hashCardDatabase } from "@/lib/card-dataset-location";
 import {
@@ -25,10 +25,8 @@ import { collectIntrinsicFacts } from "@/lib/analysis-v2/intrinsic-semantics/con
 import { createD13DeckIdentity } from "@/lib/analysis-v2/combo-retrieval-v2";
 import { extractCardFactsV2 } from "@/modules/data-foundation/card-facts-v2";
 import {
-  CatalogVerifiedPackagePool,
   readDeckCapabilitiesWithSemanticSource,
 } from "@/modules/data-foundation/semantics/catalog-consumer";
-import type { ForgeSemanticSourceMode } from "@/modules/data-foundation/forge-compiler/contracts";
 import { resolveDefaultForgeCatalogPath } from "@/modules/data-foundation/forge-compiler/forge-catalog-store";
 import {
   DEFAULT_ANALYSIS_BRACKET_POLICY_VERSION,
@@ -126,21 +124,6 @@ export type WorkbenchAnalysisExecutor = (
   ctx: WorkbenchAnalysisExecutorContext,
 ) => Promise<{ snapshotHash: string; handoff: Module4Handoff }>;
 
-function resolveCatalogPolicySha(catalogAbsPath: string): string {
-  const ro = new Database(catalogAbsPath, { readonly: true, fileMustExist: true });
-  try {
-    const row = ro
-      .prepare("SELECT policy_sha FROM policies ORDER BY registered_at DESC LIMIT 1")
-      .get() as { policy_sha?: string } | undefined;
-    if (!row?.policy_sha) {
-      throw new Error("The local semantic catalog does not contain a registered reuse policy.");
-    }
-    return row.policy_sha;
-  } finally {
-    ro.close();
-  }
-}
-
 function resolveActiveCardPointer(repoRoot: string): {
   relativePath: string;
   sha256: string;
@@ -191,27 +174,10 @@ export async function executeUnifiedWorkbenchAnalysis(
   }
   const modelSnapshot = readiness.model;
   const repoRoot = fs.realpathSync(process.cwd());
-  const catalogPath = process.env.POX_SEMANTIC_CATALOG_PATH
-    ? path.resolve(process.env.POX_SEMANTIC_CATALOG_PATH)
-    : path.join(repoRoot, ".runtime", "analysis-v2", "semantic-library", "catalog-v1.sqlite");
   const forgeCatalogPath = process.env.POX_FORGE_SEMANTIC_CATALOG_PATH
     ? path.resolve(process.env.POX_FORGE_SEMANTIC_CATALOG_PATH)
     : resolveDefaultForgeCatalogPath(repoRoot);
-  const envSource = process.env.POX_SEMANTIC_SOURCE as ForgeSemanticSourceMode | undefined;
-  const semanticSource: ForgeSemanticSourceMode =
-    envSource === "legacy-catalog" ||
-    envSource === "forge-ir" ||
-    envSource === "forge-with-legacy-fallback"
-      ? envSource
-      : fs.existsSync(forgeCatalogPath)
-        ? "forge-with-legacy-fallback"
-        : "legacy-catalog";
-  if (semanticSource === "legacy-catalog" && !fs.existsSync(catalogPath)) {
-    throw new Error(
-      "Local semantic catalog (catalog-v1.sqlite) is unavailable. Prepare the semantic library before running full analysis.",
-    );
-  }
-  if (semanticSource !== "legacy-catalog" && !fs.existsSync(forgeCatalogPath)) {
+  if (!fs.existsSync(forgeCatalogPath)) {
     throw new Error(
       "Local Forge semantic catalog (forge-catalog-v1.sqlite) is unavailable. Build it via scripts/build-forge-semantic-catalog.ts.",
     );
@@ -259,25 +225,13 @@ export async function executeUnifiedWorkbenchAnalysis(
   ctx.onStage("basic");
   const preFacts = extractCardFactsV2(snapshot, EXTRACTOR_VERSION);
   const intrinsicFacts = collectIntrinsicFacts(preFacts);
-  const packagePool = new CatalogVerifiedPackagePool();
-  const legacyPolicySha = fs.existsSync(catalogPath)
-    ? resolveCatalogPolicySha(catalogPath)
-    : undefined;
   const consumed = readDeckCapabilitiesWithSemanticSource({
-    semanticSource,
+    semanticSource: "forge-ir",
     deckId: canonicalSourceId,
     facts: intrinsicFacts,
     consumer: generalCapabilityConsumer,
     repoRoot,
     forgeCatalogPath,
-    legacyCatalogPath: catalogPath,
-    legacyPolicySha,
-    cardDataset: {
-      relativePath: pointer.relativePath,
-      sha256: pointer.sha256,
-      dataVersion: ctx.resolution.cardDataVersion,
-    },
-    packagePool,
   });
   const basicCompiled = compileWorkflow(
     CURRENT_BASIC_WORKFLOW,

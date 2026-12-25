@@ -207,12 +207,6 @@
       "placement": "provenance-sensitive-original"
     },
     {
-      "path": "scripts/dev-analysis-v2-driver.ts",
-      "moduleId": "report",
-      "role": "command",
-      "placement": "preserved-source"
-    },
-    {
       "path": "scripts/fetch-deck-corpus.ts",
       "moduleId": "workflow",
       "role": "command",
@@ -277,12 +271,6 @@
       "moduleId": "workflow",
       "role": "command",
       "placement": "provenance-sensitive-original"
-    },
-    {
-      "path": "scripts/verify-capability-projection.ts",
-      "moduleId": "data",
-      "role": "command",
-      "placement": "module-owned"
     },
     {
       "path": "scripts/verify-frozen-analysis-node.ts",
@@ -729,12 +717,6 @@
       "placement": "provenance-sensitive-original"
     },
     {
-      "path": "src/lib/analysis-v2/__fixtures__/deck-context-fixture.ts",
-      "moduleId": "initial",
-      "role": "implementation",
-      "placement": "provenance-sensitive-original"
-    },
-    {
       "path": "src/lib/analysis-v2/__fixtures__/mechanism-fixture.ts",
       "moduleId": "synergy",
       "role": "implementation",
@@ -762,12 +744,6 @@
       "path": "src/lib/analysis-v2/ability-methods.ts",
       "moduleId": "workflow",
       "role": "implementation",
-      "placement": "provenance-sensitive-original"
-    },
-    {
-      "path": "src/lib/analysis-v2/agent-authoring-check.test.ts",
-      "moduleId": "workflow",
-      "role": "test",
       "placement": "provenance-sensitive-original"
     },
     {
@@ -882,12 +858,6 @@
       "path": "src/lib/analysis-v2/deck-context-adapter.ts",
       "moduleId": "initial",
       "role": "implementation",
-      "placement": "provenance-sensitive-original"
-    },
-    {
-      "path": "src/lib/analysis-v2/deck-context.test.ts",
-      "moduleId": "initial",
-      "role": "test",
       "placement": "provenance-sensitive-original"
     },
     {
@@ -1413,12 +1383,6 @@
       "placement": "provenance-sensitive-original"
     },
     {
-      "path": "src/modules/data-foundation/__tests__/capability-projection.test.ts",
-      "moduleId": "data",
-      "role": "test",
-      "placement": "module-owned"
-    },
-    {
       "path": "src/modules/data-foundation/__tests__/card-browser-routes.test.ts",
       "moduleId": "data",
       "role": "test",
@@ -1467,19 +1431,7 @@
       "placement": "module-owned"
     },
     {
-      "path": "src/modules/data-foundation/__tests__/catalog-consumer.test.ts",
-      "moduleId": "data",
-      "role": "test",
-      "placement": "module-owned"
-    },
-    {
       "path": "src/modules/data-foundation/__tests__/editor-default-printing.test.ts",
-      "moduleId": "data",
-      "role": "test",
-      "placement": "module-owned"
-    },
-    {
-      "path": "src/modules/data-foundation/__tests__/prepared-path-compatibility.test.ts",
       "moduleId": "data",
       "role": "test",
       "placement": "module-owned"
@@ -1576,12 +1528,6 @@
     },
     {
       "path": "src/modules/data-foundation/semantics/selector-evaluator.ts",
-      "moduleId": "data",
-      "role": "implementation",
-      "placement": "module-owned"
-    },
-    {
-      "path": "src/modules/data-foundation/semantics/semantic-catalog.ts",
       "moduleId": "data",
       "role": "implementation",
       "placement": "module-owned"
@@ -3967,6 +3913,12 @@
       "moduleId": "synergy",
       "role": "test",
       "placement": "module-owned"
+    },
+    {
+      "path": "src/lib/analysis-v2/__fixtures__/deck-context-fixture.ts",
+      "moduleId": "initial",
+      "role": "implementation",
+      "placement": "provenance-sensitive-original"
     }
   ]
 }

@@ -11,13 +11,16 @@ import {
   projectModalModes,
   projectQuotedManaGrant,
 } from "./capability-projection";
-import type { PreparedSemanticRepository } from "./prepared-snapshot-v2";
+import type { IntrinsicCapabilitySet } from "../capability-contracts";
 
 export const capabilityProjectionV2Version = "PreparedCapabilityProjection@2";
 export { capabilityProjectionRules };
 
-type ReadCard = ReturnType<PreparedSemanticRepository["readForConsumer"]>["cards"][number];
-type CapabilityCard = Omit<ReadCard, "profileSchemaVersion"> & { profileSchemaVersion: string };
+type ReadCard = IntrinsicCapabilitySet["cards"][number];
+type CapabilityCard = Omit<ReadCard, "profileSchemaVersion" | "profile"> & {
+  profileSchemaVersion: string;
+  profile: ReadCard["profile"] | Record<string, unknown>;
+};
 type Face = IntrinsicFacts["faces"][number];
 
 export type FaceActionV2 =

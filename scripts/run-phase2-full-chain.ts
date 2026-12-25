@@ -43,8 +43,7 @@ import {
 import { CardScoreRepository } from "@/modules/data-foundation/card-scores/snapshot";
 import { cardScoreSelectionSchema, cardScoreWeightPolicySchema } from "@/modules/data-foundation/card-scores/contracts";
 import { extractCardFactsV2 } from "@/modules/data-foundation/card-facts-v2";
-import { SemanticLibraryCatalog } from "@/modules/data-foundation/semantics/semantic-catalog";
-import { CatalogVerifiedPackagePool, readCatalogSelectionForConsumer } from "@/modules/data-foundation/semantics/catalog-consumer";
+import { readDeckCapabilitiesWithSemanticSource } from "@/modules/data-foundation/semantics/catalog-consumer";
 import { validateCommanderDeckWithEvidenceV2 } from "@/modules/deck-analysis/01-basic-analysis/construction-v2";
 import { generalCapabilityConsumer } from "@/modules/deck-analysis/01-basic-analysis/foundation-nodes";
 import { createBasicCardScores, scoreDeckInput } from "@/modules/deck-analysis/01-basic-analysis/card-scores";
@@ -251,8 +250,6 @@ async function main(): Promise<void> {
   const resume = flags.has("--resume");
   const fetchSpellbook = flags.has("--fetch-spellbook");
   const continueOnError = flags.has("--continue-on-error");
-  const catalogAbs = path.join(REPO_ROOT, CATALOG_REL);
-  const policySha = opts.get("--policy-sha") ?? resolveCatalogPolicySha(catalogAbs);
   const maxOutputTokens = Number.parseInt(opts.get("--max-output-tokens") ?? "40000", 10);
   const timeoutMs = Number.parseInt(opts.get("--timeout-ms") ?? "480000", 10);
   const evaluatedAt = opts.get("--evaluated-at") ?? new Date().toISOString();
@@ -304,7 +301,6 @@ async function main(): Promise<void> {
   ensureDir(outDirAbs);
   const { pointer, dbRelPath, db, version } = loadActiveCardDb();
   const cardRepo = createLocalCardRepository(version, db);
-  const catalog = new SemanticLibraryCatalog(path.join(REPO_ROOT, CATALOG_REL));
   const scoreSelection = cardScoreSelectionSchema.parse(
     JSON.parse(fs.readFileSync(path.join(REPO_ROOT, SCORE_SELECTION_PATH), "utf8")),
   );
@@ -312,7 +308,6 @@ async function main(): Promise<void> {
     JSON.parse(fs.readFileSync(path.join(REPO_ROOT, SCORE_WEIGHT_POLICY_PATH), "utf8")),
   );
   const scoreRepo = new CardScoreRepository(REPO_ROOT, scoreSelection);
-  const packagePool = new CatalogVerifiedPackagePool();
 
   const summaryRows: Array<Record<string, unknown>> = [];
 
@@ -354,20 +349,12 @@ async function main(): Promise<void> {
 
       const preFacts = extractCardFactsV2(snapshot, EXTRACTOR_VERSION);
       const intrinsicFacts = collectIntrinsicFacts(preFacts);
-      const selection = catalog.selectForDeck({
+      const consumed = readDeckCapabilitiesWithSemanticSource({
+        semanticSource: "forge-ir",
         deckId,
-        policySha,
-        cardDataset: { relativePath: dbRelPath, sha256: pointer.sha256, dataVersion: version },
-        facts: intrinsicFacts,
-      });
-      if (!selection.summary.completeForConsumption) {
-        throw new Error(`Semantic catalog incomplete for ${deckId}: ${JSON.stringify(selection.summary)}`);
-      }
-      const consumed = readCatalogSelectionForConsumer({
-        selection,
         facts: intrinsicFacts,
         consumer: generalCapabilityConsumer,
-        packagePool,
+        repoRoot: REPO_ROOT,
       });
       const scoreRes = scoreRepo.scoreDeck(scoreDeckInput(snapshot), scoreWeightPolicy);
       const cardScores = createBasicCardScores(
@@ -387,7 +374,7 @@ async function main(): Promise<void> {
           console.log(`[${deckId}] Resumed cached M1 Basic@9 from ${path.basename(m1Path)}`);
         } else {
           const tM1 = performance.now();
-          const basicCompiled = compileWorkflow(CURRENT_BASIC_WORKFLOW, createCurrentBasicRegistry());
+          const basicCompiled = compileWorkflow(CURRENT_BASIC_WORKFLOW, createCurrentBasicRegistry({ forgeCardsByOracle: consumed.forgeCardsByOracle }));
           const basicExec = await executeWorkflow(
             basicCompiled,
             {
@@ -414,7 +401,7 @@ async function main(): Promise<void> {
         }
       } else {
         const tM1 = performance.now();
-        const basicCompiled = compileWorkflow(CURRENT_BASIC_WORKFLOW, createCurrentBasicRegistry());
+        const basicCompiled = compileWorkflow(CURRENT_BASIC_WORKFLOW, createCurrentBasicRegistry({ forgeCardsByOracle: consumed.forgeCardsByOracle }));
         const basicExec = await executeWorkflow(
           basicCompiled,
           {
@@ -631,6 +618,7 @@ async function main(): Promise<void> {
       const m2Registry = createAdvancedV4Registry({
         roleAware: true,
         comboEvaluationMode: "deterministic-spellbook-v1",
+        forgeCardsByOracle: consumed.forgeCardsByOracle,
         spellbookMetadata,
         initialPlanImporter: () => savedS24,
         engineDiscoveryImporter: () => savedS25,
@@ -805,7 +793,6 @@ async function main(): Promise<void> {
       decks: summaryRows,
     });
   } finally {
-    catalog.close();
     db.close();
   }
 }

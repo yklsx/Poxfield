@@ -20,7 +20,6 @@ import {
 } from "@/lib/workflow/nodes/i04-snapshot-build";
 import { extractCardFacts } from "@/lib/workflow/nodes/d10-card-facts";
 import { manaAnalysisSchema } from "@/lib/workflow/nodes/d12-mana-analysis";
-import type { PreparedSemanticRepository } from "@/modules/data-foundation/semantics/prepared-snapshot-v2";
 import {
   capabilitySetSchema,
   constructionEvidenceSchema,
@@ -385,7 +384,9 @@ type CapabilityInput = {
   cardFactExtractorVersion: string;
   semanticSelection: SemanticSelection;
 };
-export type CapabilityReader = Pick<PreparedSemanticRepository, "readForConsumer">;
+export type CapabilityReader = {
+  readForConsumer(raw: unknown): IntrinsicCapabilitySet;
+};
 
 export function validateCapabilityBinding(
   input: CapabilityInput,
