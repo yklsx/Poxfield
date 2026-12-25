@@ -3949,6 +3949,18 @@
       "moduleId": "basic",
       "role": "test",
       "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/deck-analysis/02-advanced-analysis/synergies/engine/forge-synergy-engine.ts",
+      "moduleId": "synergy",
+      "role": "implementation",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/deck-analysis/02-advanced-analysis/__tests__/forge-synergy-engine.test.ts",
+      "moduleId": "synergy",
+      "role": "test",
+      "placement": "module-owned"
     }
   ]
 }

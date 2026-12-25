@@ -1,5 +1,11 @@
 import type { BasicAnalysisHandoffV7 } from "../basic-v2";
 import { createWorkflowContentHash as hash } from "@/lib/workflow/content-hash";
+import type {
+  ForgeCardIR,
+  ForgeCostItem,
+  ForgeLoweredAbility,
+  ForgeLoweredOperation,
+} from "@/modules/data-foundation/forge-compiler/contracts";
 import { computeManaCostMv } from "../mana-v2";
 type Input = Pick<BasicAnalysisHandoffV7, "cardFacts" | "intrinsicCapabilities">;
 type Binding = { definitionId: string; locator: string; evidenceIds: string[]; statement: string };
@@ -274,4 +280,124 @@ export function projectTutorUseFacts(input: Input): TutorUseFacts[] {
     }
   }
   return result;
+}
+
+export type ForgeTutorCostAndTimingFact = {
+  oracleId: string;
+  faceIndex: number;
+  abilityId: string;
+  kind: ForgeLoweredAbility["kind"];
+  timing: "priority" | "sorcery" | "triggered";
+  entersTapped: boolean;
+  activationManaValue: number | null;
+  activationManaStatus: "fixed" | "symbolic" | "unquantified";
+  tapsSelf: boolean;
+  sacrificesSelf: boolean;
+  oncePerTurn: boolean;
+  destination: "hand" | "library-top" | "battlefield" | "graveyard" | null;
+  nonManaCostKinds: string[];
+  costItems: ForgeCostItem[];
+};
+
+function flattenForgeOps(ops: readonly ForgeLoweredOperation[]): ForgeLoweredOperation[] {
+  const out: ForgeLoweredOperation[] = [];
+  for (const op of ops) {
+    out.push(op);
+    if (op.subOps && op.subOps.length > 0) out.push(...flattenForgeOps(op.subOps));
+  }
+  return out;
+}
+
+function mapForgeDestination(
+  zone: string | undefined,
+  statement: string,
+): ForgeTutorCostAndTimingFact["destination"] {
+  if (zone === "hand") return "hand";
+  if (zone === "battlefield") return "battlefield";
+  if (zone === "graveyard") return "graveyard";
+  if (zone === "library") return "library-top";
+  if (/\b(?:on|to) (?:the )?top\b/i.test(statement)) return "library-top";
+  if (/\b(?:onto|to) the battlefield\b/i.test(statement)) return "battlefield";
+  if (/\b(?:into|to) (?:your|its owner['’]s) hand\b/i.test(statement)) return "hand";
+  if (/\b(?:into|to) (?:your|its owner['’]s) graveyard\b/i.test(statement)) return "graveyard";
+  return null;
+}
+
+/**
+ * Native ForgeCardIR@1 helper for Module 3 `access/` tutor cost, timing, and ETB-tapped facts.
+ * Extracts structured `ForgeParsedCost`, sorcery-speed restriction, enters-tapped replacement,
+ * and search destination directly without relying on legacy `@12` text regexes.
+ */
+export function extractForgeTutorCostAndTiming(ir: ForgeCardIR): ForgeTutorCostAndTimingFact[] {
+  const facts: ForgeTutorCostAndTimingFact[] = [];
+  for (const face of ir.faces) {
+    const entersTapped = face.abilities.some(
+      (ab) =>
+        ab.kind === "replacement" &&
+        (ab.forgeHead.includes("ETBTapped") ||
+          ab.operations.some((op) => op.op === "enter-tapped")),
+    );
+    const isInstantOrFlash =
+      face.types.includes("Instant") ||
+      face.keywords.some((kw) => kw.toLowerCase() === "flash");
+
+    for (const ab of face.abilities) {
+      const ops = flattenForgeOps(ab.operations);
+      const searchOp = ops.find((op) => op.op === "tutor-search");
+      if (!searchOp) continue;
+
+      const timing: ForgeTutorCostAndTimingFact["timing"] =
+        ab.kind === "triggered"
+          ? "triggered"
+          : ab.kind === "activated"
+            ? ab.isSorceryTiming
+              ? "sorcery"
+              : "priority"
+            : isInstantOrFlash
+              ? "priority"
+              : "sorcery";
+
+      const costItems = ab.costs?.items ?? [];
+      let activationManaStatus: ForgeTutorCostAndTimingFact["activationManaStatus"] = "fixed";
+      let activationManaValue: number | null = 0;
+      if (ab.kind === "activated" && ab.costs) {
+        const hasVariableMana = costItems.some((c) => c.kind === "mana" && c.hasX);
+        const hasOtherUnparsed = costItems.some((c) => c.kind === "other");
+        if (hasVariableMana) {
+          activationManaStatus = "symbolic";
+          activationManaValue = null;
+        } else if (hasOtherUnparsed) {
+          activationManaStatus = "unquantified";
+          activationManaValue = null;
+        } else {
+          activationManaValue = ab.costs.totalManaValue;
+        }
+      }
+
+      const destination = mapForgeDestination(
+        searchOp.destinationZone,
+        `${searchOp.statement} ${ab.description ?? ""}`,
+      );
+
+      facts.push({
+        oracleId: ir.oracleId,
+        faceIndex: face.faceIndex,
+        abilityId: ab.abilityId,
+        kind: ab.kind,
+        timing,
+        entersTapped,
+        activationManaValue,
+        activationManaStatus,
+        tapsSelf: Boolean(ab.costs?.tapsSelf),
+        sacrificesSelf: Boolean(ab.costs?.sacrificesSelf),
+        oncePerTurn: ab.oncePerTurn,
+        destination,
+        nonManaCostKinds: [
+          ...new Set(costItems.filter((c) => c.kind !== "mana").map((c) => c.kind)),
+        ].sort(),
+        costItems,
+      });
+    }
+  }
+  return facts;
 }

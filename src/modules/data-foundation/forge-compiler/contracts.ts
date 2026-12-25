@@ -164,7 +164,13 @@ export type ForgeCostItem =
       selector: ForgeSelectorAst;
       isSelf: boolean;
     }
-  | { kind: "remove-counters"; count: number | "X"; counterType: string }
+  | {
+      kind: "remove-counters";
+      count: number | "X";
+      counterType: string;
+      selectorRaw?: string;
+      selector?: ForgeSelectorAst;
+    }
   | { kind: "add-counters"; count: number | "X"; counterType: string }
   | { kind: "loyalty"; delta: number | "X" }
   | { kind: "return-to-hand"; count: number | "X"; selectorRaw: string; isSelf: boolean }

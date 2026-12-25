@@ -7,6 +7,7 @@ import {
   type WorkflowDefinition,
 } from "@/lib/workflow/engine";
 import type { ModelProvider } from "@/lib/workflow/model-provider-contracts";
+import type { ForgeCardIR } from "@/modules/data-foundation/forge-compiler/contracts";
 import {
   basicAnalysisHandoffV7Schema,
   basicAnalysisHandoffV9Schema,
@@ -754,6 +755,7 @@ export function createAdvancedV2Registry(params: {
     maximumOutputTokens?: number;
     timeoutMs?: number;
   };
+  forgeCardsByOracle?: ReadonlyMap<string, ForgeCardIR>;
 }) {
   if (!params.initialPlanImporter && !params.initialPlanProvider) {
     throw new Error(
@@ -954,7 +956,9 @@ export function createAdvancedV2Registry(params: {
       writes: { mechanisms: "MechanismsV2@1" },
       execute: (raw) => {
         const { basic } = basicOnlySchema.parse(raw);
-        return { mechanisms: buildMechanismsV2(basic) };
+        return {
+          mechanisms: buildMechanismsV2(basic, { forgeCardsByOracle: params.forgeCardsByOracle }),
+        };
       },
     }),
   );
@@ -1066,6 +1070,7 @@ export function createAdvancedV4Registry(params: {
     maximumOutputTokens?: number;
     timeoutMs?: number;
   };
+  forgeCardsByOracle?: ReadonlyMap<string, ForgeCardIR>;
 }) {
   if (!params.initialPlanImporter && !params.initialPlanProvider) {
     throw new Error(
@@ -1263,7 +1268,9 @@ export function createAdvancedV4Registry(params: {
       writes: { mechanisms: "MechanismsV2@1" },
       execute: (raw) => {
         const { basic } = basicOnlySchema.parse(raw);
-        return { mechanisms: buildMechanismsV2(basic) };
+        return {
+          mechanisms: buildMechanismsV2(basic, { forgeCardsByOracle: params.forgeCardsByOracle }),
+        };
       },
     }),
   );

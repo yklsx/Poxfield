@@ -2,6 +2,7 @@ import type { z } from "zod";
 import { createWorkflowContentHash as hash } from "@/lib/workflow/content-hash";
 import { collectIntrinsicFacts } from "@/lib/analysis-v2/intrinsic-semantics/contracts";
 import type { CardFactProfile } from "@/lib/workflow/contracts";
+import type { ForgeCardIR } from "@/modules/data-foundation/forge-compiler/contracts";
 import { projectCardCapabilitiesV2 } from "@/modules/data-foundation/semantics/capability-projection-v2";
 import type { RoleAwareBasicHandoff as BasicAnalysisHandoffV7 } from "../../01-basic-analysis/basic-v2";
 import {
@@ -39,6 +40,11 @@ import { detectCoreSynergyFamilies } from "./engine/core-synergy-detectors";
 import { detectExtendedSynergyFamilies } from "./engine/extended-synergy-detectors";
 import { detectAntiSynergyFamilies } from "./engine/anti-synergy-detector";
 import { synthesizeChainsAndAnchors } from "./engine/chain-and-anchor-synthesis";
+import { buildMechanismsFromForgeIR } from "./engine/forge-synergy-engine";
+
+export type BuildMechanismsOptions = {
+  forgeCardsByOracle?: ReadonlyMap<string, ForgeCardIR>;
+};
 
 export {
   MECHANISM_ENGINE_V2_VERSION,
@@ -55,7 +61,13 @@ export {
   type SynergyAnchorV2,
 };
 
-export function buildMechanismsV2(basic: BasicAnalysisHandoffV7): MechanismsV2 {
+export function buildMechanismsV2(
+  basic: BasicAnalysisHandoffV7,
+  options?: BuildMechanismsOptions,
+): MechanismsV2 {
+  if (options?.forgeCardsByOracle && options.forgeCardsByOracle.size > 0) {
+    return buildMechanismsFromForgeIR(basic, options.forgeCardsByOracle);
+  }
   const effectiveFacts = basic.cardFacts.map((fact) => {
     const intrinsicRow = basic.staticCharacteristics.intrinsic.cards.find(
       (r) => r.oracleId === fact.oracleId && r.zone === fact.zone,

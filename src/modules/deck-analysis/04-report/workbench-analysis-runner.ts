@@ -326,7 +326,9 @@ export async function executeUnifiedWorkbenchAnalysis(
     maximumIncludedRecords: 512,
   });
   const captured = await sbClient.capture(createD13DeckIdentity(snapshot));
-  const mechanisms = buildMechanismsV2(basic);
+  const mechanisms = buildMechanismsV2(basic, {
+    forgeCardsByOracle: consumed.forgeCardsByOracle,
+  });
   const retrieval = retrieveComboCandidatesV3(basic.snapshot, basic.cardFacts, captured.snapshot);
   const knownCombos = evaluateCombosDeterministicallyV3(retrieval, captured.metadata);
 
@@ -464,6 +466,7 @@ export async function executeUnifiedWorkbenchAnalysis(
       roleAware: true,
       comboEvaluationMode: "deterministic-spellbook-v1",
       spellbookMetadata: captured.metadata,
+      forgeCardsByOracle: consumed.forgeCardsByOracle,
       initialPlanImporter: () => savedS24,
       engineDiscoveryImporter: () => savedS25,
     }),

@@ -358,6 +358,17 @@ export function resolveEntrySvarTree(
     return node;
   }
 
+  // Special handling for `K:ETBReplacement:Other:<SVarName>:Mandatory:Battlefield:<Selector>` (e.g. Tayam AddExtraCounter!)
+  if (entry.kind === "K" && entry.headValue === "ETBReplacement" && entry.params.KeywordArg) {
+    const parts = entry.params.KeywordArg.split(":");
+    const svarRef = parts[1]?.trim();
+    if (svarRef && face.svars[svarRef]) {
+      const child = expandSvarRef(svarRef, face.svars, tokenMap, new Set<string>(), 0, maxDepth);
+      if (child) node.subAbilities.push(child);
+    }
+    return node;
+  }
+
   expandChildrenIntoNode(node, face.svars, tokenMap, new Set<string>(), 0, maxDepth);
   return node;
 }

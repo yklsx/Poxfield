@@ -1324,12 +1324,21 @@ function lowerStaticNode(
       });
     }
     if (p.AddPower || p.AddToughness || p.SetPower || p.SetToughness) {
+      const dynamicRaw = [p.AddPower, p.AddToughness, p.SetPower, p.SetToughness].find(
+        (v) => v && !/^[+-]?\d+$/.test(v.trim()),
+      );
+      const dynamicAmount = dynamicRaw
+        ? parseForgeCountExpr(dynamicRaw.replace(/^[+-]/, ""), svars)
+        : undefined;
       ops.push({
         op: "pump-modify-pt",
         forgeVerb: "S:Continuous:PT",
         tier: 1,
         isMassEffect: true,
         selector: affected,
+        ...(dynamicAmount && dynamicAmount.kind !== "constant" && dynamicAmount.kind !== "unknown"
+          ? { amount: dynamicAmount }
+          : {}),
         powerDelta: p.AddPower ?? p.SetPower,
         toughnessDelta: p.AddToughness ?? p.SetToughness,
         grantedKeyword: p.AddKeyword,
@@ -1629,30 +1638,65 @@ function lowerFace(
         continue;
       }
 
-      // `K:ETBReplacement:Other:LandTapped` -> enter-tapped
-      if (kw === "ETBReplacement" && /Tapped/i.test(entry.params.KeywordArg ?? "")) {
-        abilities.push({
-          abilityId: `f${face.faceIndex}_a${abilityCounter++}`,
-          faceIndex: face.faceIndex,
-          kind: "replacement",
-          forgeSourceLine: entry.lineNumber,
-          forgeHead: entry.rawLine,
-          description: `${face.name} enters tapped.`,
-          operations: [
-            {
-              op: "enter-tapped",
-              forgeVerb: "K:ETBReplacement",
-              tier: 1,
-              isMassEffect: false,
-              statement: `${face.name} enters tapped.`,
-            },
-          ],
-          isManaAbility: false,
-          isSorceryTiming: false,
-          oncePerTurn: false,
-          fullyMapped: true,
-        });
-        continue;
+      // `K:ETBReplacement:Other:LandTapped` OR `K:ETBReplacement:Other:<SVar>:Mandatory:Battlefield:<Selector>` (e.g. Tayam!)
+      if (kw === "ETBReplacement") {
+        const kwArg = entry.params.KeywordArg ?? "";
+        if (/Tapped/i.test(kwArg)) {
+          abilities.push({
+            abilityId: `f${face.faceIndex}_a${abilityCounter++}`,
+            faceIndex: face.faceIndex,
+            kind: "replacement",
+            forgeSourceLine: entry.lineNumber,
+            forgeHead: entry.rawLine,
+            description: `${face.name} enters tapped.`,
+            operations: [
+              {
+                op: "enter-tapped",
+                forgeVerb: "K:ETBReplacement",
+                tier: 1,
+                isMassEffect: false,
+                statement: `${face.name} enters tapped.`,
+              },
+            ],
+            isManaAbility: false,
+            isSorceryTiming: false,
+            oncePerTurn: false,
+            fullyMapped: true,
+          });
+          continue;
+        }
+        if (tree.subAbilities.length > 0) {
+          const argParts = kwArg.split(":");
+          const affectedRaw = argParts.length >= 5 ? argParts.slice(4).join(":").trim() : "";
+          const affectedSel = affectedRaw ? parseForgeSelector(affectedRaw) : undefined;
+          const ops: ForgeLoweredOperation[] = [];
+          const unmappedVerbs: string[] = [];
+          for (const sub of tree.subAbilities) {
+            lowerEffectNode(sub, face.svars, face.name, ops, unmappedVerbs);
+          }
+          if (affectedSel) {
+            for (const o of ops) {
+              if (!o.selector) o.selector = affectedSel;
+            }
+          }
+          const desc =
+            cleanDescription(tree.subAbilities[0]?.params.SpellDescription, face.name) ||
+            entry.params.Keyword;
+          abilities.push({
+            abilityId: `f${face.faceIndex}_a${abilityCounter++}`,
+            faceIndex: face.faceIndex,
+            kind: "replacement",
+            forgeSourceLine: entry.lineNumber,
+            forgeHead: `K:ETBReplacement:${argParts[1] ?? "Other"}`,
+            description: desc,
+            operations: ops,
+            isManaAbility: false,
+            isSorceryTiming: false,
+            oncePerTurn: false,
+            fullyMapped: unmappedVerbs.length === 0,
+          });
+          continue;
+        }
       }
 
       // Standard keyword ability

@@ -176,19 +176,21 @@ export function parseForgeCost(rawCost: string): ForgeParsedCost {
         });
         continue;
       }
-      if (kind === "SubCounter" || kind === "AddCounter") {
+      if (kind === "SubCounter" || kind === "AddCounter" || kind === "RemoveAnyCounter") {
         const count = parseNumericOrX(parts[0] ?? "1");
-        const counterType = parts[1] ?? "P1P1";
+        const counterType = parts[1] ?? (kind === "RemoveAnyCounter" ? "ANY" : "P1P1");
         if (counterType === "LOYALTY") {
           isLoyaltyCost = true;
           const delta =
             count === "X" ? "X" : kind === "AddCounter" ? count : -count;
           items.push({ kind: "loyalty", delta });
         } else {
+          const selRaw = kind === "RemoveAnyCounter" && parts[2] ? parts[2] : undefined;
           items.push({
-            kind: kind === "SubCounter" ? "remove-counters" : "add-counters",
+            kind: kind === "AddCounter" ? "add-counters" : "remove-counters",
             count,
             counterType,
+            ...(selRaw ? { selectorRaw: selRaw, selector: parseForgeSelector(selRaw) } : {}),
           });
         }
         continue;

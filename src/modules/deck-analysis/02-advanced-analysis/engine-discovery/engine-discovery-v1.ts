@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { createWorkflowContentHash as hash } from "@/lib/workflow/content-hash";
 import type { NodeManifest } from "@/lib/workflow/contracts";
+import type { ForgeCardIR } from "@/modules/data-foundation/forge-compiler/contracts";
 import type { ModelGenerateResponse, ModelProvider } from "@/lib/workflow/model-provider-contracts";
 import type { RoleAwareBasicHandoff as BasicAnalysisHandoffV7 } from "../../01-basic-analysis/basic-v2";
 import { getCurveDisplayCost } from "../../01-basic-analysis/mana-v2";
@@ -1796,4 +1797,70 @@ export async function executeS25WithModelProvider(params: {
   });
 
   return { request, discovery, modelResponse };
+}
+
+export type ForgeUnmappedOracleHint = {
+  oracleId: string;
+  cardName: string;
+  missingFromForgeCatalog: boolean;
+  unmappedAbilityCount: number;
+  unmappedVerbs: string[];
+  rawOracleText: string;
+};
+
+/**
+ * Collect deck-level Oracle text hints for cards whose Forge IR has unmapped abilities (~1%)
+ * or that fell back outside the Forge catalog, ensuring deck-level LLM nodes (S-24/S-25/A-31)
+ * always retain verbatim Oracle text visibility for niche rules.
+ */
+export function collectForgeUnmappedOracleHints(
+  cardFacts: BasicAnalysisHandoffV7["cardFacts"],
+  forgeCardsByOracle: ReadonlyMap<string, ForgeCardIR>,
+): ForgeUnmappedOracleHint[] {
+  const hints: ForgeUnmappedOracleHint[] = [];
+  for (const fact of cardFacts) {
+    const ir = forgeCardsByOracle.get(fact.oracleId);
+    const rawOracleText = fact.faces
+      .map((f) => (f.oracleText ?? "").trim())
+      .filter(Boolean)
+      .join("\n//\n");
+    if (!ir) {
+      hints.push({
+        oracleId: fact.oracleId,
+        cardName: fact.name,
+        missingFromForgeCatalog: true,
+        unmappedAbilityCount: 0,
+        unmappedVerbs: [],
+        rawOracleText,
+      });
+      continue;
+    }
+    const unmappedVerbs: string[] = [];
+    let unmappedAbilityCount = 0;
+    for (const face of ir.faces) {
+      for (const ab of face.abilities) {
+        if (!ab.fullyMapped) {
+          unmappedAbilityCount += 1;
+          for (const op of ab.operations) {
+            if (op.op === "unmapped" && op.forgeVerb) unmappedVerbs.push(op.forgeVerb);
+          }
+        }
+      }
+      for (const u of face.unmappedAbilities) {
+        unmappedAbilityCount += 1;
+        unmappedVerbs.push(u.forgeVerb);
+      }
+    }
+    if (unmappedAbilityCount > 0) {
+      hints.push({
+        oracleId: fact.oracleId,
+        cardName: fact.name,
+        missingFromForgeCatalog: false,
+        unmappedAbilityCount,
+        unmappedVerbs: [...new Set(unmappedVerbs)].sort(),
+        rawOracleText,
+      });
+    }
+  }
+  return hints;
 }
