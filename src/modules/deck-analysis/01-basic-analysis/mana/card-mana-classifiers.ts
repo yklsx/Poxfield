@@ -1,7 +1,36 @@
-import { z } from "zod";
 import { MANA_COLORS, MANA_COLOR_BITS, type ManaColor } from "@/lib/tier0/mana";
 import { type SnapshotCard } from "@/lib/workflow/contracts";
+import {
+  analyzeCardFaces,
+  classifyLandEntryProfile as crClassifyLandEntryProfile,
+  computeManaCostMv,
+  computeThreeTierManaValues,
+  extractMinSpreeModeCost,
+  getCurveDisplayCost,
+  getEffectiveCastableCost,
+  isAlwaysTappedLand as crIsAlwaysTappedLand,
+  isFetchLandCard as crIsFetchLandCard,
+  isUtilityAlwaysTappedLand as crIsUtilityAlwaysTappedLand,
+  type CastableCostInput,
+  type CurveDisplayCost,
+  type EffectiveCastableCost,
+  type LandEntryProfile,
+  type LandEntrySpeed,
+  type ThreeTierManaValues,
+} from "@/modules/data-foundation/cr-rules";
 import { type ColorRecord, type SituationalCostProfile } from "./mana-contracts";
+
+export {
+  computeManaCostMv,
+  computeThreeTierManaValues,
+  extractMinSpreeModeCost,
+  getCurveDisplayCost,
+  getEffectiveCastableCost,
+  type CastableCostInput,
+  type CurveDisplayCost,
+  type EffectiveCastableCost,
+  type ThreeTierManaValues,
+};
 
 export function isBounceLand(card: SnapshotCard): boolean {
   const text = card.faceData[0]?.oracleText ?? card.oracleText ?? "";
@@ -13,16 +42,11 @@ export function emptyColors(): ColorRecord {
 }
 
 export function isFrontLand(card: SnapshotCard): boolean {
-  const frontType = card.faceData[0]?.typeLine ?? card.typeLine.split("//")[0];
-  return /\bLand\b/.test(frontType.split("—")[0]);
+  return analyzeCardFaces(card).frontIsLand;
 }
 
 export function isMdfcBackLand(card: SnapshotCard): boolean {
-  return (
-    card.layout === "modal_dfc" &&
-    !isFrontLand(card) &&
-    card.faceData.slice(1).some((f) => /\bLand\b/.test(f.typeLine.split("—")[0]))
-  );
+  return analyzeCardFaces(card).isMdfcBackLand;
 }
 
 export function getLandFace(card: SnapshotCard) {
@@ -33,316 +57,6 @@ export function getLandFace(card: SnapshotCard) {
     );
   }
   return card.faceData[0];
-}
-
-export type CastableCostInput = {
-  layout?: string;
-  manaValue: number;
-  manaCost?: string | null;
-  oracleText?: string | null;
-  faces?: ReadonlyArray<{
-    manaCost?: string | null;
-    oracleText?: string | null;
-    typeLine?: string;
-    cardTypes?: readonly string[];
-  }>;
-  faceData?: ReadonlyArray<{
-    manaCost?: string | null;
-    oracleText?: string | null;
-    typeLine?: string;
-  }>;
-};
-
-export type EffectiveCastableCost = {
-  manaCost: string | null;
-  manaValue: number;
-  source: "front" | "split-cheapest-face" | "impending" | "x-spell-floor" | "spree-min-mode";
-};
-
-export function extractMinSpreeModeCost(rawText: string): { cost: string; mv: number } | null {
-  if (!/(?:^|\n)\s*Spree\b/i.test(rawText)) return null;
-  let best: { cost: string; mv: number } | null = null;
-  for (const line of rawText.split(/\r?\n/)) {
-    const m = /^\s*\+\s*((?:\{[^}]+\})+)\s*[—–-]/i.exec(line);
-    if (!m) continue;
-    const cost = m[1];
-    const mv = computeManaCostMv(cost);
-    if (!best || mv < best.mv) {
-      best = { cost, mv };
-    }
-  }
-  return best;
-}
-
-export function computeManaCostMv(cost: string | null | undefined): number {
-  if (!cost) return 0;
-  const symbols = cost.match(/\{([^}]+)\}/g) ?? [];
-  let mv = 0;
-  for (const wrapped of symbols) {
-    const inner = wrapped.slice(1, -1).toUpperCase();
-    if (inner === "X" || inner === "Y" || inner === "Z" || inner === "T" || inner === "Q") continue;
-    if (/^\d+$/.test(inner)) {
-      mv += Number(inner);
-    } else if (/^2\/[WUBRG]$/.test(inner)) {
-      mv += 2;
-    } else {
-      mv += 1;
-    }
-  }
-  return mv;
-}
-
-/**
- * Determine the realistic on-curve castable mana cost & MV of a nonland spell under official MTG rules:
- * - Split / Room cards (CR 709.3a): cast ONE chosen half (cheapest from-hand castable face, excluding Aftermath back halves).
- * - Impending cards (CR 702.176a): castable on-curve for the printed Impending cost when cheaper than normal MV.
- * - `{X}` spells whose effect requires a non-zero X (e.g., Finale of Promise targeting MV <= X instant/sorcery):
- *   enforce X >= 1 (or the deck's minimum matching spell MV when provided) instead of an impossible X=0 T2 cast target.
- */
-export function getEffectiveCastableCost(
-  card: CastableCostInput,
-  context?: { minInstantOrSorceryMv?: number },
-): EffectiveCastableCost {
-  const rawFaces = card.faceData ?? card.faces ?? [];
-  const frontCost = rawFaces[0]?.manaCost ?? card.manaCost ?? null;
-  const frontText = stripManaReminder(rawFaces[0]?.oracleText ?? card.oracleText ?? "");
-
-  let bestCost: string | null = frontCost;
-  let bestMv = card.manaValue;
-  let source: EffectiveCastableCost["source"] = "front";
-
-  // 1. Split / Room cards (CR 709.3a): player casts a single half, never paying the combined sum of both halves.
-  if (card.layout === "split" && rawFaces.length >= 2) {
-    let minFaceMv = Number.POSITIVE_INFINITY;
-    let minFaceCost: string | null = null;
-    for (let idx = 0; idx < rawFaces.length; idx += 1) {
-      const face = rawFaces[idx];
-      if (!face.manaCost) continue;
-      // Aftermath back half can only be cast from the graveyard, not from hand.
-      if (idx > 0 && /^\s*Aftermath\b/i.test(face.oracleText ?? "")) continue;
-      const faceMv = computeManaCostMv(face.manaCost);
-      if (faceMv < minFaceMv) {
-        minFaceMv = faceMv;
-        minFaceCost = face.manaCost;
-      }
-    }
-    if (Number.isFinite(minFaceMv) && minFaceCost !== null) {
-      bestCost = minFaceCost;
-      bestMv = minFaceMv;
-      source = "split-cheapest-face";
-    }
-  }
-
-  // 2. Impending (CR 702.176a): permanent enters immediately as an enchantment with its ETB effect at the Impending cost.
-  const impendingMatch = /\bimpending\s+\d+\s*[—–-]\s*((?:\{[^}]+\})+)/i.exec(frontText);
-  if (impendingMatch) {
-    const impCost = impendingMatch[1];
-    const impMv = computeManaCostMv(impCost);
-    if (impMv < bestMv) {
-      bestCost = impCost;
-      bestMv = impMv;
-      source = "impending";
-    }
-  }
-
-  // 3. Spree (CR 702.172a): casting a Spree spell strictly requires choosing at least one mode and paying its `+ {cost}`.
-  const rawFrontMultiline = rawFaces[0]?.oracleText ?? card.oracleText ?? "";
-  const minSpree = extractMinSpreeModeCost(rawFrontMultiline);
-  if (minSpree && bestCost) {
-    bestCost = `${bestCost}${minSpree.cost}`;
-    bestMv = computeManaCostMv(bestCost);
-    source = "spree-min-mode";
-  }
-
-  // 4. `{X}` spells that require X >= 1 to function meaningfully on curve (e.g., Finale of Promise, X burn/draw/token spells).
-  if (bestCost && /\{X\}/i.test(bestCost)) {
-    const xCount = (bestCost.match(/\{X\}/gi) ?? []).length;
-    const targetsInstantSorceryX =
-      /\b(?:instant|sorcery)\b[^.\n]*\bmana\s+value\s+x\s+or\s+less\b/i.test(frontText);
-    const requiresPositiveX =
-      targetsInstantSorceryX ||
-      /\b(?:deals?\s+x\s+damage|draw\s+x\s+cards?|create\s+x\b|x\s+\+1\/\+1\s+counters|mills?\s+x\s+cards?|loses?\s+x\s+life|mana\s+value\s+x\s+or\s+less|copy\s+[^.\n]*\bx\s+times)\b/i.test(
-        frontText,
-      );
-    if (requiresPositiveX) {
-      const minX =
-        targetsInstantSorceryX && context?.minInstantOrSorceryMv !== undefined
-          ? Math.max(1, context.minInstantOrSorceryMv)
-          : 1;
-      bestMv = Math.max(bestMv, computeManaCostMv(bestCost) + minX * xCount);
-      source = "x-spell-floor";
-    }
-  }
-
-  return { manaCost: bestCost, manaValue: Math.max(0, bestMv), source };
-}
-
-export type ThreeTierManaValues = {
-  /** Tier 1 (CR 709.4 / 715.4 / 712.8a): Card's official MV in non-stack zones (Library/Hand/GY/Exile). */
-  rulesManaValue: number;
-  /** Tier 2 (CR 202.3 / 709.3b / 715.3 / 718.3b): Spell's minimum MV on the stack when cast (unaffected by cost reduction / Delve / Impending / free alt-cost). */
-  spellStackManaValue: number;
-  /** Tier 2 max (for multi-face Split/Room/Fuse/Adventure/MDFC/Prototype offering multiple stack MVs). */
-  spellStackManaValueMax: number;
-  /** Tier 3 (CR 601.2f / 118): Minimum realistic mana actually spent to cast (0 for free alt-cost; colored floor for Delve/Affinity/cost reduction; cheapest door/Impending/Evoke). */
-  effectiveManaSpentFloor: number;
-  /** True when the spell can be cast spending 0 mana (relevant to Lavinia / Roiling Vortex / Vexing Bauble). */
-  canCastForZeroManaSpent: boolean;
-};
-
-/**
- * Compute all three MTG Comprehensive Rules mana-value tiers for a nonland card:
- * 1. `rulesManaValue` (non-stack card MV: Elminster -3, Yuriko, Calibrated Blast, Sevinne's Reclamation)
- * 2. `spellStackManaValue` (on-stack spell MV: Up the Beanstalk, Vial Smasher, Cascade, Counterbalance)
- * 3. `effectiveManaSpentFloor` (actual mana spent: curve, Prossh/Verazol/Converge, Lavinia/Roiling Vortex/Vexing Bauble)
- */
-export function computeThreeTierManaValues(
-  card: CastableCostInput,
-  opts?: { situationalMinColoredMana?: number },
-): ThreeTierManaValues {
-  const rawFaces = card.faceData ?? card.faces ?? [];
-  const frontCost = rawFaces[0]?.manaCost ?? card.manaCost ?? null;
-  const fullText =
-    rawFaces.map((f) => stripManaReminder(f.oracleText ?? "")).join("\n") ||
-    stripManaReminder(card.oracleText ?? "");
-
-  // --- Tier 1: Non-stack Card Rules MV (CR 709.4 / 715.4 / 712.8a) ---
-  let rulesManaValue = Math.max(0, card.manaValue);
-  if (card.layout === "split" && rawFaces.length >= 2) {
-    const faceSum = rawFaces.reduce((s, f) => s + computeManaCostMv(f.manaCost), 0);
-    rulesManaValue = Math.max(rulesManaValue, faceSum);
-  } else if (card.layout === "adventure" && rawFaces.length >= 2 && rawFaces[0]?.manaCost) {
-    // CR 715.4: In every zone except the stack, an adventurer card has only its main (front) characteristics.
-    rulesManaValue = computeManaCostMv(rawFaces[0].manaCost);
-  } else if (card.layout === "modal_dfc" && rawFaces.length >= 2 && rawFaces[0]?.manaCost) {
-    // CR 712.8a: While not on the stack or battlefield, an MDFC has only its front face characteristics.
-    rulesManaValue = computeManaCostMv(rawFaces[0].manaCost);
-  }
-
-  // --- Tier 2: On-Stack Spell MV (CR 202.3 / 709.3b / 715.3 / 712.8f / 718.3b) ---
-  // Note: Cost reductions, Delve, Affinity, Impending (CR 702.176), Evoke, and free alt-costs DO NOT change spell stack MV!
-  let spellStackMin = rulesManaValue;
-  let spellStackMax = rulesManaValue;
-
-  if (card.layout === "split" && rawFaces.length >= 2) {
-    const castableMvs = rawFaces
-      .filter((f) => Boolean(f.manaCost))
-      .map((f) => computeManaCostMv(f.manaCost));
-    if (castableMvs.length > 0) {
-      spellStackMin = Math.min(...castableMvs);
-      const hasFuse = /\bfuse\b/i.test(fullText);
-      spellStackMax = hasFuse ? rulesManaValue : Math.max(...castableMvs);
-    }
-  } else if (card.layout === "adventure" && rawFaces.length >= 2) {
-    const faceMvs = rawFaces
-      .filter((f) => Boolean(f.manaCost))
-      .map((f) => computeManaCostMv(f.manaCost));
-    if (faceMvs.length > 0) {
-      spellStackMin = Math.min(...faceMvs);
-      spellStackMax = Math.max(...faceMvs);
-    }
-  } else if (card.layout === "modal_dfc" && rawFaces.length >= 2) {
-    const nonlandFaceMvs = rawFaces
-      .filter((f) => Boolean(f.manaCost) && !/\bLand\b/.test((f.typeLine ?? "").split("—")[0]))
-      .map((f) => computeManaCostMv(f.manaCost));
-    if (nonlandFaceMvs.length > 0) {
-      spellStackMin = Math.min(...nonlandFaceMvs);
-      spellStackMax = Math.max(...nonlandFaceMvs);
-    }
-  } else {
-    // CR 718.3b: Prototype is a unique alternative characteristic set that actually changes the spell's MV on the stack.
-    const protoMatch = /\bprototype\s+((?:\{[^}]+\})+)/i.exec(fullText);
-    if (protoMatch) {
-      const protoMv = computeManaCostMv(protoMatch[1]);
-      spellStackMin = Math.min(spellStackMin, protoMv);
-      spellStackMax = Math.max(spellStackMax, rulesManaValue);
-    }
-  }
-
-  // --- Tier 3: Actual Minimum Mana Spent Floor (CR 601.2f / 118) ---
-  const isFreeAltCost =
-    (frontCost ?? "").trim() === "{0}" ||
-    /^(?:\{[WUBRGC]\/P\})+$/i.test((frontCost ?? "").trim()) ||
-    /\byou\s+may\s+cast\s+this\s+spell\s+without\s+paying\s+its\s+mana\s+cost\b/i.test(fullText) ||
-    /\byou\s+may\s+(?:pay\s+(?:0|\{0\}|1\s+life)|exile\s+(?:a|an|one|two)\s+[a-z]+\s+cards?\s+from\s+your\s+hand|discard\s+[^.\n]+|sacrifice\s+[^.\n]+)\b[^.\n]*\brather\s+than\s+pay(?:ing)?\s+this\s+spell['’]s\s+mana\s+cost\b/i.test(
-      fullText,
-    );
-
-  let spentFloor = isFreeAltCost
-    ? 0
-    : Math.min(spellStackMin, getEffectiveCastableCost(card).manaValue);
-
-  const evokeMatch = /\bevoke\s+((?:\{[^}]+\})+)/i.exec(fullText);
-  if (evokeMatch) {
-    spentFloor = Math.min(spentFloor, computeManaCostMv(evokeMatch[1]));
-  }
-  const impendingMatch = /\bimpending\s+\d+\s*[—–-]\s*((?:\{[^}]+\})+)/i.exec(fullText);
-  if (impendingMatch) {
-    spentFloor = Math.min(spentFloor, computeManaCostMv(impendingMatch[1]));
-  }
-  if (typeof opts?.situationalMinColoredMana === "number") {
-    spentFloor = Math.min(spentFloor, Math.max(0, opts.situationalMinColoredMana));
-  }
-
-  return {
-    rulesManaValue: Math.max(0, rulesManaValue),
-    spellStackManaValue: Math.max(0, spellStackMin),
-    spellStackManaValueMax: Math.max(0, spellStackMax),
-    effectiveManaSpentFloor: Math.max(0, spentFloor),
-    canCastForZeroManaSpent: spentFloor === 0,
-  };
-}
-
-export type CurveDisplayCost = {
-  manaCost: string | null;
-  manaValue: number;
-  source: "front" | "split-cheapest-face";
-  impendingCost: string | null;
-};
-
-/**
- * Determine the rules-accurate curve & roster display cost/MV of a nonland spell:
- * - Split / Room cards (CR 709.3a): cheapest from-hand castable face (excluding Aftermath back halves).
- * - `{X}` spells (CR 202.3e): strictly preserve printed MV with X = 0 (never inflate Roster/Curve MV).
- * - Impending spells (CR 702.176a): preserve printed MV & cost while surfacing the Impending alternative cost separately.
- */
-export function getCurveDisplayCost(card: CastableCostInput): CurveDisplayCost {
-  const rawFaces = card.faceData ?? card.faces ?? [];
-  const frontCost = rawFaces[0]?.manaCost ?? card.manaCost ?? null;
-  const frontText = stripManaReminder(rawFaces[0]?.oracleText ?? card.oracleText ?? "");
-
-  const impendingMatch = /\bimpending\s+\d+\s*[—–-]\s*((?:\{[^}]+\})+)/i.exec(frontText);
-  const impendingCost = impendingMatch ? impendingMatch[1] : null;
-
-  if (card.layout === "split" && rawFaces.length >= 2) {
-    let minFaceMv = Number.POSITIVE_INFINITY;
-    let minFaceCost: string | null = null;
-    for (let idx = 0; idx < rawFaces.length; idx += 1) {
-      const face = rawFaces[idx];
-      if (!face.manaCost) continue;
-      if (idx > 0 && /^\s*Aftermath\b/i.test(face.oracleText ?? "")) continue;
-      const faceMv = computeManaCostMv(face.manaCost);
-      if (faceMv < minFaceMv) {
-        minFaceMv = faceMv;
-        minFaceCost = face.manaCost;
-      }
-    }
-    if (Number.isFinite(minFaceMv) && minFaceCost !== null) {
-      return {
-        manaCost: minFaceCost,
-        manaValue: Math.max(0, minFaceMv),
-        source: "split-cheapest-face",
-        impendingCost,
-      };
-    }
-  }
-
-  return {
-    manaCost: frontCost,
-    manaValue: Math.max(0, card.manaValue),
-    source: "front",
-    impendingCost,
-  };
 }
 
 export type ParsedManaPipOption = {
@@ -436,113 +150,30 @@ export function parseManaCostV2(cost: string | null): ParsedManaRequirements {
   return { demand, pipOptions: [...unique.values()], effectiveGeneric };
 }
 
-export type EntrySpeed = "untapped" | "always-tapped" | "conditional-tapped";
-
-export type LandEntryProfile = {
-  speed: EntrySpeed;
-  /** Expected probability that this land enters tapped in a 4-player 40-life Commander pod. */
-  tappedWeight: number;
-  isGate: boolean;
-};
+export type EntrySpeed = LandEntrySpeed;
+export type { LandEntryProfile };
 
 export function isFetchLand(card: SnapshotCard): boolean {
-  const text = card.faceData[0]?.oracleText ?? card.oracleText ?? "";
-  return (
-    /search your library for an? .*?(?:Plains|Island|Swamp|Mountain|Forest|basic land)/i.test(
-      text,
-    ) && card.producedMana.length === 0
-  );
+  return crIsFetchLandCard(card);
 }
 
 /**
- * Classify a land's INHERENT entry speed from the actual land face (handling MDFC back faces,
- * "reveal an", "enter tapped", sentence-scoped conditions, multiplayer Crowd Lands, and Shock/Bolt lands).
- * Untappers (e.g. Spelunking, Gond Gate) do NOT mutate inherent counts; they discount tapped weight probabilistically.
+ * Classify a land's INHERENT entry speed from the actual land face via CR 614.1d single source of truth.
  */
 export function classifyLandEntryProfile(card: SnapshotCard): LandEntryProfile {
-  const landFace = getLandFace(card);
-  const rawText = landFace?.oracleText ?? card.oracleText ?? "";
-  const typeLine = (landFace?.typeLine ?? card.typeLine).toLowerCase();
-  const isGate = /\bgate\b/.test(typeLine);
-
-  // Split into sentence-level clauses so an unrelated later sentence (e.g. Gateway Plaza's "sacrifice it unless you pay {1}")
-  // never falsely turns an unconditional tapped land into conditional-tapped.
-  const sentences = rawText
-    .split(/(?<=[.!?])\s+|\r?\n/)
-    .map((s) => s.trim().toLowerCase())
-    .filter(Boolean);
-
-  const tappedSentenceIndices: number[] = [];
-  for (let i = 0; i < sentences.length; i += 1) {
-    const s = sentences[i];
-    if (
-      /\benter(?:s)?(?:\s+the\s+battlefield)?\s+tapped\b/.test(s) ||
-      (isFetchLand(card) && /\bonto\s+the\s+battlefield\s+tapped\b/.test(s))
-    ) {
-      tappedSentenceIndices.push(i);
-    }
-  }
-
-  if (tappedSentenceIndices.length === 0) {
-    return { speed: "untapped", tappedWeight: 0, isGate };
-  }
-
-  // Combine the tapped sentence with an immediately preceding setup sentence ("if you don't"/"otherwise")
-  // or an immediately following conditional untap sentence (e.g. Fabled Passage: "Then if you control four or more lands, untap that land.").
-  const relevantClauses = tappedSentenceIndices
-    .map((idx) => {
-      const cur = sentences[idx];
-      const prev = idx > 0 && /^(?:if you don't|otherwise)\b/.test(cur) ? sentences[idx - 1] : "";
-      const next =
-        idx + 1 < sentences.length && /\buntap\s+that\s+land\b/.test(sentences[idx + 1])
-          ? sentences[idx + 1]
-          : "";
-      return `${prev} ${cur} ${next}`.trim();
-    })
-    .join(" ");
-
-  // Multiplayer Crowd / Battlebond lands ("unless you have two or more opponents") enter untapped in virtually all 4-player Commander turns.
-  if (/\btwo\s+or\s+more\s+opponents\b/.test(relevantClauses)) {
-    return { speed: "untapped", tappedWeight: 0, isGate };
-  }
-
-  // Shock / Bolt lands & Bolt MDFCs ("you may pay 2/3 life"): player-controlled untapped entry in 40-life Commander.
-  if (
-    /\byou\s+may\s+pay\s+\d+\s+life\b|\bunless\s+you\s+pay\s+\d+\s+life\b/.test(relevantClauses)
-  ) {
-    return { speed: "conditional-tapped", tappedWeight: 0.1, isGate };
-  }
-
-  // Check / Battle / Fast / Slow / Reveal (Snarl: "reveal a/an ...") / Untap-on-condition lands.
-  if (
-    /\bunless\b|\bif\s+you\s+control\b|\breveal\s+an?\b|\buntap\s+that\s+land\b/.test(
-      relevantClauses,
-    )
-  ) {
-    return { speed: "conditional-tapped", tappedWeight: 0.45, isGate };
-  }
-
-  return { speed: "always-tapped", tappedWeight: 1.0, isGate };
+  return crClassifyLandEntryProfile(card);
 }
 
 export function isAlwaysTappedLandCard(card: SnapshotCard): boolean {
-  if (!isFrontLand(card) && !isMdfcBackLand(card)) return false;
-  return classifyLandEntryProfile(card).speed === "always-tapped";
+  return crIsAlwaysTappedLand(card);
 }
-
-const UTILITY_TAPPED_LAND_RX =
-  /\bsurveil\b|\bchannel\b|\bcycling\b|\bdraw a card\b|\bexile target .*?graveyard|\bexile all cards from .*?graveyard|\breturn target .*? from your graveyard|\bsearch your library for a (?:card|creature|artifact|enchantment|instant|sorcery)|\bscry [1-9]\b|\bmill\b|\bcreate a .*?token|\bventure into the dungeon\b|\bproliferate\b/i;
 
 /**
  * Identify always-tapped lands that intentionally trade entry tempo for real functional utility
- * (MDFC spell-lands, Surveil lands, Channel/Cycling utility lands, graveyard hate/recursion/draw lands)
- * so report tuning highlights and Assistant goalActionCatalog never lump them with vanilla taplands.
+ * via CR 602/605/614 structural exclusion (zero brittle keyword allowlists).
  */
 export function isUtilityAlwaysTappedLandCard(card: SnapshotCard): boolean {
-  if (!isAlwaysTappedLandCard(card)) return false;
-  if (isMdfcBackLand(card)) return true;
-  const text = card.faceData[0]?.oracleText ?? card.oracleText ?? "";
-  return UTILITY_TAPPED_LAND_RX.test(text);
+  return crIsUtilityAlwaysTappedLand(card);
 }
 
 export type FetchableLandTarget = {

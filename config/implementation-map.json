@@ -3763,6 +3763,96 @@
       "moduleId": "workflow",
       "role": "implementation",
       "placement": "shared-original"
+    },
+    {
+      "path": "src/modules/data-foundation/cr-rules/cr-text-utils.ts",
+      "moduleId": "data",
+      "role": "implementation",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/data-foundation/cr-rules/cr-903-commander.ts",
+      "moduleId": "data",
+      "role": "implementation",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/data-foundation/cr-rules/cr-205-types.ts",
+      "moduleId": "data",
+      "role": "implementation",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/data-foundation/cr-rules/cr-709-712-715-multiface.ts",
+      "moduleId": "data",
+      "role": "implementation",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/data-foundation/cr-rules/cr-mechanics-registry.ts",
+      "moduleId": "data",
+      "role": "implementation",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/data-foundation/cr-rules/cr-602-614-abilities.ts",
+      "moduleId": "data",
+      "role": "implementation",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/data-foundation/cr-rules/cr-107-118-costs.ts",
+      "moduleId": "data",
+      "role": "implementation",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/data-foundation/cr-rules/profile.ts",
+      "moduleId": "data",
+      "role": "implementation",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/data-foundation/cr-rules/index.ts",
+      "moduleId": "data",
+      "role": "implementation",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/data-foundation/cr-rules/__tests__/cr-903-commander.test.ts",
+      "moduleId": "data",
+      "role": "test",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/data-foundation/cr-rules/__tests__/cr-205-types.test.ts",
+      "moduleId": "data",
+      "role": "test",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/data-foundation/cr-rules/__tests__/cr-602-614-abilities.test.ts",
+      "moduleId": "data",
+      "role": "test",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/data-foundation/cr-rules/__tests__/cr-mechanics-registry.test.ts",
+      "moduleId": "data",
+      "role": "test",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/data-foundation/cr-rules/__tests__/cr-107-118-costs.test.ts",
+      "moduleId": "data",
+      "role": "test",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/data-foundation/cr-rules/__tests__/cr-709-712-715-multiface.test.ts",
+      "moduleId": "data",
+      "role": "test",
+      "placement": "module-owned"
     }
   ]
 }

@@ -1,4 +1,5 @@
 import { hypergeometricAtLeast } from "@/lib/tier0/mana";
+import { analyzeCardFaces } from "@/modules/data-foundation/cr-rules";
 import type { RoleAwareBasicHandoff as BasicAnalysisHandoffV7 } from "../01-basic-analysis/basic-v2";
 import { getCurveDisplayCost, isAlwaysTappedLandCard } from "../01-basic-analysis/mana-v2";
 import type { AdvancedAnalysisHandoffV4 } from "../02-advanced-analysis/workflow-v2";
@@ -654,13 +655,8 @@ export function buildOpeningHandProfile(params: {
   let earlyOnlyCopies = 0;
   let bothLandAndEarlyCopies = 0;
   for (const card of basic.snapshot.mainboard) {
-    const frontType = card.faceData[0]?.typeLine ?? card.typeLine;
-    const isFrontLand = /\bLand\b/.test(frontType.split("—")[0]);
-    const isMdfcBackLand =
-      card.layout === "modal_dfc" &&
-      card.faceData.length >= 2 &&
-      /\bLand\b/.test((card.faceData[1]?.typeLine ?? "").split("—")[0]);
-    const isLandSource = isFrontLand || isMdfcBackLand;
+    const faceAnalysis = analyzeCardFaces(card);
+    const isLandSource = faceAnalysis.frontIsLand || faceAnalysis.isMdfcBackLand;
     const isEarly = earlyPlayOracleSet.has(card.oracleId);
     if (isLandSource && isEarly) bothLandAndEarlyCopies += card.quantity;
     else if (isLandSource) landOnlyCopies += card.quantity;

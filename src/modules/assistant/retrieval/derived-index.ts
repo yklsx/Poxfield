@@ -1,6 +1,10 @@
 import fs from "node:fs";
 import path from "node:path";
 import Database from "better-sqlite3";
+import {
+  isAlwaysTappedLand,
+  isUtilityAlwaysTappedLand,
+} from "@/modules/data-foundation/cr-rules";
 import { sha256HexUtf8 } from "@/modules/deck-analysis/01-basic-analysis/analysis-deck-key";
 import { cardDatasetVersion } from "@/modules/data-foundation/scryfall-card-data";
 import type { AssistantRoleFilterTag } from "../contracts";
@@ -17,35 +21,25 @@ type IndexSourceCardRow = {
   cmc: number;
 };
 
-export function isCardAlwaysTappedLand(typeLine: string, oracleText: string): boolean {
-  const frontType = typeLine.split("//")[0] ?? typeLine;
-  if (!/\bLand\b/.test(frontType.split("—")[0] ?? frontType)) return false;
-  const text = oracleText.toLowerCase();
-  if (!/enters(?: the battlefield)? tapped/.test(text)) return false;
-  // Exclude conditional untap lands ("unless", "as it enters, you may pay", "if you control")
-  if (/(?:unless|you may pay|if you control|if you have|as long as)/.test(text)) return false;
-  return true;
+export function isCardAlwaysTappedLand(
+  typeLine: string,
+  oracleText: string,
+  producedMana?: readonly string[],
+): boolean {
+  return isAlwaysTappedLand({ typeLine, oracleText, producedMana });
 }
 
 /**
  * Identify lands that enter tapped intentionally because they provide real functional utility
- * (Surveil, Channel, Cycling, MDFC spell front/back, graveyard hate, recursion, draw, or tutoring),
- * so Assistant does not naively lump them with vanilla Guildgates/taplands.
+ * via the CR 602/605/614 structural exclusion layer (single source of truth).
  */
-export function isCardUtilityTappedLand(typeLine: string, oracleText: string): boolean {
-  const frontType = typeLine.split("//")[0] ?? typeLine;
-  const isDoubleFaced = typeLine.includes("//");
-  if (!/\bLand\b/.test(frontType.split("—")[0] ?? frontType) && !isDoubleFaced) return false;
-  const text = oracleText.toLowerCase();
-  if (isDoubleFaced && /\bLand\b/i.test(typeLine)) return true;
-  if (
-    /\bsurveil\b|\bchannel\b|\bcycling\b|\bdraw a card\b|\bexile target .*?graveyard|\bexile all cards from .*?graveyard|\breturn target .*? from your graveyard|\bsearch your library for a (?:card|creature|artifact|enchantment|instant|sorcery)|\bscry [1-9]\b|\bmill\b|\bcreate a .*?token|\bventure into the dungeon\b|\bproliferate\b/.test(
-      text,
-    )
-  ) {
-    return true;
-  }
-  return false;
+export function isCardUtilityTappedLand(
+  typeLine: string,
+  oracleText: string,
+  keywords?: readonly string[],
+  producedMana?: readonly string[],
+): boolean {
+  return isUtilityAlwaysTappedLand({ typeLine, oracleText, keywords, producedMana });
 }
 
 /**
@@ -66,10 +60,13 @@ export function classifyDeterministicRoleTags(row: {
   const fullType = row.typeLine.toLowerCase();
 
   if (isLand) {
-    if (!isCardAlwaysTappedLand(row.typeLine, row.oracleText)) {
+    if (!isCardAlwaysTappedLand(row.typeLine, row.oracleText, row.producedMana)) {
       tags.add("untapped-land");
     }
-    if (isCardUtilityTappedLand(row.typeLine, row.oracleText) || /\bchannel\b|\bsurveil\b/.test(text)) {
+    if (
+      isCardUtilityTappedLand(row.typeLine, row.oracleText, row.keywords, row.producedMana) ||
+      /\bchannel\b|\bsurveil\b/.test(text)
+    ) {
       tags.add("modal-utility-land");
     }
     const coloredMana = row.producedMana.filter((c) => ["W", "U", "B", "R", "G"].includes(c));

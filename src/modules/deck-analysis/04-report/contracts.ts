@@ -1079,6 +1079,9 @@ export const assistantRosterCardSchema = z.strictObject({
   colorIdentity: z.array(identityColorEnum),
   isLand: z.boolean(),
   isAlwaysTappedLand: z.boolean(),
+  landTempoClass: z
+    .enum(["untapped", "conditional-tapped", "vanilla-tapped", "utility-tapped", "synergy-tapped"])
+    .optional(),
   roles: z.array(
     z.enum(["draw-selection", "tutor", "recursion", "mana-acceleration", "interaction"]),
   ),

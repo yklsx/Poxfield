@@ -1,10 +1,11 @@
 import { createWorkflowContentHash as hash } from "@/lib/workflow/content-hash";
 import type { NodeManifest } from "@/lib/workflow/contracts";
-import type { RoleAwareBasicHandoff as BasicAnalysisHandoffV7 } from "../01-basic-analysis/basic-v2";
 import {
-  isAlwaysTappedLandCard,
-  isUtilityAlwaysTappedLandCard,
-} from "../01-basic-analysis/mana-v2";
+  classifyLandTempoRole,
+  detectActiveLandSubtypeThemes,
+  isAlwaysTappedLand,
+} from "@/modules/data-foundation/cr-rules";
+import type { RoleAwareBasicHandoff as BasicAnalysisHandoffV7 } from "../01-basic-analysis/basic-v2";
 import type { AdvancedAnalysisHandoffAny } from "../02-advanced-analysis/workflow-v2";
 import type { ReviewEvaluationHandoff } from "../03-review-and-evaluation/contracts";
 import { isFreeAlternativeCostCard } from "../03-review-and-evaluation/evaluation/feature-aggregate-v2";
@@ -505,6 +506,14 @@ export function buildAssistantAnalysisPackV2(params: {
 
   // Build full 100-card roster (strictly zero card scores!).
   const factByOracle = new Map(basic.cardFacts.map((f) => [f.oracleId, f]));
+  const landThemes = detectActiveLandSubtypeThemes(basic.cardFacts, synergyGroups);
+  const focusedSynergyMemberOracles = new Set<string>();
+  for (const grp of synergyGroups) {
+    if (grp.specificity === "focused") {
+      for (const m of grp.memberCards) focusedSynergyMemberOracles.add(m.oracleId);
+    }
+  }
+
   const deckRoster: AssistantRosterCard[] = [
     ...basic.snapshot.commanders,
     ...basic.snapshot.mainboard,
@@ -513,7 +522,13 @@ export function buildAssistantAnalysisPackV2(params: {
       const fact = factByOracle.get(card.oracleId);
       const frontType = card.faceData[0]?.typeLine ?? card.typeLine;
       const isLand = /\bLand\b/.test(frontType.split("—")[0]);
-      const isAlwaysTappedLand = isAlwaysTappedLandCard(card);
+      const isAlwaysTapped = isAlwaysTappedLand(card);
+      const landTempoClass = isLand || isAlwaysTapped
+        ? classifyLandTempoRole(card, {
+            deckThemes: landThemes,
+            isFocusedSynergyFuel: focusedSynergyMemberOracles.has(card.oracleId),
+          })
+        : undefined;
       const colors = COLOR_ORDER.filter((c) => card.colorIdentity.includes(c));
       return assistantRosterCardSchema.parse({
         oracleId: card.oracleId,
@@ -525,7 +540,8 @@ export function buildAssistantAnalysisPackV2(params: {
         typeLine: card.typeLine,
         colorIdentity: colors,
         isLand,
-        isAlwaysTappedLand,
+        isAlwaysTappedLand: isAlwaysTapped,
+        ...(landTempoClass ? { landTempoClass } : {}),
         roles: [...(rolesByOracle.get(card.oracleId) ?? [])].sort(),
         ...(fineRolesByOracle.has(card.oracleId)
           ? { fineRoles: [...(fineRolesByOracle.get(card.oracleId) ?? [])].sort() }
@@ -622,32 +638,13 @@ export function buildAssistantAnalysisPackV2(params: {
     ),
   ].slice(0, policy.maxGoalTargetsPerCategory);
 
-  // Structural swap candidates: non-utility always-tapped lands (excluding Surveil/utility tapped lands,
-  // Gates in dedicated Gate decks, and focused synergy-group fuel lands) and high-MV mainboard nonlands
+  // Structural swap candidates: strictly vanilla always-tapped lands (excluding utility-tapped lands,
+  // CR 205.3i land-subtype theme lands, and focused synergy-group fuel lands) and high-MV mainboard nonlands
   // (excluding free alternative-cost / 0-mana cycling cards) with no confirmed combo, plan anchor, synergy hub, or role.
   const structuralSwapCandidates: AssistantGoalTarget[] = [];
-  const mainSnapshotByOracle = new Map(basic.snapshot.mainboard.map((c) => [c.oracleId, c]));
-  const gateLandCount = basic.cardFacts
-    .filter(
-      (f) =>
-        f.faces[0]?.cardTypes.includes("Land") && (f.faces[0]?.subtypes ?? []).includes("Gate"),
-    )
-    .reduce((sum, f) => sum + f.quantity, 0);
-  const focusedSynergyMemberOracles = new Set<string>();
-  for (const grp of synergyGroups) {
-    if (grp.specificity === "focused") {
-      for (const m of grp.memberCards) focusedSynergyMemberOracles.add(m.oracleId);
-    }
-  }
-  const vanillaAlwaysTappedLands = deckRoster.filter((c) => {
-    if (c.zone !== "main" || !c.isAlwaysTappedLand) return false;
-    const snapCard = mainSnapshotByOracle.get(c.oracleId);
-    if (snapCard && isUtilityAlwaysTappedLandCard(snapCard)) return false;
-    if (focusedSynergyMemberOracles.has(c.oracleId)) return false;
-    const fact = factByOracle.get(c.oracleId);
-    if (gateLandCount >= 6 && (fact?.faces[0]?.subtypes ?? []).includes("Gate")) return false;
-    return true;
-  });
+  const vanillaAlwaysTappedLands = deckRoster.filter(
+    (c) => c.zone === "main" && c.landTempoClass === "vanilla-tapped",
+  );
   if (vanillaAlwaysTappedLands.length > 0) {
     structuralSwapCandidates.push(
       assistantGoalTargetSchema.parse({

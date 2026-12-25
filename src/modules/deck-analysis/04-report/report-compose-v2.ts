@@ -1,7 +1,11 @@
 import { createWorkflowContentHash as hash } from "@/lib/workflow/content-hash";
 import type { NodeManifest } from "@/lib/workflow/contracts";
+import {
+  classifyLandTempoRole,
+  detectActiveLandSubtypeThemes,
+  isProtectedThemeLand,
+} from "@/modules/data-foundation/cr-rules";
 import type { RoleAwareBasicHandoff as BasicAnalysisHandoffV7 } from "../01-basic-analysis/basic-v2";
-import { isUtilityAlwaysTappedLandCard } from "../01-basic-analysis/mana-v2";
 import type {
   AdvancedAnalysisHandoffV4,
   AdvancedAnalysisHandoffAny,
@@ -684,41 +688,54 @@ export function composePlayerReportV2(params: {
   const snapshotByOracle = new Map(
     [...basic.snapshot.commanders, ...basic.snapshot.mainboard].map((c) => [c.oracleId, c]),
   );
-  const gateLandCount = basic.cardFacts
-    .filter(
-      (f) =>
-        f.faces[0]?.cardTypes.includes("Land") && (f.faces[0]?.subtypes ?? []).includes("Gate"),
-    )
-    .reduce((sum, f) => sum + f.quantity, 0);
-  const isDedicatedGateDeckWithUntappers =
-    gateLandCount >= 9 && manaBaseAnalysis.landSummary.entryUntappers.length > 0;
+  const landThemes = detectActiveLandSubtypeThemes(basic.cardFacts);
+  const primaryLandTheme = landThemes.activeThemes[0];
+  const isDedicatedLandThemeWithUntappers =
+    Boolean(primaryLandTheme && primaryLandTheme.landCount >= 6) &&
+    manaBaseAnalysis.landSummary.entryUntappers.length > 0;
   if (manaBaseAnalysis.landSummary.alwaysTappedLandCards.length >= 3) {
-    if (isDedicatedGateDeckWithUntappers) {
+    if (isDedicatedLandThemeWithUntappers && primaryLandTheme) {
+      const themeLabel = primaryLandTheme.subtype;
       tuningHighlights.push({
         goal: "preserve-theme",
-        title: `Protect land/Gate entry untappers (${manaBaseAnalysis.landSummary.entryUntappers.map((u) => u.name).join(", ")})`,
-        detail: `This Gate mana base runs ${gateLandCount} Gates (${manaBaseAnalysis.landSummary.alwaysTappedLands} always-tapped); prioritize finding ${manaBaseAnalysis.landSummary.entryUntappers.map((u) => u.name).join(" / ")} early rather than cutting core Gate payoffs.`,
+        title: `Protect land/${themeLabel} entry untappers (${manaBaseAnalysis.landSummary.entryUntappers.map((u) => u.name).join(", ")})`,
+        detail: `This ${themeLabel} mana base runs ${primaryLandTheme.landCount} ${themeLabel}s (${manaBaseAnalysis.landSummary.alwaysTappedLands} always-tapped); prioritize finding ${manaBaseAnalysis.landSummary.entryUntappers.map((u) => u.name).join(" / ")} early rather than cutting core ${themeLabel} payoffs.`,
         cards: manaBaseAnalysis.landSummary.entryUntappers.slice(0, 6),
       });
     } else {
-      const utilityAlwaysTappedCards = manaBaseAnalysis.landSummary.alwaysTappedLandCards.filter(
-        (c) => {
-          const snap = snapshotByOracle.get(c.oracleId);
-          return Boolean(snap && isUtilityAlwaysTappedLandCard(snap));
-        },
-      );
-      const vanillaAlwaysTappedCards = manaBaseAnalysis.landSummary.alwaysTappedLandCards.filter(
-        (c) => {
-          const snap = snapshotByOracle.get(c.oracleId);
-          return !snap || !isUtilityAlwaysTappedLandCard(snap);
-        },
-      );
+      const utilityAlwaysTappedCards: typeof manaBaseAnalysis.landSummary.alwaysTappedLandCards =
+        [];
+      const synergyAlwaysTappedCards: typeof manaBaseAnalysis.landSummary.alwaysTappedLandCards =
+        [];
+      const vanillaAlwaysTappedCards: typeof manaBaseAnalysis.landSummary.alwaysTappedLandCards =
+        [];
+      for (const c of manaBaseAnalysis.landSummary.alwaysTappedLandCards) {
+        const snap = snapshotByOracle.get(c.oracleId);
+        const fact = factByOracle.get(c.oracleId);
+        const role = snap
+          ? classifyLandTempoRole(snap, {
+              deckThemes: landThemes,
+              isFocusedSynergyFuel: fact ? isProtectedThemeLand(fact, landThemes) : false,
+            })
+          : "vanilla-tapped";
+        if (role === "utility-tapped") utilityAlwaysTappedCards.push(c);
+        else if (role === "synergy-tapped") synergyAlwaysTappedCards.push(c);
+        else vanillaAlwaysTappedCards.push(c);
+      }
       if (vanillaAlwaysTappedCards.length >= 3) {
         tuningHighlights.push({
           goal: "mana-tempo",
           title: `Trim ${vanillaAlwaysTappedCards.length} non-utility always-tapped lands to speed up curve`,
           detail: `${vanillaAlwaysTappedCards.length} non-utility always-tapped land(s) (${manaBaseAnalysis.landSummary.alwaysTappedLands} total always-tapped, ${((manaBaseAnalysis.landSummary.alwaysTappedLands / Math.max(1, manaBaseAnalysis.landSummary.totalLandSources)) * 100).toFixed(1)}% of the mana base) slow early curve deployment without adding spell or engine utility.`,
           cards: vanillaAlwaysTappedCards.slice(0, 6),
+        });
+      }
+      if (synergyAlwaysTappedCards.length >= 3 && primaryLandTheme) {
+        tuningHighlights.push({
+          goal: "preserve-theme",
+          title: `Protect ${synergyAlwaysTappedCards.length} theme-synergy tapped ${primaryLandTheme.subtype} lands`,
+          detail: `These tapped lands support the deck's active ${primaryLandTheme.subtype} theme (${primaryLandTheme.landCount} lands${primaryLandTheme.supportedByUniversalOverlay ? " + universal land-type overlay" : ""}); consider entry untappers rather than replacing core theme lands.`,
+          cards: synergyAlwaysTappedCards.slice(0, 6),
         });
       }
       if (utilityAlwaysTappedCards.length >= 3) {

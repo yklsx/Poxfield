@@ -1,4 +1,10 @@
 import type Database from "better-sqlite3";
+import {
+  classifyLandTempoRole,
+  detectActiveLandSubtypeThemes,
+  hasAltCostOrCyclingMode,
+  isProtectedThemeLand,
+} from "@/modules/data-foundation/cr-rules";
 import type {
   AssistantAnalysisPack,
   PlayerAnalysisReportV2,
@@ -16,7 +22,6 @@ import {
   queryDeckTopOracleTags,
   type DeckSearchAffinity,
 } from "./retrieval/card-search-tool";
-import { isCardUtilityTappedLand } from "./retrieval/derived-index";
 import type { ShortRefEntry } from "./rich-text";
 
 export type DeckCardFunctionalTag =
@@ -55,6 +60,7 @@ type LocalCardHydrationRow = {
   cmc: number;
   type_line: string;
   oracle_text: string | null;
+  keywords?: string | null;
   price_usd: string | null;
   produced_mana: string | null;
 };
@@ -209,12 +215,24 @@ export function computeDeckCardFunctionalTags(
   ]);
   for (const card of pack.deckRoster) {
     const local = localByOracle.get(card.oracleId);
-    const oracleText = (local?.oracle_text ?? "").toLowerCase();
+    let parsedKeywords: string[] = [];
+    if (local?.keywords) {
+      try {
+        const val = JSON.parse(local.keywords);
+        if (Array.isArray(val)) parsedKeywords = val;
+      } catch {
+        parsedKeywords = [];
+      }
+    }
     if (
       freeAltSet.has(card.oracleId) ||
-      /\bcycling\b|\bevoke\b|\bchannel\b|\bdelve\b|\bconvoke\b|rather than pay this spell's mana cost/.test(
-        oracleText,
-      )
+      hasAltCostOrCyclingMode({
+        typeLine: local?.type_line ?? card.typeLine,
+        manaCost: card.manaCost,
+        manaValue: card.manaValue,
+        oracleText: local?.oracle_text ?? "",
+        keywords: parsedKeywords,
+      })
     ) {
       addTag(card.oracleId, "[ALT-COST/CYCLING]");
       freeAltSet.add(card.oracleId);
@@ -238,10 +256,36 @@ export function computeDeckCardFunctionalTags(
   const hasGraveyardAffinity = deckHasGraveyardOrEngineFuelAffinity(pack, report);
   let hasNonUtilityAlwaysTappedLands = false;
 
+  // Detect active CR 205.3i land subtype themes (Gate, Desert, Cave, Locus, Urza's, Snow, Omo overlay, etc.)
+  // so historical packs lacking `landTempoClass` still protect theme lands consistently.
+  const deckLandThemes = detectActiveLandSubtypeThemes(
+    pack.deckRoster.map((c) => {
+      const local = localByOracle.get(c.oracleId);
+      return {
+        oracleId: c.oracleId,
+        name: c.name,
+        quantity: c.quantity,
+        zone: c.zone,
+        typeLine: local?.type_line ?? c.typeLine,
+        oracleText: local?.oracle_text ?? "",
+      };
+    }),
+    pack.retainedMechanisms.synergyGroups,
+  );
+
   for (const card of pack.deckRoster) {
     const local = localByOracle.get(card.oracleId);
     const oracleText = (local?.oracle_text ?? "").toLowerCase();
     const typeLine = local?.type_line ?? card.typeLine;
+    let parsedKeywords: string[] = [];
+    if (local?.keywords) {
+      try {
+        const val = JSON.parse(local.keywords);
+        if (Array.isArray(val)) parsedKeywords = val;
+      } catch {
+        parsedKeywords = [];
+      }
+    }
 
     if (card.confirmedComboRouteIds.length > 0) {
       addTag(card.oracleId, "[COMBO-CORE]");
@@ -265,16 +309,32 @@ export function computeDeckCardFunctionalTags(
       addTag(card.oracleId, "[LOOP-PIECE]");
     }
 
-    // Functional utility lands (Surveil, Channel, Cycling, MDFC, Graveyard hate, etc.)
-    // or synergy-group engine-fuel lands (e.g., Gates in a Nine-Fingers Keene deck)
+    // Functional utility lands & theme-synergy lands via CR 602/605/614 + CR 205.3i single source of truth
     if (card.isAlwaysTappedLand) {
-      const isUtility = isCardUtilityTappedLand(typeLine, local?.oracle_text ?? "");
       const isEngineFuelLand = tagSets.get(card.oracleId)?.has("[ENGINE-FUEL]") ?? false;
-      if (isUtility) {
+      const tempoRole =
+        card.landTempoClass ??
+        classifyLandTempoRole(
+          {
+            typeLine,
+            oracleText: local?.oracle_text ?? "",
+            keywords: parsedKeywords,
+          },
+          {
+            deckThemes: deckLandThemes,
+            isFocusedSynergyFuel: isEngineFuelLand,
+          },
+        );
+      if (tempoRole === "utility-tapped") {
         addTag(card.oracleId, "[TAPPED-UTILITY]");
         if (hasGraveyardAffinity && /\bsurveil\b|\bmill\b|\bdiscard\b|\bcycling\b/.test(oracleText)) {
           addTag(card.oracleId, "[ENGINE-FUEL]");
         }
+      } else if (
+        tempoRole === "synergy-tapped" ||
+        isProtectedThemeLand({ typeLine, oracleText: local?.oracle_text ?? "" }, deckLandThemes)
+      ) {
+        addTag(card.oracleId, "[ENGINE-FUEL]");
       } else if (card.zone === "main" && !isEngineFuelLand) {
         hasNonUtilityAlwaysTappedLands = true;
       }
@@ -434,7 +494,7 @@ export function buildCompactAssistantContext(input: {
     allOracleIds.length > 0
       ? (db
           .prepare(
-            `SELECT oracle_id, name, cmc, type_line, oracle_text, price_usd, produced_mana FROM cards WHERE oracle_id IN (${placeholders})`,
+            `SELECT oracle_id, name, cmc, type_line, oracle_text, keywords, price_usd, produced_mana FROM cards WHERE oracle_id IN (${placeholders})`,
           )
           .all(...allOracleIds) as LocalCardHydrationRow[])
       : [];

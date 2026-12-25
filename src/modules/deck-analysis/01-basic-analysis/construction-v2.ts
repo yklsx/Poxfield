@@ -9,6 +9,24 @@ import {
   type ResolvedDeckCard,
   type ResolvedDeckDraft,
 } from "@/lib/workflow/contracts";
+import {
+  BASIC_LAND_SUBTYPES,
+  analyzeCardFaces,
+  extractPartnerVariant,
+  extractPartnerWithName,
+  getCommanderCopyLimit,
+  hasChangeling,
+  hasCompanionAbility,
+  hasSubtypeInTypeLine,
+  isCommanderEligible,
+  isExactTimeLordDoctor,
+  isLegendaryBackground,
+  isValidCommanderPair,
+  stripQuotedText,
+  stripReminderText,
+} from "@/modules/data-foundation/cr-rules";
+
+export { stripReminderText };
 
 export const I03_DECK_VALIDATE_V2_MANIFEST: NodeManifest = {
   nodeId: "I-03",
@@ -103,61 +121,7 @@ const SHAREABLE_NONLAND_TYPES = [
   "Planeswalker",
   "Sorcery",
 ] as const;
-const BASIC_LAND_SUBTYPES = ["Plains", "Island", "Swamp", "Mountain", "Forest"] as const;
 const KAHEERA_SUBTYPES = ["Cat", "Elemental", "Nightmare", "Dinosaur", "Beast"] as const;
-
-const ONES_WORDS: Readonly<Record<string, number>> = {
-  one: 1,
-  two: 2,
-  three: 3,
-  four: 4,
-  five: 5,
-  six: 6,
-  seven: 7,
-  eight: 8,
-  nine: 9,
-  ten: 10,
-  eleven: 11,
-  twelve: 12,
-  thirteen: 13,
-  fourteen: 14,
-  fifteen: 15,
-  sixteen: 16,
-  seventeen: 17,
-  eighteen: 18,
-  nineteen: 19,
-};
-
-const TENS_WORDS: Readonly<Record<string, number>> = {
-  twenty: 20,
-  thirty: 30,
-  forty: 40,
-  fifty: 50,
-  sixty: 60,
-  seventy: 70,
-  eighty: 80,
-  ninety: 90,
-};
-
-function parsePositiveIntegerToken(raw: string): number | null {
-  const token = raw.trim().toLowerCase();
-  if (/^\d+$/.test(token)) {
-    const parsed = Number(token);
-    return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : null;
-  }
-  if (token in ONES_WORDS) return ONES_WORDS[token];
-  if (token in TENS_WORDS) return TENS_WORDS[token];
-  const parts = token.split(/[-\s]+/).filter(Boolean);
-  if (
-    parts.length === 2 &&
-    parts[0] in TENS_WORDS &&
-    parts[1] in ONES_WORDS &&
-    ONES_WORDS[parts[1]] < 10
-  ) {
-    return TENS_WORDS[parts[0]] + ONES_WORDS[parts[1]];
-  }
-  return null;
-}
 
 function fail(code: string, message: string, policyVersion?: string, cardOracleId?: string): never {
   throw new NodeExecutionError({
@@ -225,21 +189,6 @@ function validatePolicy(policy: CommanderPolicy, evaluatedAt: string): void {
   }
 }
 
-/** Remove parenthetical reminder text cleanly (including nested parens). */
-export function stripReminderText(text: string): string {
-  let result = text;
-  let prev = "";
-  while (result !== prev) {
-    prev = result;
-    result = result.replace(/\([^()]*\)/g, " ");
-  }
-  return result;
-}
-
-function stripQuotedText(text: string): string {
-  return text.replace(/"[^"\n]*"/g, '""').replace(/“[^”\n]*”/g, '""');
-}
-
 function getFrontFace(
   card: Pick<ResolvedDeckCard, "name" | "typeLine" | "oracleText"> &
     Partial<Pick<ResolvedDeckCard, "faceData" | "power" | "toughness" | "loyalty" | "manaCost">>,
@@ -269,231 +218,59 @@ function frontOracleLines(
     .filter((line) => line.length > 0);
 }
 
-function hasExactKeyword(card: Pick<ResolvedDeckCard, "keywords">, keyword: string): boolean {
-  const lower = keyword.toLowerCase();
-  return card.keywords.some((value) => value.toLowerCase() === lower);
-}
-
-function hasFrontSubtype(typeLine: string, subtype: string): boolean {
-  const parts = typeLine.split("—");
-  if (parts.length < 2) return false;
-  const subSection = parts.slice(1).join(" ");
-  return new RegExp(`\\b${subtype.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`, "i").test(
-    subSection,
-  );
-}
-
 /**
  * Determine the maximum allowed physical copies of a card in a Commander deck.
- * Inspects front-face Basic supertype and reminder-stripped front-face deckbuilding text,
- * supporting unlimited exceptions (`Infinity`) and capped exceptions (e.g. Seven Dwarves = 7, Nazgûl = 9).
+ * Delegates to the single CR 903 / 101.1 source of truth (`getCommanderCopyLimit`).
  */
 export function copyLimitForCard(
   card: Pick<ResolvedDeckCard, "typeLine" | "oracleText"> &
     Partial<Pick<ResolvedDeckCard, "name" | "faceData">>,
 ): number {
-  const front = getFrontFace({ name: card.name ?? "", ...card });
-  if (/\bBasic\b/i.test(front.typeLine)) return Number.POSITIVE_INFINITY;
-  const text = stripReminderText(front.oracleText ?? card.oracleText ?? "");
-  if (/A deck can have any number of cards named/i.test(text)) return Number.POSITIVE_INFINITY;
-  const capped = /A deck can have up to ([a-z0-9-]+(?:\s+[a-z]+)?) cards named/i.exec(text);
-  if (capped) {
-    const parsed = parsePositiveIntegerToken(capped[1]);
-    if (parsed !== null) return parsed;
-  }
-  return 1;
+  return getCommanderCopyLimit(card);
 }
 
-/**
- * Extract exact "Partner with <Name>" from front-face reminder-stripped text.
- * Preserves internal punctuation (e.g. commas, apostrophes, honorific periods) while stripping
- * trailing sentence periods and inline reminder text.
- */
+/** Extract exact "Partner with <Name>" via CR 903 single source of truth. */
 export function partnerWithNameV2(
   card: Pick<ResolvedDeckCard, "oracleText"> &
     Partial<Pick<ResolvedDeckCard, "name" | "typeLine" | "faceData">>,
 ): string | null {
-  const raw = card.faceData?.[0]?.oracleText ?? card.oracleText ?? "";
-  const lines = stripReminderText(raw)
-    .split(/\r?\n/)
-    .map((line) => stripQuotedText(line).trim())
-    .filter(Boolean);
-  for (const line of lines) {
-    const match = /\bPartner with\s+([^\n—;()]+)/i.exec(line);
-    if (match?.[1]) {
-      const cleaned = match[1].trim().replace(/\.+$/, "").trim();
-      if (cleaned.length > 0) return cleaned;
-    }
-  }
-  return null;
+  return extractPartnerWithName(card);
 }
 
-/**
- * Extract typed Partner variant label (CR 702.124f), e.g. "Partner—Character select",
- * "Partner — Survivors", "Partner—Father & son". Returns normalized lowercase label or null.
- */
+/** Extract typed Partner variant label (CR 702.124f) via CR 903 single source of truth. */
 export function partnerVariantV2(
   card: Pick<ResolvedDeckCard, "oracleText"> &
     Partial<Pick<ResolvedDeckCard, "name" | "typeLine" | "faceData">>,
 ): string | null {
-  const raw = card.faceData?.[0]?.oracleText ?? card.oracleText ?? "";
-  const lines = stripReminderText(raw)
-    .split(/\r?\n/)
-    .map((line) => stripQuotedText(line).trim())
-    .filter(Boolean);
-  for (const line of lines) {
-    const match = /^Partner\s*[—–-]\s*([^\n;()]+)$/i.exec(line);
-    if (match?.[1]) {
-      const label = match[1].trim().replace(/\.+$/, "").replace(/\s+/g, " ").toLowerCase();
-      if (label.length > 0) return label;
-    }
-  }
-  return null;
-}
-
-function hasGenericPartnerV2(card: ResolvedDeckCard): boolean {
-  if (partnerWithNameV2(card) !== null || partnerVariantV2(card) !== null) return false;
-  const lines = frontOracleLines(card).map((line) => stripQuotedText(line));
-  if (lines.some((line) => /(?:^|,\s*)Partner(?:\s*,|$)/i.test(line))) return true;
-  // Fallback when oracleText omits a bare keyword line but Scryfall carries exact "Partner"
-  // (excluding Partner with / Partner — variants already checked above).
-  return hasExactKeyword(card, "Partner");
-}
-
-function hasFriendsForeverV2(card: ResolvedDeckCard): boolean {
-  const lines = frontOracleLines(card).map((line) => stripQuotedText(line));
-  return (
-    lines.some((line) => /(?:^|,\s*)Friends forever(?:\s*,|$)/i.test(line)) ||
-    hasExactKeyword(card, "Friends forever")
-  );
-}
-
-function hasChooseBackgroundV2(card: ResolvedDeckCard): boolean {
-  const lines = frontOracleLines(card).map((line) => stripQuotedText(line));
-  return (
-    lines.some((line) => /\bChoose a Background\b/i.test(line)) ||
-    hasExactKeyword(card, "Choose a Background")
-  );
-}
-
-function hasDoctorsCompanionV2(card: ResolvedDeckCard): boolean {
-  const lines = frontOracleLines(card).map((line) => stripQuotedText(line));
-  return (
-    lines.some((line) => /\bDoctor's companion\b/i.test(line)) ||
-    hasExactKeyword(card, "Doctor's companion")
-  );
-}
-
-function hasChangelingV2(card: ResolvedDeckCard): boolean {
-  const lines = frontOracleLines(card).map((line) => stripQuotedText(line));
-  return (
-    lines.some(
-      (line) =>
-        /(?:^|,\s*)Changeling(?:\s*,|$)/i.test(line) || /\bis every creature type\b/i.test(line),
-    ) || hasExactKeyword(card, "Changeling")
-  );
+  return extractPartnerVariant(card);
 }
 
 export function isLegendaryBackgroundV2(card: ResolvedDeckCard): boolean {
-  const frontType = getFrontFace(card).typeLine;
-  return (
-    /\bLegendary\b/i.test(frontType) &&
-    /\bEnchantment\b/i.test(frontType) &&
-    hasFrontSubtype(frontType, "Background")
-  );
+  return isLegendaryBackground(card);
 }
 
-/**
- * CR 702.124m: Doctor's companion pairs ONLY with a Legendary Creature that is a Doctor
- * and has no creature types other than Time Lord and Doctor (excluding Changeling or 3rd types).
- */
 export function isExactTimeLordDoctorV2(card: ResolvedDeckCard): boolean {
-  const front = getFrontFace(card);
-  if (!/\bLegendary\b/i.test(front.typeLine) || !/\bCreature\b/i.test(front.typeLine)) return false;
-  if (hasChangelingV2(card)) return false;
-  const parts = front.typeLine.split("—");
-  if (parts.length !== 2) return false;
-  const normalizedSubtypes = parts[1].trim().replace(/\s+/g, " ").toLowerCase();
-  return normalizedSubtypes === "time lord doctor" || normalizedSubtypes === "doctor time lord";
+  return isExactTimeLordDoctor(card);
 }
 
-/**
- * CR 903.3 front-face Commander eligibility:
- * - Front face is Legendary Creature
- * - Front face is Legendary Vehicle or Legendary Spacecraft with printed power and toughness
- * - Front face static ability (outside reminder text & quotes) explicitly states "... can be your commander"
- */
 export function canBeCommanderV2(card: ResolvedDeckCard): boolean {
-  const front = getFrontFace(card);
-  const frontType = front.typeLine;
-  if (/\bLegendary\b/i.test(frontType) && /\bCreature\b/i.test(frontType)) return true;
-  if (
-    /\bLegendary\b/i.test(frontType) &&
-    /\b(?:Vehicle|Spacecraft)\b/i.test(frontType) &&
-    front.power !== null &&
-    front.power.trim() !== "" &&
-    front.toughness !== null &&
-    front.toughness.trim() !== ""
-  ) {
-    return true;
-  }
-  const lines = frontOracleLines(card).map((line) => stripQuotedText(line));
-  return lines.some((line) => /\bcan be your commander\.?$/i.test(line));
-}
-
-function matchesCardName(targetName: string, card: ResolvedDeckCard): boolean {
-  const normTarget = targetName.trim().toLowerCase();
-  const fullName = card.name.trim().toLowerCase();
-  const frontName = getFrontFace(card).name.trim().toLowerCase();
-  return normTarget === fullName || normTarget === frontName;
+  return isCommanderEligible(card);
 }
 
 export function isValidCommanderPairV2(first: ResolvedDeckCard, second: ResolvedDeckCard): boolean {
-  // 1. Partner with <Name>: requires bidirectional match between the two commanders.
-  const firstPartnerWith = partnerWithNameV2(first);
-  const secondPartnerWith = partnerWithNameV2(second);
-  if (firstPartnerWith !== null || secondPartnerWith !== null) {
-    return (
-      firstPartnerWith !== null &&
-      secondPartnerWith !== null &&
-      matchesCardName(firstPartnerWith, second) &&
-      matchesCardName(secondPartnerWith, first)
-    );
-  }
-
-  // 2. Typed Partner — <Label> (CR 702.124f): both must share the exact same label.
-  const firstVariant = partnerVariantV2(first);
-  const secondVariant = partnerVariantV2(second);
-  if (firstVariant !== null || secondVariant !== null) {
-    return firstVariant !== null && secondVariant !== null && firstVariant === secondVariant;
-  }
-
-  // 3. Generic Partner
-  if (hasGenericPartnerV2(first) && hasGenericPartnerV2(second)) return true;
-
-  // 4. Friends forever
-  if (hasFriendsForeverV2(first) && hasFriendsForeverV2(second)) return true;
-
-  // 5. Choose a Background + Legendary Enchantment — Background
-  if (
-    (hasChooseBackgroundV2(first) && isLegendaryBackgroundV2(second)) ||
-    (hasChooseBackgroundV2(second) && isLegendaryBackgroundV2(first))
-  ) {
-    return true;
-  }
-
-  // 6. Doctor's companion + exact Time Lord Doctor creature
-  return (
-    (hasDoctorsCompanionV2(first) && isExactTimeLordDoctorV2(second)) ||
-    (hasDoctorsCompanionV2(second) && isExactTimeLordDoctorV2(first))
-  );
+  return isValidCommanderPair(first, second);
 }
 
 function hasCompanionAbilityV2(card: ResolvedDeckCard): boolean {
-  const lines = frontOracleLines(card).map((line) => stripQuotedText(line));
-  return (
-    lines.some((line) => /^Companion\s*[—–-]/i.test(line)) || hasExactKeyword(card, "Companion")
-  );
+  return hasCompanionAbility(card);
+}
+
+function hasFrontSubtype(typeLine: string, subtype: string): boolean {
+  return hasSubtypeInTypeLine(typeLine, subtype);
+}
+
+function hasChangelingV2(card: ResolvedDeckCard): boolean {
+  return hasChangeling(card);
 }
 
 function isFrontLand(card: ResolvedDeckCard): boolean {
@@ -510,17 +287,16 @@ function isFrontCreature(card: ResolvedDeckCard): boolean {
 }
 
 function cardNonlandTypes(card: ResolvedDeckCard): string[] {
-  const typeText = card.layout === "split" ? card.typeLine : getFrontFace(card).typeLine;
+  const analysis = analyzeCardFaces(card);
+  const typeText = analysis.isSplitLike ? card.typeLine : analysis.frontFace.typeLine;
   return SHAREABLE_NONLAND_TYPES.filter((type) => new RegExp(`\\b${type}\\b`, "i").test(typeText));
 }
 
 function deckbuildingManaCostSymbols(card: ResolvedDeckCard): string[] {
-  const rawCost =
-    card.layout === "split"
-      ? card.faceData?.length
-        ? card.faceData.map((f) => f.manaCost ?? "").join("")
-        : (card.manaCost ?? "")
-      : (getFrontFace(card).manaCost ?? card.manaCost ?? "");
+  const analysis = analyzeCardFaces(card);
+  const rawCost = analysis.isSplitLike
+    ? analysis.faces.map((f) => f.manaCost ?? "").join("")
+    : (analysis.frontFace.manaCost ?? card.manaCost ?? "");
   const matches = rawCost.match(/\{[^}]+\}/g) ?? [];
   return matches.map((sym) => sym.toUpperCase());
 }

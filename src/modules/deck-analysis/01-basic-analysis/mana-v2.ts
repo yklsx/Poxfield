@@ -5,6 +5,7 @@ import {
   hypergeometricAtLeast,
   type ManaColor,
 } from "@/lib/tier0/mana";
+import { analyzeCardFaces } from "@/modules/data-foundation/cr-rules";
 import { type ResolvedDeckSnapshot, type SnapshotCard } from "@/lib/workflow/contracts";
 import {
   situationalCostSchema,
@@ -302,11 +303,11 @@ export function analyzeManaV2(
   const totalLandSources = landPool.length;
   const spells = [...snapshot.commanders, ...snapshot.mainboard.filter((c) => !isFrontLand(c))];
   const minInstantOrSorceryMv = spells.reduce((minMv, sp) => {
-    const frontType = sp.faceData[0]?.typeLine ?? sp.typeLine.split("//")[0];
-    if (!/\b(?:Instant|Sorcery)\b/.test(frontType)) return minMv;
-    const spCost = sp.faceData[0]?.manaCost ?? sp.manaCost ?? "";
+    const faceAnalysis = analyzeCardFaces(sp);
+    if (!/\b(?:Instant|Sorcery)\b/.test(faceAnalysis.frontFace.typeLine)) return minMv;
+    const spCost = faceAnalysis.frontFace.manaCost ?? sp.manaCost ?? "";
     if (/\{X\}/i.test(spCost)) return minMv;
-    const mv = sp.layout === "split" ? getEffectiveCastableCost(sp).manaValue : sp.manaValue;
+    const mv = faceAnalysis.isSplitLike ? getEffectiveCastableCost(sp).manaValue : sp.manaValue;
     return mv >= 1 ? Math.min(minMv, mv) : minMv;
   }, Number.POSITIVE_INFINITY);
   const castContext = Number.isFinite(minInstantOrSorceryMv)
@@ -314,21 +315,17 @@ export function analyzeManaV2(
     : undefined;
 
   for (const spell of spells) {
-    const rawFaces = spell.faceData ?? [];
-    if (spell.layout === "split" && rawFaces.length >= 2) {
+    const faceAnalysis = analyzeCardFaces(spell);
+    if (faceAnalysis.isSplitLike && faceAnalysis.faces.length >= 2) {
       // Split / Room dual-door pipDemand (B2-a): cheapest from-hand castable door counts at 1.0x,
       // secondary from-hand castable door(s) (excluding graveyard-only Aftermath) count at 0.5x.
-      const castableFaces = rawFaces
-        .map((face, idx) => ({ face, idx, mv: computeManaCostMv(face.manaCost) }))
-        .filter(
-          ({ face, idx }) =>
-            Boolean(face.manaCost) && !(idx > 0 && /^\s*Aftermath\b/i.test(face.oracleText ?? "")),
-        )
-        .sort((a, b) => a.mv - b.mv || a.idx - b.idx);
+      const castableFaces = faceAnalysis.castableFaces
+        .filter((f) => f.fromHandCastable)
+        .sort((a, b) => a.manaValue - b.manaValue || a.faceIndex - b.faceIndex);
       if (castableFaces.length > 0) {
         for (let i = 0; i < castableFaces.length; i += 1) {
           const weight = i === 0 ? 1.0 : 0.5;
-          const parsed = parseManaCostV2(castableFaces[i].face.manaCost);
+          const parsed = parseManaCostV2(castableFaces[i].manaCost);
           for (const color of MANA_COLORS)
             pipDemand[color] += parsed.demand[color] * spell.quantity * weight;
         }

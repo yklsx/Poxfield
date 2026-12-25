@@ -1,4 +1,11 @@
+import {
+  SELF_FREE_ALT_COST_RX,
+  isFreeAlternativeCostCard,
+  stripReminderText,
+} from "@/modules/data-foundation/cr-rules";
 import { type RoleAwareBasicHandoff as BasicAnalysisHandoffV7 } from "../../../01-basic-analysis/basic-v2";
+
+export { SELF_FREE_ALT_COST_RX, isFreeAlternativeCostCard };
 
 export type DecisiveNonComboCloserCategory =
   | "alternate-win"
@@ -164,41 +171,5 @@ export function detectDecisiveNonComboClosers(
 }
 
 export function stripReminderParens(text: string): string {
-  let out = text;
-  let prev = "";
-  while (out !== prev) {
-    prev = out;
-    out = out.replace(/\([^()]*\)/g, " ");
-  }
-  return out;
-}
-
-export const SELF_FREE_ALT_COST_RX =
-  /\byou\s+may\s+cast\s+this\s+spell\s+without\s+paying\s+its\s+mana\s+cost\b|\byou\s+may\s+pay\s+(?:0|\{0\}|\d+\s+life)\s+rather\s+than\s+pay\s+this\s+spell['’]s\s+mana\s+cost\b|\b(?:exile|discard|sacrifice|return)\s+(?:a|an|one|two)\s+[^.\n]{1,65}\brather\s+than\s+pay\s+this\s+spell['’]s\s+mana\s+cost\b|\bevoke(?:\s*[—–-]\s*|\s+)(?:exile\b|discard\b|sacrifice\b|pay\s+\d+\s+life\b|\{0\})|\bcycling(?:\s*[—–-]\s*|\s+)(?:pay\s+\d+\s+life\b|\{0\}|0\b)/i;
-
-export function isFreeAlternativeCostCard(fact: {
-  manaValue?: number;
-  faces: ReadonlyArray<{
-    oracleText?: string | null;
-    cardTypes?: readonly string[];
-    manaCost?: string | null;
-  }>;
-}): boolean {
-  const frontTypes = fact.faces[0]?.cardTypes ?? [];
-  if (frontTypes.includes("Land")) return false;
-  const frontCost = (fact.faces[0]?.manaCost ?? "").trim();
-  // Pure Phyrexian-mana spells (e.g. Mental Misstep {U/P}, Gitaxian Probe {U/P}, Gut Shot {R/P}) or 0-MV Instants/Sorceries (Pact of Negation {0})
-  if (
-    (frontTypes.includes("Instant") || frontTypes.includes("Sorcery")) &&
-    fact.manaValue === 0 &&
-    frontCost === "{0}"
-  ) {
-    return true;
-  }
-  if (/^(?:\{[WUBRGC]\/P\})+$/i.test(frontCost)) {
-    return true;
-  }
-  return fact.faces.some((face) =>
-    SELF_FREE_ALT_COST_RX.test(stripReminderParens(face.oracleText ?? "")),
-  );
+  return stripReminderText(text);
 }

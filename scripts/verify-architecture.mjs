@@ -216,11 +216,12 @@ for (const filePath of moduleNonTestFiles) {
     }
     if (!isAllType) runtimeTargets.add(target);
 
-    // Boundary A: data-foundation must not depend on deck-management or deck-analysis
+    // Boundary A: data-foundation must not depend on deck-management, deck-analysis, or assistant
     if (
       filePath.startsWith('src/modules/data-foundation/') &&
       (target.startsWith('src/modules/deck-management/') ||
-        target.startsWith('src/modules/deck-analysis/'))
+        target.startsWith('src/modules/deck-analysis/') ||
+        target.startsWith('src/modules/assistant/'))
     ) {
       errors.push(`Foundation layer inversion: ${filePath} -> ${target}`);
     }
@@ -246,6 +247,30 @@ for (const filePath of moduleNonTestFiles) {
     }
   }
   runtimeGraph.set(filePath, runtimeTargets);
+
+  // Boundary D: CR-IR single-source-of-truth guardrails — prevent re-introducing scattered rules regexes/hardcoding outside cr-rules/
+  if (!filePath.startsWith('src/modules/data-foundation/cr-rules/')) {
+    if (/\bUTILITY_TAPPED_LAND_RX\b/.test(content)) {
+      errors.push(
+        `CR-IR guardrail violation in ${filePath}: do not re-introduce UTILITY_TAPPED_LAND_RX; use classifyLandTempoRole / isUtilityAlwaysTappedLand from src/modules/data-foundation/cr-rules/`,
+      );
+    }
+    if (/\bgateLandCount\b/.test(content)) {
+      errors.push(
+        `CR-IR guardrail violation in ${filePath}: do not hardcode gateLandCount; use detectActiveLandSubtypeThemes from src/modules/data-foundation/cr-rules/`,
+      );
+    }
+    if (/A deck can have up to [^\n]+ cards named/i.test(content)) {
+      errors.push(
+        `CR-IR guardrail violation in ${filePath}: duplicate Commander copy-limit regex; use getCommanderCopyLimit from src/modules/data-foundation/cr-rules/`,
+      );
+    }
+    if (/\bconst\s+SELF_FREE_ALT_COST_RX\s*=/.test(content)) {
+      errors.push(
+        `CR-IR guardrail violation in ${filePath}: duplicate SELF_FREE_ALT_COST_RX definition; import from src/modules/data-foundation/cr-rules/`,
+      );
+    }
+  }
 }
 
 // 4. Zero runtime circular dependencies inside src/modules/

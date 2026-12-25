@@ -9,6 +9,7 @@ import {
   type SnapshotCard,
 } from "@/lib/workflow/contracts";
 import { extractCardFacts } from "@/lib/workflow/nodes/d10-card-facts";
+import { matchRegisteredMechanicLineKind } from "./cr-rules/cr-mechanics-registry";
 
 export const D10_CARD_FACTS_V2_MANIFEST: NodeManifest = {
   nodeId: "D-10",
@@ -46,9 +47,6 @@ const CARD_TYPES = new Set([
 
 const LOYALTY_ACTIVATED_LINE = /^\[?[+−-]?(?:\d+|X)\]?\s*:/i;
 
-const ACTIVATED_KEYWORD_LINE =
-  /^(?:Basic\s+landcycling|[A-Za-z]*cycling|Channel|Crew|Equip|Forecast|Level\s+up|(?:Commander\s+)?Ninjutsu|Reconfigure|Reinforce|Scavenge|Transmute|Transfigure|Unearth|Encore|Embalm|Eternalize|Outlast|Fortify|Saddle|Station|Boast|Exhaust|Bloodrush|Adapt)\b/i;
-
 const SAGA_CHAPTER_LINE = /^[IVX]+(?:,\s*[IVX]+)*\s+—/;
 
 const STANDALONE_TRIGGERED_KEYWORD_LINE =
@@ -59,18 +57,12 @@ const TRIGGER_START = /^(?:[^\n—:]+\s+—\s+)?(?:When|Whenever|At)\b/i;
 const INSTANT_SORCERY_DIRECT_TRIGGER =
   /^(?:[^\n—:]+\s+—\s+)?(?:When|Whenever)\s+(?:you\s+cast\s+this\s+spell|you\s+cycle\b|this\s+(?:card|spell)\b|[^.,\n]+?\s+is\s+(?:put\s+into|exiled|discarded|milled|revealed))/i;
 
-const ALT_COST_KEYWORD =
-  /^(?:Bestow|Blitz|Cleave|Dash|Disturb|Emerge|Escape|Evoke|Flashback|Foretell|Freerunning|Impending|Madness|Miracle|Mutate|Overload|Plot|Prototype|Prowl|Spectacle|Surge|Warp|Web-slinging)\b/i;
-
 const SELF_ALT_COST_PATTERNS: readonly RegExp[] = [
   /\brather\s+than\s+pay(?:ing)?\s+this\s+(?:spell|card)'s\s+mana\s+cost\b/i,
   /\bcast\s+this\s+(?:spell|card)(?:\s+from\s+[^.,\n]+)?\s+without\s+paying\s+its\s+mana\s+cost\b/i,
   /\bwithout\s+paying\s+this\s+(?:spell|card)'s\s+mana\s+cost\b/i,
   /\balternative\s+cost\s+to\s+cast\s+this\s+(?:spell|card)\b/i,
 ];
-
-const STATIC_CAST_MODIFIER_KEYWORD =
-  /^(?:Kicker|Multikicker|Buyback|Entwine|Bargain|Spree|Squad|Offspring|Escalate|Strive|Tiered|Gift|Assist|Convoke|Delve|Improvise|Affinity)\b/i;
 
 /** Strip nested parenthetical reminder text and quoted granted abilities before checking ':'. */
 function stripNonActivatingColons(line: string): string {
@@ -114,8 +106,8 @@ export function classifyAbilityLineV2(
 
   const outerText = stripNonActivatingColons(trimmed);
 
-  // 3. Explicit Cost: Effect activated abilities & activated keyword abilities (checked before generic alt-cost text).
-  if (/:/.test(outerText) || ACTIVATED_KEYWORD_LINE.test(trimmed)) {
+  // 3. Explicit Cost: Effect activated abilities & registered CR 702/207.2c activated keywords.
+  if (/:/.test(outerText) || matchRegisteredMechanicLineKind(trimmed, "activated")) {
     return "activated";
   }
 
@@ -131,14 +123,17 @@ export function classifyAbilityLineV2(
     return "spell";
   }
 
-  // 6. Self-referential alternative casting costs & alternative-cost keywords.
-  if (ALT_COST_KEYWORD.test(trimmed) || SELF_ALT_COST_PATTERNS.some((rx) => rx.test(outerText))) {
+  // 6. Self-referential alternative casting costs & registered CR 702 alternative-cost keywords.
+  if (
+    matchRegisteredMechanicLineKind(trimmed, "alternative-cost") ||
+    SELF_ALT_COST_PATTERNS.some((rx) => rx.test(outerText))
+  ) {
     return "alternative-cost";
   }
 
   // 7. Static casting modifiers (additional costs / Kicker / Bargain / Spree) and replacement effects.
   if (
-    STATIC_CAST_MODIFIER_KEYWORD.test(trimmed) ||
+    matchRegisteredMechanicLineKind(trimmed, "static") ||
     /^(?:As\s+|If\s+[^.\n]+\s+would\s+)/i.test(outerText)
   ) {
     return "static";

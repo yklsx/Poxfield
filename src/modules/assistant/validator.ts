@@ -1,6 +1,7 @@
 import type Database from "better-sqlite3";
 import type { CardRow } from "@/lib/cards";
 import { isGameChangerName, isPermanentFastManaGameChangerName } from "@/lib/game-changers";
+import { getCommanderCopyLimit } from "@/modules/data-foundation/cr-rules";
 import type { AssistantAnalysisPack } from "@/modules/deck-analysis/04-report/contracts";
 import {
   assistantDeterministicDeltaSchema,
@@ -14,29 +15,6 @@ import {
   type AssistantValidationResult,
 } from "./contracts";
 import { isCardAlwaysTappedLand, isCardUtilityTappedLand } from "./retrieval/derived-index";
-
-const WORD_NUMBERS: Record<string, number> = {
-  one: 1,
-  two: 2,
-  three: 3,
-  four: 4,
-  five: 5,
-  six: 6,
-  seven: 7,
-  eight: 8,
-  nine: 9,
-  ten: 10,
-  eleven: 11,
-  twelve: 12,
-  thirteen: 13,
-  fourteen: 14,
-  fifteen: 15,
-  sixteen: 16,
-  seventeen: 17,
-  eighteen: 18,
-  nineteen: 19,
-  twenty: 20,
-};
 
 function parseJsonArray(raw: string | null): string[] {
   if (!raw) return [];
@@ -54,18 +32,6 @@ function parsePriceUsd(raw: string | null): number | null {
   return Number.isFinite(num) && num >= 0 ? Math.round(num * 100) / 100 : null;
 }
 
-function copyLimitForCard(typeLine: string, oracleText: string): number {
-  const frontType = typeLine.split("//")[0] ?? typeLine;
-  if (/\bBasic\b/.test(frontType)) return Infinity;
-  if (/A deck can have any number of cards named/i.test(oracleText)) return Infinity;
-  const bounded = oracleText.match(/A deck can have up to (\d+|[a-z]+) cards named/i)?.[1];
-  if (bounded) {
-    const parsed = WORD_NUMBERS[bounded.toLowerCase()] ?? Number(bounded);
-    if (Number.isFinite(parsed) && parsed > 0) return parsed;
-  }
-  return 1;
-}
-
 /**
  * Compute deterministic risk warnings for cutting a card from the analyzed deck
  * (combos, discovered engines, synergy anchors, and core game plan paths).
@@ -73,7 +39,7 @@ function copyLimitForCard(typeLine: string, oracleText: string): number {
 export function computeCutImpactWarnings(
   oracleId: string,
   pack: AssistantAnalysisPack,
-  localCard?: { typeLine?: string | null; oracleText?: string | null },
+  localCard?: { typeLine?: string | null; oracleText?: string | null; keywords?: readonly string[] },
 ): AssistantImpactWarning[] {
   const warnings: AssistantImpactWarning[] = [];
   const rosterCard = pack.deckRoster.find((c) => c.oracleId === oracleId);
@@ -123,9 +89,17 @@ export function computeCutImpactWarnings(
     );
   });
   const isUtilityLand =
-    rosterCard.isAlwaysTappedLand &&
-    localCard?.oracleText &&
-    isCardUtilityTappedLand(localCard.typeLine ?? rosterCard.typeLine, localCard.oracleText);
+    rosterCard.landTempoClass === "utility-tapped" ||
+    rosterCard.landTempoClass === "synergy-tapped" ||
+    Boolean(
+      rosterCard.isAlwaysTappedLand &&
+        localCard?.oracleText &&
+        isCardUtilityTappedLand(
+          localCard.typeLine ?? rosterCard.typeLine,
+          localCard.oracleText,
+          localCard.keywords,
+        ),
+    );
   if (supportedGroups.length > 0 || isUtilityLand) {
     const groupTargets = [...new Set(supportedGroups.map((g) => g.target.name))].slice(0, 3);
     warnings.push({
@@ -292,6 +266,7 @@ export function validateSwapSelection(input: SwapValidationInput): {
       ...computeCutImpactWarnings(oracleId, pack, {
         typeLine: cutRow?.type_line,
         oracleText: cutRow?.oracle_text,
+        keywords: parseJsonArray(cutRow?.keywords ?? null),
       }),
     );
   }
@@ -433,7 +408,9 @@ export function validateSwapSelection(input: SwapValidationInput): {
   for (const [oid, qty] of combinedFinal) {
     if (qty <= 1) continue;
     const row = cardByOracle.get(oid);
-    const limit = row ? copyLimitForCard(row.type_line ?? "", row.oracle_text ?? "") : 1;
+    const limit = row
+      ? getCommanderCopyLimit({ type_line: row.type_line ?? "", oracle_text: row.oracle_text ?? "" })
+      : 1;
     if (qty > limit) {
       errors.push({
         code: "SINGLETON_VIOLATION",
