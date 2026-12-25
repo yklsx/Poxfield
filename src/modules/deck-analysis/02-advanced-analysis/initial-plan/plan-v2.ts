@@ -1270,6 +1270,7 @@ export async function executeS24WithModelProvider(params: {
   modelSnapshot: string;
   maximumOutputTokens?: number;
   timeoutMs?: number;
+  reasoningEffort?: import("@/lib/workflow/model-provider-contracts").ModelReasoningEffort;
 }): Promise<S24ProviderExecutionResult> {
   const { compactInput, refMap, promptVersion, draftPrompt, outputSchemaHint } =
     projectInitialPlanCompactInputV2(params.basic);
@@ -1296,6 +1297,7 @@ export async function executeS24WithModelProvider(params: {
     outputSchema: s24ModelDraftV2Schema,
     maximumOutputTokens: params.maximumOutputTokens ?? 32_000,
     timeoutMs: params.timeoutMs ?? 300_000,
+    ...(params.reasoningEffort !== undefined ? { reasoningEffort: params.reasoningEffort } : {}),
   });
 
   const boundResponse = bindS24DraftToResponseV2(refMap, response.output);

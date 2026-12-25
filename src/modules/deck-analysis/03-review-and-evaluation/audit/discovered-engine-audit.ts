@@ -1655,6 +1655,7 @@ export async function executeA31BatchedWithModelProvider(params: {
   budget?: Partial<A31BatchBudget>;
   maximumOutputTokens?: number;
   timeoutMs?: number;
+  reasoningEffort?: import("@/lib/workflow/model-provider-contracts").ModelReasoningEffort;
   cachedBatches?: A31BatchResponsePackage[];
   onBatchComplete?: (info: {
     batchIndex: number;
@@ -1743,6 +1744,7 @@ export async function executeA31BatchedWithModelProvider(params: {
       outputSchema: a31BatchModelDraftSchema,
       maximumOutputTokens: params.maximumOutputTokens ?? 16_000,
       timeoutMs: params.timeoutMs ?? 90_000,
+      ...(params.reasoningEffort !== undefined ? { reasoningEffort: params.reasoningEffort } : {}),
     });
     modelResponses.push(response);
 

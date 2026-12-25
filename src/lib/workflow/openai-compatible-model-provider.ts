@@ -140,7 +140,9 @@ export class OpenAICompatibleModelProvider implements ModelProvider {
             ]
             : request.messages,
           temperature: 0,
-          [this.#config.tokenLimitParameter]: request.maximumOutputTokens,
+          ...(request.maximumOutputTokens > 0
+            ? { [this.#config.tokenLimitParameter]: request.maximumOutputTokens }
+            : {}),
           ...(request.reasoningEffort !== undefined ? { reasoning_effort: request.reasoningEffort } : {}),
           ...(request.thinking !== undefined ? { thinking: request.thinking } : {}),
           ...(this.#config.reasoningSplit ? { reasoning_split: true } : {}),
@@ -437,7 +439,9 @@ export class OpenAICompatibleModelProvider implements ModelProvider {
           temperature: request.temperature ?? 0.3,
           stream: true,
           stream_options: { include_usage: true },
-          [this.#config.tokenLimitParameter]: request.maximumOutputTokens,
+          ...(request.maximumOutputTokens > 0
+            ? { [this.#config.tokenLimitParameter]: request.maximumOutputTokens }
+            : {}),
           ...(request.reasoningEffort !== undefined ? { reasoning_effort: request.reasoningEffort } : {}),
           ...(request.thinking !== undefined ? { thinking: request.thinking } : {}),
           ...(this.#config.reasoningSplit ? { reasoning_split: true } : {}),

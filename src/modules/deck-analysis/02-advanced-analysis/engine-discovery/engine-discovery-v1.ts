@@ -133,7 +133,7 @@ export const s25SlotGroupSchema = z
   .strictObject({
     slotLabel: text.max(80),
     mode: z.enum(["all", "any-one"]),
-    requiredDistinctCards: positiveInt.max(4).default(1),
+    requiredDistinctCards: positiveInt.max(8).default(1),
     oracleIds: z.array(text).min(1).max(8),
   })
   .refine((g) => g.mode === "all" || g.requiredDistinctCards <= g.oracleIds.length, {
@@ -437,7 +437,7 @@ export const s25ModelDraftSchema = z.strictObject({
             z.strictObject({
               slotLabel: text.max(80),
               mode: z.enum(["all", "any-one"]),
-              requiredDistinctCards: positiveInt.max(4).default(1),
+              requiredDistinctCards: positiveInt.max(8).default(1),
               cardRefs: z.array(shortCardRefDraftSchema).min(1).max(8),
             }),
           )
@@ -1743,18 +1743,30 @@ export async function executeS25WithModelProvider(params: {
   modelSnapshot: string;
   maximumOutputTokens?: number;
   timeoutMs?: number;
+  reasoningEffort?: import("@/lib/workflow/model-provider-contracts").ModelReasoningEffort;
+  forgeCardsByOracle?: ReadonlyMap<string, ForgeCardIR>;
 }): Promise<{
   request: S25EngineDiscoveryRequestBundle;
   discovery: S25EngineDiscoveryResult;
   modelResponse: ModelGenerateResponse<S25ModelDraft>;
 }> {
   const request = buildS25DiscoveryRequest(params.basic, params.mechanisms, params.knownCombos);
+  const unmappedHints = params.forgeCardsByOracle
+    ? collectForgeUnmappedOracleHints(params.basic.cardFacts, params.forgeCardsByOracle)
+    : [];
   const userContent = [
     "REQUIRED JSON SCHEMA HINT:",
     JSON.stringify(S25_MODEL_DRAFT_SCHEMA_HINT, null, 2),
     "",
     "S25PromptPacket@1:",
     JSON.stringify(request.promptPacket),
+    ...(unmappedHints.length > 0
+      ? [
+          "",
+          "UNMAPPED_ORACLE_HINTS (cards with partial/unmapped Forge verbs — read raw Oracle text carefully):",
+          JSON.stringify(unmappedHints),
+        ]
+      : []),
   ].join("\n");
 
   const modelResponse = await params.provider.generate<S25ModelDraft>({
@@ -1767,6 +1779,7 @@ export async function executeS25WithModelProvider(params: {
     outputSchema: s25ModelDraftSchema,
     maximumOutputTokens: params.maximumOutputTokens ?? 12_000,
     timeoutMs: params.timeoutMs ?? 90_000,
+    ...(params.reasoningEffort !== undefined ? { reasoningEffort: params.reasoningEffort } : {}),
   });
 
   const rawText =

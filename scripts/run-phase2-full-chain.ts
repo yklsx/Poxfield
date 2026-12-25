@@ -99,7 +99,6 @@ import {
 } from "@/modules/deck-analysis/04-report";
 
 const REPO_ROOT = fs.realpathSync(process.cwd());
-const CATALOG_REL = ".runtime/analysis-v2/semantic-library/catalog-v1.sqlite";
 const SCORE_SELECTION_PATH = "data/card-score-snapshots/card-score-selection-incremental-20261123.json";
 const SCORE_WEIGHT_POLICY_PATH = "config/policies/card-score-weights-v1.json";
 const EXTRACTOR_VERSION = "1.3.0";
@@ -121,21 +120,6 @@ function loadDotEnvLocal(): Record<string, string> {
     result[key] = val;
   }
   return result;
-}
-
-function resolveCatalogPolicySha(catalogAbsPath: string): string {
-  const ro = new Database(catalogAbsPath, { readonly: true, fileMustExist: true });
-  try {
-    const row = ro
-      .prepare("SELECT policy_sha FROM policies ORDER BY registered_at DESC LIMIT 1")
-      .get() as { policy_sha?: string } | undefined;
-    if (!row?.policy_sha) {
-      throw new Error(`No registered policy found in ${catalogAbsPath}.`);
-    }
-    return row.policy_sha;
-  } finally {
-    ro.close();
-  }
 }
 
 const COMMANDER_POLICY: CommanderPolicy = {
@@ -221,6 +205,7 @@ function resolveSpellbookCacheDir(deckId: string, deckOutDir: string, decksRootA
     deckOutDir,
     ...(replayDirAbs ? [path.join(replayDirAbs, deckId)] : []),
     path.join(decksRootAbs, deckId),
+    path.join(REPO_ROOT, ".runtime/analysis-v2/phase2-deepseek-flash-20261222", deckId),
     path.join(REPO_ROOT, ".runtime/analysis-v2/curated-100-v1/runs/new14-deepseek-flash-20261202", deckId),
     path.join(REPO_ROOT, ".runtime/analysis-v2/hard-10-dev-20261128/samples", deckId),
   ];
@@ -250,8 +235,13 @@ async function main(): Promise<void> {
   const resume = flags.has("--resume");
   const fetchSpellbook = flags.has("--fetch-spellbook");
   const continueOnError = flags.has("--continue-on-error");
-  const maxOutputTokens = Number.parseInt(opts.get("--max-output-tokens") ?? "40000", 10);
+  const maxOutputTokens = Number.parseInt(opts.get("--max-output-tokens") ?? "65536", 10);
   const timeoutMs = Number.parseInt(opts.get("--timeout-ms") ?? "480000", 10);
+  const reasoningEffortRaw = opts.get("--reasoning-effort")?.trim();
+  const reasoningEffort =
+    reasoningEffortRaw && ["none", "low", "medium", "high", "max"].includes(reasoningEffortRaw)
+      ? (reasoningEffortRaw as "none" | "low" | "medium" | "high" | "max")
+      : undefined;
   const evaluatedAt = opts.get("--evaluated-at") ?? new Date().toISOString();
 
   const dotEnv = loadDotEnvLocal();
@@ -289,7 +279,7 @@ async function main(): Promise<void> {
       tokenLimitParameter,
       reasoningSplit,
     });
-    console.log(`Configured live provider: host=${new URL(endpoint).host} model=${modelSnapshot} family=${modelFamily} jsonMode=${jsonMode} maxOutputTokens=${maxOutputTokens} timeoutMs=${timeoutMs}`);
+    console.log(`Configured live provider: host=${new URL(endpoint).host} model=${modelSnapshot} family=${modelFamily} jsonMode=${jsonMode} reasoningEffort=${reasoningEffort ?? "default"} maxOutputTokens=${maxOutputTokens} timeoutMs=${timeoutMs}`);
   }
 
   const batchBudget: Partial<A31BatchBudget> = {
@@ -541,7 +531,7 @@ async function main(): Promise<void> {
         savedS24 = toS24ImportPayload(prevM2.initialPlan);
         savedS25 = s25EngineDiscoveryResultSchema.parse(prevM2.discoveredEngines);
       } else {
-        const mechanisms = buildMechanismsV2(basic);
+        const mechanisms = buildMechanismsV2(basic, { forgeCardsByOracle: consumed.forgeCardsByOracle });
         const retrieval = retrieveComboCandidatesV3(basic.snapshot, basic.cardFacts, spellbookSource);
         const knownCombos = evaluateCombosDeterministicallyV3(retrieval, spellbookMetadata);
 
@@ -565,6 +555,7 @@ async function main(): Promise<void> {
             modelSnapshot,
             maximumOutputTokens: maxOutputTokens,
             timeoutMs,
+            reasoningEffort,
           });
           timings.s24Ms = Math.round(performance.now() - tS24);
           s24TokUsage = res.providerResponse.tokenUsage ?? null;
@@ -601,6 +592,8 @@ async function main(): Promise<void> {
             modelSnapshot,
             maximumOutputTokens: maxOutputTokens,
             timeoutMs,
+            reasoningEffort,
+            forgeCardsByOracle: consumed.forgeCardsByOracle,
           });
           timings.s25Ms = Math.round(performance.now() - tS25);
           writeJsonAtomic(s25Path, res.discovery);
@@ -673,6 +666,7 @@ async function main(): Promise<void> {
           budget: batchBudget,
           maximumOutputTokens: maxOutputTokens,
           timeoutMs,
+          reasoningEffort,
           cachedBatches,
           onBatchComplete: ({ batchIndex, totalBatches, batchId, resumed, pkg }) => {
             if (!resumed) {
@@ -789,6 +783,8 @@ async function main(): Promise<void> {
       completedAt: new Date().toISOString(),
       mode: precheckOnly ? "precheck-only" : replayFromAbs ? "deterministic-replay" : "live-provider",
       model: modelSnapshot || null,
+      reasoningEffort: reasoningEffort ?? "default",
+      maxOutputTokens,
       bracketPolicySnapshot: "commander-brackets-2026-12-14",
       decks: summaryRows,
     });
