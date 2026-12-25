@@ -37,6 +37,7 @@ import {
   D10_CARD_FACTS_V2_MANIFEST,
   extractCardFactsV2,
 } from "@/modules/data-foundation/card-facts-v2";
+import type { ForgeCardIR } from "@/modules/data-foundation/forge-compiler/contracts";
 import {
   constructionEvidenceV3Schema,
   I03_DECK_VALIDATE_V2_MANIFEST,
@@ -50,6 +51,7 @@ import {
   assembleBasicAnalysisHandoffV9,
   basicAnalysisHandoffV9Schema,
   basicAnalysisHandoffV7Schema,
+  extractBasicStageFromForgeIR,
   extractBasicStageV2,
   type BasicExtractedStageV2,
 } from "./basic-v2";
@@ -139,6 +141,7 @@ function createBasicRegistry(
   withDrawTriggerOpportunities = false,
   withDrawChoiceReferences = false,
   withProtectionAttachments = false,
+  forgeCardsByOracle?: ReadonlyMap<string, ForgeCardIR>,
 ): NodeRegistry {
   if (withProtectionAttachments && !withDrawChoiceReferences)
     throw Error("Equipment references require their complete basic producer");
@@ -366,32 +369,35 @@ function createBasicRegistry(
         ? {
             validateOutput: (raw: unknown, output: unknown) => {
               const input = b01InputSchema.parse(raw),
-                expected = extractBasicStageV2(
-                  input,
-                  withProtectionAttachments
-                    ? "bound-protection-equipment"
-                    : withDrawChoiceReferences
-                      ? "bound-draw-choices"
-                      : withDrawTriggerOpportunities
-                        ? "bound-draw-opportunities"
-                        : withDrawPaymentScopes
-                          ? "bound-draw-payments"
-                          : withTutorTargets
-                            ? "bound-tutor-targets"
-                            : withTutorFacts
-                              ? "bound-tutor-facts"
-                              : withDrawTriggers
-                                ? "bound-draw-triggers"
-                                : withDrawScaling
-                                  ? "bound-draw-scaling"
-                                  : withConditionalRoleReferences
-                                    ? "bound-conditional-roles"
-                                    : withLifecycleRoles
-                                      ? "bound-lifecycle-roles"
-                                      : withStackInteractions
-                                        ? "bound-stack-interactions"
-                                        : "bound-library-access",
-                );
+                expected =
+                  forgeCardsByOracle && forgeCardsByOracle.size > 0
+                    ? extractBasicStageFromForgeIR({ ...input, forgeCardsByOracle })
+                    : extractBasicStageV2(
+                        input,
+                        withProtectionAttachments
+                          ? "bound-protection-equipment"
+                          : withDrawChoiceReferences
+                            ? "bound-draw-choices"
+                            : withDrawTriggerOpportunities
+                              ? "bound-draw-opportunities"
+                              : withDrawPaymentScopes
+                                ? "bound-draw-payments"
+                                : withTutorTargets
+                                  ? "bound-tutor-targets"
+                                  : withTutorFacts
+                                    ? "bound-tutor-facts"
+                                    : withDrawTriggers
+                                      ? "bound-draw-triggers"
+                                      : withDrawScaling
+                                        ? "bound-draw-scaling"
+                                        : withConditionalRoleReferences
+                                          ? "bound-conditional-roles"
+                                          : withLifecycleRoles
+                                            ? "bound-lifecycle-roles"
+                                            : withStackInteractions
+                                              ? "bound-stack-interactions"
+                                              : "bound-library-access",
+                      );
               const stage = z
                 .object({ basicStage: z.custom<BasicExtractedStageV2>() })
                 .parse(output).basicStage;
@@ -410,6 +416,17 @@ function createBasicRegistry(
       execute: (raw) => {
         const { snapshot, cardFacts, intrinsicCapabilities, semanticDependenciesBySource } =
           b01InputSchema.parse(raw);
+        if (forgeCardsByOracle && forgeCardsByOracle.size > 0) {
+          return {
+            basicStage: extractBasicStageFromForgeIR({
+              snapshot,
+              cardFacts,
+              intrinsicCapabilities,
+              semanticDependenciesBySource,
+              forgeCardsByOracle,
+            }),
+          };
+        }
         return {
           basicStage: extractBasicStageV2(
             {
@@ -814,7 +831,9 @@ export const BASIC_WORKFLOW_V9_EQUIPMENT_PROTECTION: WorkflowDefinition = {
     ["B-01", "B-02"].includes(node.nodeId) ? { ...node, version: "2.17.0" } : node,
   ),
 };
-export function createBasicV9EquipmentProtectionRegistry(): NodeRegistry {
+export function createBasicV9EquipmentProtectionRegistry(options?: {
+  forgeCardsByOracle?: ReadonlyMap<string, ForgeCardIR>;
+}): NodeRegistry {
   return createBasicRegistry(
     true,
     true,
@@ -829,6 +848,7 @@ export function createBasicV9EquipmentProtectionRegistry(): NodeRegistry {
     true,
     true,
     true,
+    options?.forgeCardsByOracle,
   );
 }
 

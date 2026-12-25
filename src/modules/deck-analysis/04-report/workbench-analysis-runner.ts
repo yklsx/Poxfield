@@ -279,7 +279,10 @@ export async function executeUnifiedWorkbenchAnalysis(
     },
     packagePool,
   });
-  const basicCompiled = compileWorkflow(CURRENT_BASIC_WORKFLOW, createCurrentBasicRegistry());
+  const basicCompiled = compileWorkflow(
+    CURRENT_BASIC_WORKFLOW,
+    createCurrentBasicRegistry({ forgeCardsByOracle: consumed.forgeCardsByOracle }),
+  );
   const basicExec = await executeWorkflow(
     basicCompiled,
     {

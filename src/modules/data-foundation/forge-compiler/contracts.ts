@@ -256,15 +256,25 @@ export type ForgeManaProduction = {
   colors: Array<"W" | "U" | "B" | "R" | "G" | "C">;
   amount: ForgeCountExpr;
   restrictValid?: string;
+  addsNoCounter?: boolean;
 };
+
+export type ForgeAffectedPlayer =
+  | "you"
+  | "opponent"
+  | "targeted-controller"
+  | "each-player"
+  | "any";
 
 export type ForgeLoweredOperation = {
   op: ForgeCanonicalOpKind;
   forgeVerb: string;
   tier: 1 | 2 | 3;
   isMassEffect: boolean;
+  affectedPlayer?: ForgeAffectedPlayer;
   originZone?: string;
   destinationZone?: string;
+  entersTapped?: boolean;
   selector?: ForgeSelectorAst;
   targetSelector?: ForgeSelectorAst;
   amount?: ForgeCountExpr;
@@ -379,6 +389,8 @@ export type ForgeCardIR = {
     hasDraw: boolean;
     hasInteraction: boolean;
     hasRecursion: boolean;
+    hasProtection: boolean;
+    hasBlink: boolean;
     entersTapped: boolean;
     entersTappedConditional: boolean;
   };

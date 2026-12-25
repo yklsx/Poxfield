@@ -555,6 +555,7 @@ export type SemanticSourceConsumptionSummary = {
 export type SemanticSourceReadResult = {
   intrinsicCapabilities: IntrinsicCapabilitySet;
   semanticDependenciesBySource: Record<string, Record<string, unknown>>;
+  forgeCardsByOracle?: Map<string, ForgeCardIR>;
   consumptionSummary: SemanticSourceConsumptionSummary;
   timings: {
     totalMs: number;
@@ -786,6 +787,7 @@ export function readDeckCapabilitiesWithSemanticSource(options: {
   return {
     intrinsicCapabilities,
     semanticDependenciesBySource,
+    forgeCardsByOracle: forgeMap,
     consumptionSummary: {
       semanticSource: options.semanticSource,
       totalOracles: parsedFacts.length,

@@ -233,6 +233,7 @@ BASIC_WORKFLOW_V9_LIBRARY 使用单独的 B-01/B-02 版本和阶段契约，输�
 | [src/modules/deck-analysis/01-basic-analysis/__tests__/draw-trigger-factors.test.ts](../../../../src/modules/deck-analysis/01-basic-analysis/__tests__/draw-trigger-factors.test.ts) | `test` | `module-owned` |
 | [src/modules/deck-analysis/01-basic-analysis/__tests__/equipment-protection-reference.test.ts](../../../../src/modules/deck-analysis/01-basic-analysis/__tests__/equipment-protection-reference.test.ts) | `test` | `module-owned` |
 | [src/modules/deck-analysis/01-basic-analysis/__tests__/finite-closeout-reference.test.ts](../../../../src/modules/deck-analysis/01-basic-analysis/__tests__/finite-closeout-reference.test.ts) | `test` | `module-owned` |
+| [src/modules/deck-analysis/01-basic-analysis/__tests__/forge-stage-extraction.test.ts](../../../../src/modules/deck-analysis/01-basic-analysis/__tests__/forge-stage-extraction.test.ts) | `test` | `module-owned` |
 | [src/modules/deck-analysis/01-basic-analysis/__tests__/interaction-modes.test.ts](../../../../src/modules/deck-analysis/01-basic-analysis/__tests__/interaction-modes.test.ts) | `test` | `module-owned` |
 | [src/modules/deck-analysis/01-basic-analysis/__tests__/lifecycle-role-modes.test.ts](../../../../src/modules/deck-analysis/01-basic-analysis/__tests__/lifecycle-role-modes.test.ts) | `test` | `module-owned` |
 | [src/modules/deck-analysis/01-basic-analysis/__tests__/protection-modes.test.ts](../../../../src/modules/deck-analysis/01-basic-analysis/__tests__/protection-modes.test.ts) | `test` | `module-owned` |
@@ -248,6 +249,7 @@ BASIC_WORKFLOW_V9_LIBRARY 使用单独的 B-01/B-02 版本和阶段契约，输�
 | [src/modules/deck-analysis/01-basic-analysis/analysis-deck-key.ts](../../../../src/modules/deck-analysis/01-basic-analysis/analysis-deck-key.ts) | `implementation` | `module-owned` |
 | [src/modules/deck-analysis/01-basic-analysis/basic-v2.ts](../../../../src/modules/deck-analysis/01-basic-analysis/basic-v2.ts) | `implementation` | `module-owned` |
 | [src/modules/deck-analysis/01-basic-analysis/basic/basic-handoff-contracts.ts](../../../../src/modules/deck-analysis/01-basic-analysis/basic/basic-handoff-contracts.ts) | `implementation` | `module-owned` |
+| [src/modules/deck-analysis/01-basic-analysis/basic/forge-stage-extraction.ts](../../../../src/modules/deck-analysis/01-basic-analysis/basic/forge-stage-extraction.ts) | `implementation` | `module-owned` |
 | [src/modules/deck-analysis/01-basic-analysis/basic/role-classification.ts](../../../../src/modules/deck-analysis/01-basic-analysis/basic/role-classification.ts) | `implementation` | `module-owned` |
 | [src/modules/deck-analysis/01-basic-analysis/basic/stage-extraction.ts](../../../../src/modules/deck-analysis/01-basic-analysis/basic/stage-extraction.ts) | `implementation` | `module-owned` |
 | [src/modules/deck-analysis/01-basic-analysis/capability-features.ts](../../../../src/modules/deck-analysis/01-basic-analysis/capability-features.ts) | `implementation` | `module-owned` |

@@ -150,6 +150,94 @@ function assignmentSignature(reachable: ReachablePipAssignments): string {
     .join(",");
 }
 
+/**
+ * Deterministic bipartite matching check (Augmenting Paths / Kuhn's algorithm) for whether
+ * a drawn hand of land color masks can simultaneously satisfy all `pipRequirements`.
+ * Runs in O(P * L) time (microseconds even for 10-pip Progenitus `{W}{W}{U}{U}{B}{B}{R}{R}{G}{G}`).
+ */
+function canLandsSatisfyPips(
+  drawnLandMasks: readonly number[],
+  pipRequirements: readonly number[],
+): boolean {
+  const numPips = pipRequirements.length;
+  if (drawnLandMasks.length < numPips) return false;
+  const matchLand = new Int32Array(drawnLandMasks.length).fill(-1);
+
+  const augment = (pipIdx: number, visited: Uint8Array): boolean => {
+    const req = pipRequirements[pipIdx];
+    for (let landIdx = 0; landIdx < drawnLandMasks.length; landIdx += 1) {
+      if (visited[landIdx] || (drawnLandMasks[landIdx] & req) === 0) continue;
+      visited[landIdx] = 1;
+      if (matchLand[landIdx] === -1 || augment(matchLand[landIdx], visited)) {
+        matchLand[landIdx] = pipIdx;
+        return true;
+      }
+    }
+    return false;
+  };
+
+  for (let pipIdx = 0; pipIdx < numPips; pipIdx += 1) {
+    const visited = new Uint8Array(drawnLandMasks.length);
+    if (!augment(pipIdx, visited)) return false;
+  }
+  return true;
+}
+
+/**
+ * Deterministic seeded Monte Carlo fallback for high-pip costs (`pipRequirements.length > 5`,
+ * e.g. Progenitus `{W}{W}{U}{U}{B}{B}{R}{R}{G}{G}` or 7-pip Ultimatums) where exact subset-of-subsets
+ * DP blows up exponentially. Uses fixed Mulberry32 PRNG + exact Kuhn bipartite matching (<5ms).
+ */
+function estimateHighPipLandReadinessDeterministic(
+  population: number,
+  sample: number,
+  landMasks: readonly number[],
+  requiredLands: number,
+  pipRequirements: readonly number[],
+): number {
+  const effectiveRequired = Math.max(requiredLands, pipRequirements.length);
+  if (sample < effectiveRequired || landMasks.length < effectiveRequired) return 0;
+
+  // Build deck array: `landMasks` followed by `0` for nonlands (length = population)
+  const deck = new Int32Array(population);
+  for (let i = 0; i < landMasks.length; i += 1) deck[i] = landMasks[i];
+
+  // Deterministic seed derived solely from input parameters
+  let seed = (population * 2654435761) ^ (sample * 2246822519) ^ (requiredLands * 3266489917);
+  for (const r of pipRequirements) seed = Math.imul(seed ^ r, 1597334677);
+  seed >>>= 0;
+  const nextRand = () => {
+    seed = (seed + 0x6d2b79f5) >>> 0;
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+
+  const TRIALS = 4000;
+  let successes = 0;
+  const drawnLands: number[] = [];
+
+  for (let trial = 0; trial < TRIALS; trial += 1) {
+    drawnLands.length = 0;
+    // Partial Fisher-Yates of size `sample` (zero allocation, O(sample))
+    for (let i = 0; i < sample; i += 1) {
+      const j = i + Math.floor(nextRand() * (population - i));
+      const tmp = deck[i];
+      deck[i] = deck[j];
+      deck[j] = tmp;
+      if (deck[i] !== 0) drawnLands.push(deck[i]);
+    }
+    if (
+      drawnLands.length >= effectiveRequired &&
+      canLandsSatisfyPips(drawnLands, pipRequirements)
+    ) {
+      successes += 1;
+    }
+  }
+
+  return Math.min(1, successes / TRIALS);
+}
+
 export function calculateLandReadiness(input: {
   populationSize: number;
   drawCount: number;
@@ -167,6 +255,15 @@ export function calculateLandReadiness(input: {
   const requiredLands = Math.max(0, Math.ceil(input.manaValue));
   if (input.pipRequirements.length === 0) {
     return hypergeometricAtLeast(population, landMasks.length, sample, requiredLands);
+  }
+  if (input.pipRequirements.length > 5) {
+    return estimateHighPipLandReadinessDeterministic(
+      population,
+      sample,
+      landMasks,
+      requiredLands,
+      input.pipRequirements,
+    );
   }
   const denominator = choose(population, sample);
   if (denominator === 0) return requiredLands === 0 ? 1 : 0;

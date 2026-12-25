@@ -160,6 +160,7 @@ prepared-snapshot-v3.ts 的 archivedArtifactPathSchema 保留 docs/policies/comp
 | [src/modules/data-foundation/forge-compiler/count-and-cost-parser.ts](../../../src/modules/data-foundation/forge-compiler/count-and-cost-parser.ts) | `implementation` | `module-owned` |
 | [src/modules/data-foundation/forge-compiler/cross-validator.ts](../../../src/modules/data-foundation/forge-compiler/cross-validator.ts) | `implementation` | `module-owned` |
 | [src/modules/data-foundation/forge-compiler/forge-catalog-store.ts](../../../src/modules/data-foundation/forge-compiler/forge-catalog-store.ts) | `implementation` | `module-owned` |
+| [src/modules/data-foundation/forge-compiler/forge-selector-evaluator.ts](../../../src/modules/data-foundation/forge-compiler/forge-selector-evaluator.ts) | `implementation` | `module-owned` |
 | [src/modules/data-foundation/forge-compiler/index.ts](../../../src/modules/data-foundation/forge-compiler/index.ts) | `implementation` | `module-owned` |
 | [src/modules/data-foundation/forge-compiler/lexer-and-faces.ts](../../../src/modules/data-foundation/forge-compiler/lexer-and-faces.ts) | `implementation` | `module-owned` |
 | [src/modules/data-foundation/forge-compiler/selector-parser.ts](../../../src/modules/data-foundation/forge-compiler/selector-parser.ts) | `implementation` | `module-owned` |

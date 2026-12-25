@@ -43,7 +43,7 @@ describe("official Game Changer deck markers", () => {
       const html = render(view);
       expect(html).toContain('aria-label="Game Changer"');
       expect(html).toContain('href="https://magic.wizards.com/en/formats/commander#gamechangers"');
-      expect(html).toContain("2026-10-28");
+      expect(html).toContain("2026-12-14");
       expect(html).toContain("GC");
     },
   );

@@ -12,6 +12,7 @@ import crypto from "node:crypto";
 import {
   FORGE_CARD_IR_SCHEMA,
   FORGE_COMPILER_VERSION,
+  type ForgeAffectedPlayer,
   type ForgeCardAst,
   type ForgeCardIR,
   type ForgeFaceAst,
@@ -52,6 +53,24 @@ function cleanDescription(raw: string | undefined, cardName: string): string {
     .trim();
 }
 
+function inferAffectedPlayer(params: Record<string, string>): ForgeAffectedPlayer {
+  const raw = (
+    params.DefinedPlayer ??
+    params.Defined ??
+    params.ValidPlayer ??
+    params.SearchPlayer ??
+    ""
+  ).trim();
+  if (!raw) return "you";
+  if (/TargetedController|TriggeredController|TriggeredPlayer|RememberedController/i.test(raw)) {
+    return "targeted-controller";
+  }
+  if (/Opponent/i.test(raw)) return "opponent";
+  if (/^(?:Player|EachPlayer|AllPlayers|Player\.Other)$/i.test(raw)) return "each-player";
+  if (/^You$/i.test(raw)) return "you";
+  return "any";
+}
+
 function parseManaProduction(
   params: Record<string, string>,
   svars: Readonly<Record<string, string>>,
@@ -59,6 +78,7 @@ function parseManaProduction(
   const produced = (params.Produced ?? "C").trim();
   const amount = parseForgeCountExpr(params.Amount, svars);
   const restrictValid = params.RestrictValid;
+  const addsNoCounter = params.AddsNoCounter === "True" ? true : undefined;
 
   if (/^Commander$/i.test(produced) || /CommanderColor/i.test(produced)) {
     return {
@@ -66,6 +86,7 @@ function parseManaProduction(
       colors: ["W", "U", "B", "R", "G"],
       amount,
       ...(restrictValid ? { restrictValid } : {}),
+      ...(addsNoCounter ? { addsNoCounter } : {}),
     };
   }
   if (/^(?:Any|Chosen|Combo Any)$/i.test(produced)) {
@@ -74,6 +95,7 @@ function parseManaProduction(
       colors: ["W", "U", "B", "R", "G"],
       amount,
       ...(restrictValid ? { restrictValid } : {}),
+      ...(addsNoCounter ? { addsNoCounter } : {}),
     };
   }
   if (/^Combo\s+/i.test(produced)) {
@@ -89,6 +111,7 @@ function parseManaProduction(
       colors: colors.length > 0 ? colors : ["C"],
       amount,
       ...(restrictValid ? { restrictValid } : {}),
+      ...(addsNoCounter ? { addsNoCounter } : {}),
     };
   }
 
@@ -107,6 +130,7 @@ function parseManaProduction(
         ? amount
         : { kind: "constant", value: Math.max(1, tokens.length) },
     ...(restrictValid ? { restrictValid } : {}),
+    ...(addsNoCounter ? { addsNoCounter } : {}),
   };
 }
 
@@ -122,9 +146,10 @@ function hasDelayedReturnToZone(node: ForgeResolvedNode, destination: string): b
         }
       }
     }
+    const subOrigin = sub.params.Origin?.toLowerCase() ?? "";
     if (
       (sub.headValue === "ChangeZone" || sub.headValue === "ChangeZoneAll") &&
-      sub.params.Origin?.toLowerCase() === "exile" &&
+      (subOrigin === "exile" || subOrigin === "all" || subOrigin === "any") &&
       sub.params.Destination?.toLowerCase() === destination.toLowerCase()
     ) {
       return true;
@@ -150,15 +175,18 @@ function lowerChangeZone(
   node: ForgeResolvedNode,
   svars: Readonly<Record<string, string>>,
   cardName: string,
-): ForgeLoweredOperation {
+): ForgeLoweredOperation[] {
   const isMass = node.headValue === "ChangeZoneAll";
   const origin = (node.params.Origin ?? "").trim();
+  const originAlt = (node.params.OriginAlternative ?? "").trim().toLowerCase();
   const destination = (node.params.Destination ?? "").trim();
   const originLow = origin.toLowerCase();
   const destLow = destination.toLowerCase();
   const selRaw = node.params.ChangeType ?? node.params.ValidTgts ?? node.params.ValidCards ?? "";
   const selector = selRaw ? parseForgeSelector(selRaw) : undefined;
   const amount = parseForgeCountExpr(node.params.ChangeNum ?? node.params.Amount, svars);
+  const affectedPlayer = inferAffectedPlayer(node.params);
+  const entersTapped = node.params.Tapped === "True" ? true : undefined;
   const statement =
     cleanDescription(node.params.SpellDescription, cardName) ||
     `${isMass ? "Move all" : "Move"} from ${origin || "Any"} to ${destination || "Any"}`;
@@ -174,30 +202,54 @@ function lowerChangeZone(
       (node.params.Defined === "TopOfLibrary" || !node.params.ChangeType)
     ) {
       const returnsToHand = hasDelayedReturnToZone(node, "hand");
-      return {
-        op: returnsToHand ? "delayed-card-advantage" : "impulse-draw",
-        forgeVerb: node.headValue,
-        tier: 1,
-        isMassEffect: isMass,
-        originZone: "library",
-        destinationZone: "exile",
-        selector,
-        amount,
-        statement,
-      };
+      return [
+        {
+          op: returnsToHand ? "delayed-card-advantage" : "impulse-draw",
+          forgeVerb: node.headValue,
+          tier: 1,
+          isMassEffect: isMass,
+          affectedPlayer,
+          originZone: "library",
+          destinationZone: "exile",
+          selector,
+          amount,
+          statement,
+        },
+      ];
     }
     if (node.params.ChangeType || /search/i.test(statement)) {
-      return {
-        op: "tutor-search",
-        forgeVerb: node.headValue,
-        tier: 1,
-        isMassEffect: isMass,
-        originZone: "library",
-        destinationZone: destLow === "library" ? "top-of-library" : destLow,
-        selector: selector ?? parseForgeSelector("Card"),
-        amount,
-        statement,
-      };
+      const ops: ForgeLoweredOperation[] = [
+        {
+          op: "tutor-search",
+          forgeVerb: node.headValue,
+          tier: 1,
+          isMassEffect: isMass,
+          affectedPlayer,
+          originZone: "library",
+          destinationZone: destLow === "library" ? "top-of-library" : destLow,
+          ...(entersTapped ? { entersTapped } : {}),
+          selector: selector ?? parseForgeSelector("Card"),
+          amount,
+          statement,
+        },
+      ];
+      // Finale of Devastation: `Origin$ Library | OriginAlternative$ Graveyard` -> also recursion!
+      if (originAlt === "graveyard" && ["battlefield", "hand"].includes(destLow)) {
+        ops.push({
+          op: "recursion-reanimate",
+          forgeVerb: `${node.headValue}(OriginAlternative$Graveyard)`,
+          tier: 1,
+          isMassEffect: isMass,
+          affectedPlayer,
+          originZone: "graveyard",
+          destinationZone: destLow,
+          ...(entersTapped ? { entersTapped } : {}),
+          selector: selector ?? parseForgeSelector("Card"),
+          amount,
+          statement,
+        });
+      }
+      return ops;
     }
   }
 
@@ -206,126 +258,155 @@ function lowerChangeZone(
     originLow === "graveyard" &&
     ["battlefield", "hand", "library"].includes(destLow)
   ) {
-    return {
-      op: "recursion-reanimate",
-      forgeVerb: node.headValue,
-      tier: 1,
-      isMassEffect: isMass,
-      originZone: "graveyard",
-      destinationZone: destLow,
-      selector,
-      amount,
-      statement,
-    };
+    return [
+      {
+        op: "recursion-reanimate",
+        forgeVerb: node.headValue,
+        tier: 1,
+        isMassEffect: isMass,
+        affectedPlayer,
+        originZone: "graveyard",
+        destinationZone: destLow,
+        ...(entersTapped ? { entersTapped } : {}),
+        selector,
+        amount,
+        statement,
+      },
+    ];
   }
 
   // 3. Graveyard -> Exile => interaction-graveyard-hate
   if (originLow === "graveyard" && destLow === "exile") {
-    return {
-      op: "interaction-graveyard-hate",
-      forgeVerb: node.headValue,
-      tier: 1,
-      isMassEffect: isMass,
-      originZone: "graveyard",
-      destinationZone: "exile",
-      selector,
-      amount,
-      statement,
-    };
+    return [
+      {
+        op: "interaction-graveyard-hate",
+        forgeVerb: node.headValue,
+        tier: 1,
+        isMassEffect: isMass,
+        affectedPlayer,
+        originZone: "graveyard",
+        destinationZone: "exile",
+        selector,
+        amount,
+        statement,
+      },
+    ];
   }
 
   // 4. Battlefield -> Exile: blink-flicker vs interaction-exile-removal
   if (originLow === "battlefield" && destLow === "exile") {
     const returnsToBf = hasDelayedReturnToZone(node, "battlefield");
-    return {
-      op: returnsToBf ? "blink-flicker" : "interaction-exile-removal",
-      forgeVerb: node.headValue,
-      tier: 1,
-      isMassEffect: isMass,
-      originZone: "battlefield",
-      destinationZone: "exile",
-      selector,
-      targetSelector: node.params.ValidTgts ? parseForgeSelector(node.params.ValidTgts) : selector,
-      amount,
-      statement,
-    };
+    return [
+      {
+        op: returnsToBf ? "blink-flicker" : "interaction-exile-removal",
+        forgeVerb: node.headValue,
+        tier: 1,
+        isMassEffect: isMass,
+        affectedPlayer,
+        originZone: "battlefield",
+        destinationZone: "exile",
+        selector,
+        targetSelector: node.params.ValidTgts ? parseForgeSelector(node.params.ValidTgts) : selector,
+        amount,
+        statement,
+      },
+    ];
   }
 
   // 5. Battlefield -> Hand / Library: self-bounce-engine vs interaction-bounce
   if (originLow === "battlefield" && (destLow === "hand" || destLow === "library")) {
     const selfOnly = selectorTargetsSelfOrYouOnly(selector, node.params);
-    return {
-      op: selfOnly ? "self-bounce-engine" : "interaction-bounce",
-      forgeVerb: node.headValue,
-      tier: 1,
-      isMassEffect: isMass,
-      originZone: "battlefield",
-      destinationZone: destLow,
-      selector,
-      targetSelector: node.params.ValidTgts ? parseForgeSelector(node.params.ValidTgts) : selector,
-      amount,
-      statement,
-    };
+    return [
+      {
+        op: selfOnly ? "self-bounce-engine" : "interaction-bounce",
+        forgeVerb: node.headValue,
+        tier: 1,
+        isMassEffect: isMass,
+        affectedPlayer,
+        originZone: "battlefield",
+        destinationZone: destLow,
+        selector,
+        targetSelector: node.params.ValidTgts ? parseForgeSelector(node.params.ValidTgts) : selector,
+        amount,
+        statement,
+      },
+    ];
   }
 
-  // 6. Exile -> Hand / Battlefield (e.g., delayed return or cast/return from exile)
-  if (originLow === "exile" && (destLow === "hand" || destLow === "battlefield")) {
-    return {
-      op: destLow === "hand" ? "delayed-card-advantage" : "blink-flicker",
-      forgeVerb: node.headValue,
-      tier: 1,
-      isMassEffect: isMass,
-      originZone: "exile",
-      destinationZone: destLow,
-      selector,
-      amount,
-      statement,
-    };
+  // 6. Exile / All -> Hand / Battlefield (e.g., delayed return or blink return sub-ability)
+  if (
+    (originLow === "exile" || originLow === "all" || originLow === "any") &&
+    (destLow === "hand" || destLow === "battlefield")
+  ) {
+    return [
+      {
+        op: destLow === "hand" ? "delayed-card-advantage" : "blink-flicker",
+        forgeVerb: node.headValue,
+        tier: 1,
+        isMassEffect: isMass,
+        affectedPlayer,
+        originZone: originLow,
+        destinationZone: destLow,
+        selector,
+        amount,
+        statement,
+      },
+    ];
   }
 
   // 7. Hand -> Battlefield (cheat into play / put land onto battlefield)
   if (originLow === "hand" && destLow === "battlefield") {
-    return {
-      op: "cast-or-play-permission",
-      forgeVerb: node.headValue,
-      tier: 1,
-      isMassEffect: isMass,
-      originZone: "hand",
-      destinationZone: "battlefield",
-      selector,
-      amount,
-      statement,
-    };
+    return [
+      {
+        op: "cast-or-play-permission",
+        forgeVerb: node.headValue,
+        tier: 1,
+        isMassEffect: isMass,
+        affectedPlayer,
+        originZone: "hand",
+        destinationZone: "battlefield",
+        ...(entersTapped ? { entersTapped } : {}),
+        selector,
+        amount,
+        statement,
+      },
+    ];
   }
 
   // 8. Stack -> Exile / Hand / Library (counter-like stack exile/bounce)
   if (originLow === "stack" && ["exile", "hand", "library"].includes(destLow)) {
-    return {
-      op: "interaction-counterspell",
-      forgeVerb: node.headValue,
-      tier: 1,
-      isMassEffect: isMass,
-      originZone: "stack",
-      destinationZone: destLow,
-      selector,
-      targetSelector: node.params.ValidTgts ? parseForgeSelector(node.params.ValidTgts) : selector,
-      amount,
-      statement,
-    };
+    return [
+      {
+        op: "interaction-counterspell",
+        forgeVerb: node.headValue,
+        tier: 1,
+        isMassEffect: isMass,
+        affectedPlayer,
+        originZone: "stack",
+        destinationZone: destLow,
+        selector,
+        targetSelector: node.params.ValidTgts ? parseForgeSelector(node.params.ValidTgts) : selector,
+        amount,
+        statement,
+      },
+    ];
   }
 
   // Generic ChangeZone (e.g., Any -> Exile, Hand -> Library/Exile)
-  return {
-    op: destLow === "exile" ? "interaction-exile-removal" : "interaction-bounce",
-    forgeVerb: node.headValue,
-    tier: 2,
-    isMassEffect: isMass,
-    originZone: originLow || undefined,
-    destinationZone: destLow || undefined,
-    selector,
-    amount,
-    statement,
-  };
+  return [
+    {
+      op: destLow === "exile" ? "interaction-exile-removal" : "interaction-bounce",
+      forgeVerb: node.headValue,
+      tier: 2,
+      isMassEffect: isMass,
+      affectedPlayer,
+      originZone: originLow || undefined,
+      destinationZone: destLow || undefined,
+      selector,
+      amount,
+      statement,
+    },
+  ];
 }
 
 /**
@@ -357,7 +438,7 @@ function lowerEffectNode(
   switch (verb) {
     case "ChangeZone":
     case "ChangeZoneAll":
-      outOps.push(lowerChangeZone(node, svars, cardName));
+      outOps.push(...lowerChangeZone(node, svars, cardName));
       break;
 
     case "Mana":
@@ -395,6 +476,7 @@ function lowerEffectNode(
         forgeVerb: verb,
         tier: 1,
         isMassEffect: p.Defined === "Player" || p.Defined === "EachPlayer",
+        affectedPlayer: inferAffectedPlayer(p),
         selector: p.Defined ? parseForgeSelector(p.Defined) : tgtSel,
         amount: parseForgeCountExpr(p.NumCards, svars),
         statement: statement || "Draw a card.",
@@ -521,6 +603,7 @@ function lowerEffectNode(
         forgeVerb: verb,
         tier: 1,
         isMassEffect: verb === "SacrificeAll" || p.Defined === "Player" || p.Defined === "Player.Opponent",
+        affectedPlayer: p.Defined ? inferAffectedPlayer(p) : "any",
         selector: p.SacValid ? parseForgeSelector(p.SacValid) : validSel,
         targetSelector: p.Defined ? parseForgeSelector(p.Defined) : tgtSel,
         amount: parseForgeCountExpr(p.Amount, svars),
@@ -537,6 +620,7 @@ function lowerEffectNode(
         forgeVerb: verb,
         tier: 1,
         isMassEffect: verb === "DamageAll" || verb === "DamageEach",
+        affectedPlayer: p.Defined ? inferAffectedPlayer(p) : "any",
         selector: validSel,
         targetSelector: tgtSel,
         amount: parseForgeCountExpr(p.NumDmg, svars),
@@ -545,9 +629,13 @@ function lowerEffectNode(
       break;
 
     case "Pump":
-    case "PumpAll":
+    case "PumpAll": {
+      const grantsProtectiveKw =
+        Boolean(p.KW) &&
+        /\b(?:Hexproof|Indestructible|Shroud|Protection)\b/i.test(p.KW) &&
+        !(p.NumDef && p.NumDef.trim().startsWith("-"));
       outOps.push({
-        op: "pump-modify-pt",
+        op: grantsProtectiveKw ? "protection-grant" : "pump-modify-pt",
         forgeVerb: verb,
         tier: 1,
         isMassEffect: verb === "PumpAll",
@@ -560,6 +648,7 @@ function lowerEffectNode(
         statement: statement || `Modify P/T (${p.NumAtt ?? "+0"}/${p.NumDef ?? "+0"}).`,
       });
       break;
+    }
 
     case "Tap":
     case "TapAll":
@@ -1811,6 +1900,8 @@ export function compileForgeCardAstToIR(params: {
   let hasDraw = false;
   let hasInteraction = false;
   let hasRecursion = false;
+  let hasProtection = false;
+  let hasBlink = false;
   let entersTapped = false;
   let entersTappedConditional = false;
 
@@ -1846,11 +1937,36 @@ export function compileForgeCardAstToIR(params: {
         else if (op.tier === 2) tier2Ops += 1;
         else tier3Ops += 1;
 
-        if (op.op === "add-mana") hasManaProduction = true;
-        if (op.op === "tutor-search") hasTutor = true;
-        if (DRAW_SET.has(op.op)) hasDraw = true;
+        if (op.op === "add-mana") {
+          hasManaProduction = true;
+          if (op.manaProduction?.addsNoCounter) hasProtection = true;
+        }
+        if (
+          op.op === "tutor-search" &&
+          op.affectedPlayer !== "targeted-controller" &&
+          op.affectedPlayer !== "opponent"
+        ) {
+          hasTutor = true;
+        }
+        if (
+          DRAW_SET.has(op.op) &&
+          op.affectedPlayer !== "targeted-controller" &&
+          op.affectedPlayer !== "opponent"
+        ) {
+          hasDraw = true;
+        }
         if (INTERACTION_SET.has(op.op)) hasInteraction = true;
         if (op.op === "recursion-reanimate") hasRecursion = true;
+        if (
+          op.op === "protection-grant" ||
+          op.op === "prevent-damage" ||
+          op.op === "regenerate" ||
+          op.op === "phase-out" ||
+          op.forgeVerb === "S:CantBeCountered"
+        ) {
+          hasProtection = true;
+        }
+        if (op.op === "blink-flicker") hasBlink = true;
         if (op.op === "enter-tapped") {
           entersTapped = true;
           if (/\bunless\b|\bif you control\b|\bpay \d+ life\b|\breveal\b/i.test(op.statement)) {
@@ -1888,6 +2004,8 @@ export function compileForgeCardAstToIR(params: {
       hasDraw,
       hasInteraction,
       hasRecursion,
+      hasProtection,
+      hasBlink,
       entersTapped,
       entersTappedConditional,
     },

@@ -3879,6 +3879,12 @@
       "placement": "module-owned"
     },
     {
+      "path": "src/modules/data-foundation/forge-compiler/forge-selector-evaluator.ts",
+      "moduleId": "data",
+      "role": "implementation",
+      "placement": "module-owned"
+    },
+    {
       "path": "src/modules/data-foundation/forge-compiler/count-and-cost-parser.ts",
       "moduleId": "data",
       "role": "implementation",
@@ -3930,6 +3936,18 @@
       "path": "scripts/build-forge-semantic-catalog.ts",
       "moduleId": "data",
       "role": "command",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/deck-analysis/01-basic-analysis/basic/forge-stage-extraction.ts",
+      "moduleId": "basic",
+      "role": "implementation",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/deck-analysis/01-basic-analysis/__tests__/forge-stage-extraction.test.ts",
+      "moduleId": "basic",
+      "role": "test",
       "placement": "module-owned"
     }
   ]

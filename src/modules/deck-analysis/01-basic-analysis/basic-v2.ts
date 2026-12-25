@@ -45,6 +45,10 @@ export {
   type SearchPoolBinding,
 } from "./basic/basic-handoff-contracts";
 export { extractBasicStageV2, type BasicExtractedStageV2 } from "./basic/stage-extraction";
+export {
+  extractBasicStageFromForgeIR,
+  type NativeForgeBasicStageInput,
+} from "./basic/forge-stage-extraction";
 
 export function assembleBasicAnalysisHandoffV9(
   input: Parameters<typeof assembleBasicAnalysisHandoffV2>[0],
