@@ -489,7 +489,7 @@ A:AB$ ChangeZone | Cost$ 2 T Sac<1/CARDNAME> | Origin$ Library | Destination$ Ha
 Name:Synthetic Niche Card
 ManaCost:1 U
 Types:Sorcery
-A:SP$ VillainousChoice | SpellDescription$ Target opponent faces a villainous choice.
+A:SP$ SyntheticCustomRule | SpellDescription$ Target opponent faces a custom niche rule.
 `,
       "synthetic/niche.txt",
     );
@@ -531,12 +531,12 @@ A:AB$ Draw | Cost$ T | Defined$ You | NumCards$ 1 | SpellDescription$ Draw a car
         typeLine: "Sorcery",
         colors: ["U"],
         colorIdentity: ["U"],
-        oracleText: "Target opponent faces a villainous choice.",
+        oracleText: "Target opponent faces a custom niche rule.",
         forgeScript: `
 Name:Synthetic Niche Card
 ManaCost:1 U
 Types:Sorcery
-A:SP$ VillainousChoice | SpellDescription$ Target opponent faces a villainous choice.
+A:SP$ SyntheticCustomRule | SpellDescription$ Target opponent faces a custom niche rule.
 `,
       },
     ]);
@@ -548,7 +548,7 @@ A:SP$ VillainousChoice | SpellDescription$ Target opponent faces a villainous ch
     expect(nicheHint).toMatchObject({
       oracleId: "syn-niche",
       missingFromForgeCatalog: false,
-      rawOracleText: "Target opponent faces a villainous choice.",
+      rawOracleText: "Target opponent faces a custom niche rule.",
     });
     expect(nicheHint!.unmappedAbilityCount).toBeGreaterThanOrEqual(1);
   });

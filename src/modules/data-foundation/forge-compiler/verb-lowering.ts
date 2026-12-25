@@ -1132,6 +1132,147 @@ function lowerEffectNode(
       break;
     }
 
+    case "EachDamage":
+      outOps.push({
+        op: "interaction-damage",
+        forgeVerb: verb,
+        tier: 1,
+        isMassEffect: true,
+        selector: validSel,
+        amount: parseForgeCountExpr(p.NumDmg, svars),
+        statement: statement || "Each matching creature deals damage",
+      });
+      break;
+
+    case "AddOrRemoveCounter":
+      outOps.push({
+        op: "put-counter",
+        forgeVerb: verb,
+        tier: 1,
+        isMassEffect: false,
+        selector: validSel,
+        counterType: p.CounterType ?? "Any",
+        amount: parseForgeCountExpr(p.CounterNum ?? "1", svars),
+        statement: statement || "Add or remove a counter",
+      });
+      break;
+
+    case "DigMultiple":
+      outOps.push({
+        op: "dig-selection",
+        forgeVerb: verb,
+        tier: 1,
+        isMassEffect: false,
+        affectedPlayer: inferAffectedPlayer(p),
+        selector: validSel,
+        amount: parseForgeCountExpr(p.DigNum ?? "3", svars),
+        statement: statement || "Look at top cards and put matching cards into hand/battlefield",
+      });
+      break;
+
+    case "Endure":
+      outOps.push({
+        op: "put-counter",
+        forgeVerb: verb,
+        tier: 1,
+        isMassEffect: false,
+        selector: validSel,
+        counterType: "P1P1",
+        amount: parseForgeCountExpr(p.Num ?? "1", svars),
+        statement: statement || "Endure (put +1/+1 counters or create Spirit token)",
+      });
+      break;
+
+    case "Radiation":
+      outOps.push({
+        op: "put-counter",
+        forgeVerb: verb,
+        tier: 2,
+        isMassEffect: Boolean(p.Defined && /Player|Opponent/i.test(p.Defined)),
+        affectedPlayer: inferAffectedPlayer(p),
+        counterType: "RAD",
+        amount: parseForgeCountExpr(p.Num ?? "1", svars),
+        statement: statement || "Get rad counters",
+      });
+      break;
+
+    case "Learn":
+      outOps.push({
+        op: "loot-connive",
+        forgeVerb: verb,
+        tier: 2,
+        isMassEffect: false,
+        affectedPlayer: "you",
+        statement: statement || "Learn (may discard a card to draw a card)",
+      });
+      break;
+
+    case "PermanentCreature":
+      outOps.push({
+        op: "cost-reduction",
+        forgeVerb: verb,
+        tier: 2,
+        isMassEffect: false,
+        selector: validSel,
+        statement: statement || "Alternative or reduced casting cost",
+      });
+      break;
+
+    case "GainControlVariant":
+    case "ControlSpell":
+      outOps.push({
+        op: "gain-control",
+        forgeVerb: verb,
+        tier: 1,
+        isMassEffect: verb === "GainControlVariant" && Boolean(p.AllValid),
+        selector: validSel,
+        statement: statement || "Gain control of permanent or spell",
+      });
+      break;
+
+    case "VillainousChoice": {
+      const choiceOps: ForgeLoweredOperation[] = [];
+      for (const ch of node.choices) {
+        lowerEffectNode(ch, svars, cardName, choiceOps, unmappedVerbs);
+      }
+      outOps.push({
+        op: "choice",
+        forgeVerb: verb,
+        tier: 2,
+        isMassEffect: false,
+        affectedPlayer: inferAffectedPlayer(p),
+        statement: statement || "Opponent faces a villainous choice",
+        ...(choiceOps.length > 0 ? { subOps: choiceOps } : {}),
+      });
+      break;
+    }
+
+    case "Airbend":
+      outOps.push({
+        op: "interaction-exile-removal",
+        forgeVerb: verb,
+        tier: 2,
+        isMassEffect: false,
+        selector: validSel,
+        statement: statement || "Airbend (exile and allow recast)",
+      });
+      break;
+
+    case "Recruit":
+    case "Assimilate":
+    case "ChangeCombatants":
+    case "EndOfTurn":
+    case "Nothing":
+      outOps.push({
+        op: "keyword-ability",
+        forgeVerb: verb,
+        tier: 2,
+        isMassEffect: false,
+        selector: validSel,
+        statement: statement || `Forge effect: ${verb}`,
+      });
+      break;
+
     default:
       unmappedVerbs.push(verb);
       outOps.push({
@@ -1282,6 +1423,90 @@ function lowerStaticNode(
     ];
   }
 
+  if (mode === "UntapOtherPlayer") {
+    return [
+      {
+        op: "untap",
+        forgeVerb: `S:${mode}`,
+        tier: 1,
+        isMassEffect: true,
+        selector: affected,
+        statement,
+      },
+    ];
+  }
+
+  if (mode === "IgnoreLegendRule") {
+    return [
+      {
+        op: "replacement-skip-or-modify",
+        forgeVerb: `S:${mode}`,
+        tier: 1,
+        isMassEffect: true,
+        selector: affected,
+        statement,
+      },
+    ];
+  }
+
+  if (mode === "AttackRestrict") {
+    return [
+      {
+        op: "stax-restriction",
+        forgeVerb: `S:${mode}`,
+        tier: 1,
+        isMassEffect: true,
+        selector: affected,
+        statement,
+      },
+    ];
+  }
+
+  if (
+    mode === "ManaConvert" ||
+    mode === "ActivateAbilityAsIfHaste" ||
+    mode === "CombatDamageToughness" ||
+    mode === "AssignCombatDamageAsUnblocked" ||
+    mode === "UnspentMana" ||
+    mode === "IgnoreLandWalk" ||
+    mode === "TapPowerValue"
+  ) {
+    return [
+      {
+        op: "grant-ability",
+        forgeVerb: `S:${mode}`,
+        tier: mode === "ManaConvert" || mode === "ActivateAbilityAsIfHaste" ? 1 : 2,
+        isMassEffect: true,
+        selector: affected,
+        statement,
+      },
+    ];
+  }
+
+  if (mode === "OptionalAttackCost") {
+    const grantedOps: ForgeLoweredOperation[] = [];
+    for (const g of node.grantedAbilities) {
+      if (g.headKey === "Mode") {
+        for (const sub of g.subAbilities) {
+          lowerEffectNode(sub, svars, cardName, grantedOps, unmappedVerbs);
+        }
+      } else {
+        lowerEffectNode(g, svars, cardName, grantedOps, unmappedVerbs);
+      }
+    }
+    return [
+      {
+        op: "grant-ability",
+        forgeVerb: `S:${mode}`,
+        tier: 2,
+        isMassEffect: false,
+        selector: affected,
+        statement,
+        ...(grantedOps.length > 0 ? { subOps: grantedOps } : {}),
+      },
+    ];
+  }
+
   if (mode === "Continuous") {
     const ops: ForgeLoweredOperation[] = [];
     if (p.AdjustLandPlays) {
@@ -1311,7 +1536,13 @@ function lowerStaticNode(
     if (node.grantedAbilities.length > 0) {
       const grantedOps: ForgeLoweredOperation[] = [];
       for (const g of node.grantedAbilities) {
-        lowerEffectNode(g, svars, cardName, grantedOps, unmappedVerbs);
+        if (g.headKey === "Mode") {
+          for (const sub of g.subAbilities) {
+            lowerEffectNode(sub, svars, cardName, grantedOps, unmappedVerbs);
+          }
+        } else {
+          lowerEffectNode(g, svars, cardName, grantedOps, unmappedVerbs);
+        }
       }
       ops.push({
         op: "grant-ability",

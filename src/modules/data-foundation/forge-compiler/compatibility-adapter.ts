@@ -20,7 +20,8 @@ import {
   capabilitySetSchema,
   type IntrinsicCapabilitySet,
 } from "../capability-contracts";
-import { linkedChoiceProfileSchema } from "../semantics/rule-declarations-linked-choice";
+import { V15_ADDITIONAL_KEYWORDS } from "../semantics/rule-declarations-v15";
+import { v16ProfileSchema } from "../semantics/rule-declarations-v16";
 import {
   FORGE_COMPILER_VERSION,
   type ForgeCardIR,
@@ -30,13 +31,13 @@ import {
   type ForgeSelectorAst,
 } from "./contracts";
 
-export const FORGE_ADAPTER_PROFILE_SCHEMA = "RuleAlignedIntrinsicProfile@12" as const;
-export const FORGE_ADAPTER_GRAMMAR_VERSION = "rule-aligned-declarations@10" as const;
+export const FORGE_ADAPTER_PROFILE_SCHEMA = "RuleAlignedIntrinsicProfile@18" as const;
+export const FORGE_ADAPTER_GRAMMAR_VERSION = "rule-aligned-declarations@16" as const;
 export const FORGE_ADAPTER_PRODUCER_VERSION = `forge-compiler@${FORGE_COMPILER_VERSION}` as const;
 export const FORGE_ADAPTER_AUDIT_VERSION = "forge-deterministic-v1" as const;
 
-type LinkedChoiceProfile = z.infer<typeof linkedChoiceProfileSchema>;
-type LinkedChoiceAbility = LinkedChoiceProfile["abilities"][number];
+type AdapterProfile = z.infer<typeof v16ProfileSchema>;
+type LinkedChoiceAbility = AdapterProfile["abilities"][number];
 type LinkedChoiceInstruction = LinkedChoiceAbility["instructions"][number];
 type LinkedChoiceQuery = LinkedChoiceAbility["queries"][number];
 type LinkedChoiceQuantity = LinkedChoiceAbility["quantities"][number];
@@ -65,7 +66,7 @@ const VALID_ZONES = new Set([
   "command",
   "stack",
 ]);
-const VALID_KEYWORDS = new Set([
+const VALID_KEYWORDS = new Set<string>([
   "flying",
   "lifelink",
   "deathtouch",
@@ -78,7 +79,28 @@ const VALID_KEYWORDS = new Set([
   "haste",
   "enchant",
   "read-ahead",
+  ...V15_ADDITIONAL_KEYWORDS,
 ]);
+
+const WORD_TO_NUM: Record<string, number> = {
+  a: 1,
+  an: 1,
+  one: 1,
+  two: 2,
+  three: 3,
+  four: 4,
+  five: 5,
+  six: 6,
+  seven: 7,
+  eight: 8,
+  nine: 9,
+  ten: 10,
+};
+
+function parseSmallWordOrInt(raw: string): number | null {
+  if (/^\d+$/.test(raw)) return Number(raw);
+  return WORD_TO_NUM[raw.toLowerCase()] ?? null;
+}
 
 export type ForgeLineAlignmentSummary = {
   matchedByText: number;
@@ -93,11 +115,17 @@ export type AdaptedForgeCardResult = {
   unmodeledLineCount: number;
 };
 
-function normalizeAlignText(text: string): string {
-  return text
+function normalizeAlignText(text: string, faceName?: string): string {
+  let s = text;
+  if (faceName && faceName.length >= 2) {
+    s = s.split(faceName).join(" this_source ");
+  }
+  return s
+    .replace(/\bCARDNAME\b/g, " this_source ")
+    .replace(/\bthis (?:land|artifact|creature|enchantment|permanent|planeswalker|battle|spell)\b/gi, " this_source ")
+    .replace(/\{([^}]+)\}/g, (_, sym: string) => ` sym_${sym.toLowerCase().replace(/[^a-z0-9]/g, "")} `)
     .toLowerCase()
-    .replace(/\{[^}]+\}/g, " ")
-    .replace(/[^a-z0-9\s]/g, " ")
+    .replace(/[^a-z0-9_\s]/g, " ")
     .replace(/\s+/g, " ")
     .trim();
 }
@@ -119,6 +147,7 @@ export function alignForgeAbilityToFaceLines(
   description: string | null,
   faceLines: ReadonlyArray<{ lineIndex: number; text: string }>,
   chapterNumber?: number,
+  faceName?: string,
 ): { lineIndexes: number[]; matched: boolean } {
   if (faceLines.length === 0) {
     return { lineIndexes: [], matched: false };
@@ -135,26 +164,32 @@ export function alignForgeAbilityToFaceLines(
   }
 
   if (description) {
-    const normDesc = normalizeAlignText(description);
+    // Special-case Forge `K:Equip:<cost>` description (e.g. "Equip:1", "Equip:0")
+    if (/^Equip:/i.test(description.trim())) {
+      const eqLine = faceLines.find((l) => /^Equip\b/i.test(l.text.trim()));
+      if (eqLine) return { lineIndexes: [eqLine.lineIndex], matched: true };
+    }
+
+    const normDesc = normalizeAlignText(description, faceName);
     if (normDesc.length >= 4) {
       // Pass 1: exact substring match
       for (const line of faceLines) {
-        const normLine = normalizeAlignText(line.text);
+        const normLine = normalizeAlignText(line.text, faceName);
         if (normLine.includes(normDesc) || (normLine.length >= 6 && normDesc.includes(normLine))) {
           return { lineIndexes: [line.lineIndex], matched: true };
         }
       }
-      // Pass 2: best token Jaccard overlap >= 0.32
+      // Pass 2: best token Jaccard overlap >= 0.30
       let bestIdx = -1;
       let bestScore = 0;
       for (const line of faceLines) {
-        const score = tokenJaccard(normDesc, normalizeAlignText(line.text));
+        const score = tokenJaccard(normDesc, normalizeAlignText(line.text, faceName));
         if (score > bestScore) {
           bestScore = score;
           bestIdx = line.lineIndex;
         }
       }
-      if (bestIdx >= 0 && bestScore >= 0.32) {
+      if (bestIdx >= 0 && bestScore >= 0.3) {
         return { lineIndexes: [bestIdx], matched: true };
       }
     }
@@ -287,26 +322,99 @@ function buildSelectorObject(ast: ForgeSelectorAst | undefined): {
 class AbilityBuilderCtx {
   readonly queries: LinkedChoiceQuery[] = [];
   readonly quantities: LinkedChoiceQuantity[] = [];
+  lastTargetQueryKey: string | null = null;
+  private youPlayerKey: string | null = null;
 
   addObjectQuery(
     ast: ForgeSelectorAst | undefined,
     zone: "library" | "hand" | "battlefield" | "graveyard" | "exile" | "command" | "stack",
     selection: "all" | "target" | "up-to" | "chosen" | "source" | "enchanted-object" | "event-object" | "created-object" | "referenced-object",
     overridePerspective?: "you" | "opponent" | "each-opponent" | "each-player" | "any",
+    overrideRelation?: "controlled-by" | "owned-by" | "any",
+    overrideQualifier?: string | null,
   ): string | null {
     if (this.queries.length >= 16) return null;
     const queryKey = `q${this.queries.length}` as LinkedChoiceQuery["queryKey"];
     const sel = buildSelectorObject(ast);
     const perspective = overridePerspective ?? sel.perspective;
+    const relation = overrideRelation ?? sel.relation;
+    const qualifier = overrideQualifier !== undefined ? overrideQualifier : sel.qualifier;
     this.queries.push({
       queryKey,
       kind: "objects",
       location: { kind: "zone", zone },
       selection,
       perspective,
-      relation: sel.relation,
+      relation,
       objects: { anyOf: sel.anyOf } as never,
-      qualifier: sel.qualifier,
+      qualifier,
+    });
+    if (selection === "target") this.lastTargetQueryKey = queryKey;
+    return queryKey;
+  }
+
+  addSelfSourceQuery(faceCardTypes: readonly string[]): string | null {
+    if (this.queries.length >= 16) return null;
+    const queryKey = `q${this.queries.length}` as LinkedChoiceQuery["queryKey"];
+    const preds: Array<Record<string, unknown>> = [{ kind: "source-relation", value: "source" }];
+    for (const ct of faceCardTypes) {
+      if (VALID_CARD_TYPES.has(ct)) {
+        preds.push({ kind: "card-type", operator: "is", value: ct });
+      }
+    }
+    this.queries.push({
+      queryKey,
+      kind: "objects",
+      location: { kind: "zone", zone: "battlefield" },
+      selection: "source",
+      perspective: "you",
+      relation: "controlled-by",
+      objects: { anyOf: [{ allOf: preds }] } as never,
+      qualifier: null,
+    });
+    return queryKey;
+  }
+
+  addSimpleLibraryCardQuery(
+    selection: "referenced-object" | "chosen",
+    qualifier: string | null,
+  ): string | null {
+    if (this.queries.length >= 16) return null;
+    const queryKey = `q${this.queries.length}` as LinkedChoiceQuery["queryKey"];
+    this.queries.push({
+      queryKey,
+      kind: "objects",
+      location: { kind: "zone", zone: "library" },
+      selection,
+      perspective: "you",
+      relation: "owned-by",
+      objects: { anyOf: [{ allOf: [{ kind: "object-kind", value: "card" }] }] } as never,
+      qualifier,
+    });
+    return queryKey;
+  }
+
+  addEquippedCreatureQuery(): string | null {
+    if (this.queries.length >= 16) return null;
+    const queryKey = `q${this.queries.length}` as LinkedChoiceQuery["queryKey"];
+    this.queries.push({
+      queryKey,
+      kind: "objects",
+      location: { kind: "zone", zone: "battlefield" },
+      selection: "enchanted-object",
+      perspective: "any",
+      relation: "any",
+      objects: {
+        anyOf: [
+          {
+            allOf: [
+              { kind: "card-type", operator: "is", value: "Creature" },
+              { kind: "source-relation", value: "enchanted-object" },
+            ],
+          },
+        ],
+      } as never,
+      qualifier: "equipped creature",
     });
     return queryKey;
   }
@@ -314,6 +422,7 @@ class AbilityBuilderCtx {
   addPlayerQuery(
     players: "you" | "each-opponent" | "each-player" | "target-opponent" | "target-controller" | "object-owner" | "event-player" | "chosen-player",
   ): string | null {
+    if (players === "you" && this.youPlayerKey) return this.youPlayerKey;
     if (this.queries.length >= 16) return null;
     const queryKey = `q${this.queries.length}` as LinkedChoiceQuery["queryKey"];
     this.queries.push({
@@ -321,6 +430,7 @@ class AbilityBuilderCtx {
       kind: "players",
       players,
     });
+    if (players === "you") this.youPlayerKey = queryKey;
     return queryKey;
   }
 
@@ -364,10 +474,16 @@ function lowerOpToInstructions(
   op: ForgeLoweredOperation,
   ctx: AbilityBuilderCtx,
   out: LinkedChoiceInstruction[],
+  abMeta?: {
+    kind: ForgeLoweredAbility["kind"];
+    alignedText: string;
+    hasSiblingShuffle: boolean;
+  },
 ): void {
   if (out.length >= 32) return;
   const nextClauseKey = () => `c${out.length}` as LinkedChoiceInstruction["clauseKey"];
   const stmt = clampStatement(op.statement, op.op);
+  const alignedText = abMeta?.alignedText ?? stmt;
   const dur: LinkedChoiceInstruction["duration"] =
     op.duration === "Permanent" || op.duration === "permanent"
       ? "permanent"
@@ -448,19 +564,119 @@ function lowerOpToInstructions(
     return;
   }
 
-  // 2. Tutor / Library Search
+  // 2. Tutor / Library Search — decompose into canonical CR sequence:
+  //    `search` -> (optional `reveal-select`) -> `move-zone` / `shuffle` (CR order: top-of-library shuffles first!)
   if (op.op === "tutor-search") {
-    const qk = ctx.addObjectQuery(op.selector, "library", "chosen", "you");
+    const originZone = normalizeZone(op.originZone, "library");
+    const isLibrary = originZone === "library";
+    const qk = ctx.addObjectQuery(
+      op.selector,
+      originZone,
+      "chosen",
+      "you",
+      isLibrary ? "owned-by" : undefined,
+    );
     const vKey = ctx.addCountQuantity(op.amount);
-    const destText = op.destinationZone ? ` Put it into ${op.destinationZone}.` : "";
+    const sourceText = alignedText || stmt;
+    const isOptional =
+      /\byou may search your library\b/i.test(sourceText) ||
+      /^You may search\b/i.test(stmt);
+    const searchStmt = /\bsearch your library\b/i.test(stmt)
+      ? stmt
+      : isOptional
+        ? "You may search your library for a card."
+        : "Search your library for a card.";
+
     out.push({
       clauseKey: nextClauseKey(),
       operation: "search",
-      statement: clampStatement(`${stmt}${/put|battlefield|hand|graveyard|top/i.test(stmt) ? "" : destText}`, "Search your library."),
+      statement: clampStatement(searchStmt, "Search your library for a card."),
       queryKeys: (qk ? [qk] : []) as never,
       quantityKeys: (vKey ? [vKey] : []) as never,
       duration: "one-shot",
     });
+
+    const hasReveal = /\breveal (?:it|that card)\b/i.test(sourceText);
+    if (hasReveal && qk && out.length < 32) {
+      out.push({
+        clauseKey: nextClauseKey(),
+        operation: "reveal-select",
+        statement: "Reveal that card.",
+        queryKeys: [qk] as never,
+        quantityKeys: [],
+        duration: "one-shot",
+      });
+    }
+
+    const rawDest = (op.destinationZone ?? "").toLowerCase();
+    const resolvedDest: "hand" | "top-of-library" | "battlefield" | "graveyard" | null =
+      rawDest === "hand"
+        ? "hand"
+        : rawDest === "top-of-library" || rawDest === "topoflibrary" || rawDest === "library"
+          ? "top-of-library"
+          : rawDest === "battlefield"
+            ? "battlefield"
+            : rawDest === "graveyard"
+              ? "graveyard"
+              : /\b(?:on|to) (?:the )?top\b/i.test(sourceText)
+                ? "top-of-library"
+                : /\b(?:onto|to) the battlefield\b/i.test(sourceText)
+                  ? "battlefield"
+                  : /\b(?:into|to) (?:your|its owner's) hand\b/i.test(sourceText)
+                    ? "hand"
+                    : /\b(?:into|to) (?:your|its owner's) graveyard\b/i.test(sourceText)
+                      ? "graveyard"
+                      : null;
+
+    const destSentence =
+      resolvedDest === "hand"
+        ? "Put that card into your hand."
+        : resolvedDest === "top-of-library"
+          ? "Put that card on top of your library."
+          : resolvedDest === "battlefield"
+            ? "Put that card onto the battlefield."
+            : resolvedDest === "graveyard"
+              ? "Put that card into your graveyard."
+              : null;
+
+    const shouldShuffle =
+      isLibrary &&
+      !abMeta?.hasSiblingShuffle &&
+      (/\bshuffle\b/i.test(sourceText) || !/\bwithout shuffling\b/i.test(sourceText));
+
+    const pushMove = () => {
+      if (destSentence && qk && out.length < 32) {
+        out.push({
+          clauseKey: nextClauseKey(),
+          operation: "move-zone",
+          statement: destSentence,
+          queryKeys: [qk] as never,
+          quantityKeys: [],
+          duration: "one-shot",
+        });
+      }
+    };
+    const pushShuffle = () => {
+      if (shouldShuffle && out.length < 32) {
+        const pKey = ctx.addPlayerQuery("you");
+        out.push({
+          clauseKey: nextClauseKey(),
+          operation: "shuffle",
+          statement: "Shuffle your library.",
+          queryKeys: (pKey ? [pKey] : []) as never,
+          quantityKeys: [],
+          duration: "one-shot",
+        });
+      }
+    };
+
+    if (resolvedDest === "top-of-library") {
+      pushShuffle();
+      pushMove();
+    } else {
+      pushMove();
+      pushShuffle();
+    }
     return;
   }
 
@@ -476,10 +692,22 @@ function lowerOpToInstructions(
             : "you";
     const pKey = ctx.addPlayerQuery(pTarget);
     const vKey = ctx.addCountQuantity(op.amount);
+    let drawStmt = stmt;
+    if (op.op === "draw" && pTarget === "you" && op.amount?.kind === "constant" && op.amount.value >= 1) {
+      const m = /\b((?:then )?draw (?:a|an|\d+|one|two|three|four|five|six|seven|eight|nine|ten) cards?)\b/i.exec(
+        alignedText,
+      );
+      if (m) {
+        const cap = m[1][0].toUpperCase() + m[1].slice(1);
+        drawStmt = `${cap}.`;
+      } else {
+        drawStmt = op.amount.value === 1 ? "Draw a card." : `Draw ${op.amount.value} cards.`;
+      }
+    }
     out.push({
       clauseKey: nextClauseKey(),
       operation: "draw",
-      statement: stmt,
+      statement: clampStatement(drawStmt, "Draw a card."),
       queryKeys: (pKey ? [pKey] : []) as never,
       quantityKeys: (vKey ? [vKey] : []) as never,
       duration: "one-shot",
@@ -488,7 +716,59 @@ function lowerOpToInstructions(
   }
 
   if (op.op === "dig-selection" || op.op === "impulse-draw") {
-    const qk = ctx.addObjectQuery(op.selector, "library", "chosen", "you");
+    // Fixed unrestricted top-N-keep-K-rest-bottom selection (e.g. Impulse, Anticipate)
+    const topSelMatch =
+      op.op === "dig-selection"
+        ? /^Look at the top (\d+|one|two|three|four|five|six|seven|eight|nine|ten) cards of your library\. Put (\d+|one|two|three|four|five|six|seven|eight|nine|ten) of them into your hand and the rest on the bottom of your library in any order\.$/i.exec(
+            alignedText.trim(),
+          )
+        : null;
+    if (topSelMatch) {
+      const lookCount = parseSmallWordOrInt(topSelMatch[1]);
+      const keepCount = parseSmallWordOrInt(topSelMatch[2]);
+      if (lookCount && keepCount && keepCount > 0 && keepCount <= lookCount) {
+        const qLook = ctx.addSimpleLibraryCardQuery("referenced-object", "top cards of your library");
+        const qChosen = ctx.addSimpleLibraryCardQuery(
+          "chosen",
+          "chosen from among the looked-at top cards of your library",
+        );
+        const qRest = ctx.addSimpleLibraryCardQuery(
+          "referenced-object",
+          "unselected remainder of the looked-at top cards of your library",
+        );
+        const vLook = ctx.addCountQuantity({ kind: "constant", value: lookCount });
+        const vKeep = ctx.addCountQuantity({ kind: "constant", value: keepCount });
+        if (qLook && qChosen && qRest && vLook && vKeep) {
+          out.push({
+            clauseKey: nextClauseKey(),
+            operation: "look-select",
+            statement: `Look privately at the top ${lookCount} cards of your library (without revealing them) and choose ${keepCount} of them.`,
+            queryKeys: [qLook, qChosen] as never,
+            quantityKeys: [vLook, vKeep] as never,
+            duration: "one-shot",
+          });
+          out.push({
+            clauseKey: nextClauseKey(),
+            operation: "move-zone",
+            statement: `Put the ${keepCount} chosen cards from your library into your hand (not a card draw per rule 121.5).`,
+            queryKeys: [qChosen] as never,
+            quantityKeys: [vKeep] as never,
+            duration: "one-shot",
+          });
+          out.push({
+            clauseKey: nextClauseKey(),
+            operation: "move-zone",
+            statement: "Put the rest of the looked-at cards on the bottom of your library in any order.",
+            queryKeys: [qRest] as never,
+            quantityKeys: [],
+            duration: "one-shot",
+          });
+          return;
+        }
+      }
+    }
+
+    const qk = ctx.addObjectQuery(op.selector, "library", "chosen", "you", "owned-by");
     const vKey = ctx.addCountQuantity(op.amount);
     out.push({
       clauseKey: nextClauseKey(),
@@ -502,12 +782,54 @@ function lowerOpToInstructions(
   }
 
   if (op.op === "scry" || op.op === "surveil") {
+    // Ponder / RearrangeTopOfLibrary: Look at top N cards, put back in any order (+ optional shuffle)
+    if (op.forgeVerb === "RearrangeTopOfLibrary") {
+      const lookMatch =
+        /(Look at the top (\d+|one|two|three|four|five|six|seven|eight|nine|ten) cards? of your library, then put them back in any order\.)/i.exec(
+          alignedText,
+        );
+      if (lookMatch) {
+        const count = parseSmallWordOrInt(lookMatch[2]);
+        if (count && count > 0) {
+          const qLook = ctx.addSimpleLibraryCardQuery("referenced-object", null);
+          const vLook = ctx.addCountQuantity({ kind: "constant", value: count });
+          out.push({
+            clauseKey: nextClauseKey(),
+            operation: "look-select",
+            statement: lookMatch[1],
+            queryKeys: (qLook ? [qLook] : []) as never,
+            quantityKeys: (vLook ? [vLook] : []) as never,
+            duration: "one-shot",
+          });
+          const shufMatch = /(You may shuffle(?: your library)?\.)/i.exec(alignedText);
+          if (shufMatch && out.length < 32) {
+            const pKey = ctx.addPlayerQuery("you");
+            out.push({
+              clauseKey: nextClauseKey(),
+              operation: "shuffle",
+              statement: shufMatch[1],
+              queryKeys: (pKey ? [pKey] : []) as never,
+              quantityKeys: [],
+              duration: "one-shot",
+            });
+          }
+          return;
+        }
+      }
+    }
+
+    const pKey = ctx.addPlayerQuery("you");
     const vKey = ctx.addCountQuantity(op.amount);
+    const label = op.op === "surveil" ? "Surveil" : "Scry";
+    const scryStmt =
+      op.amount?.kind === "constant" && op.amount.value >= 1
+        ? `${label} ${op.amount.value}.`
+        : stmt;
     out.push({
       clauseKey: nextClauseKey(),
-      operation: "scry",
-      statement: stmt,
-      queryKeys: [],
+      operation: op.op === "surveil" ? "surveil" : "scry",
+      statement: clampStatement(scryStmt, `${label} 1.`),
+      queryKeys: (pKey ? [pKey] : []) as never,
       quantityKeys: (vKey ? [vKey] : []) as never,
       duration: "one-shot",
     });
@@ -626,9 +948,9 @@ function lowerOpToInstructions(
     return;
   }
 
-  // 5. Keywords
+  // 5. Keywords & Granted Keywords (including Protection instants & Equipment static grants!)
   if (op.op === "keyword-ability" && op.grantedKeyword) {
-    const kwLow = op.grantedKeyword.toLowerCase();
+    const kwLow = op.grantedKeyword.toLowerCase().trim().replace(/\s+/g, "-");
     if (VALID_KEYWORDS.has(kwLow)) {
       out.push({
         clauseKey: nextClauseKey(),
@@ -643,11 +965,90 @@ function lowerOpToInstructions(
     }
   }
 
+  if (op.op === "protection-grant" && op.grantedKeyword) {
+    const rawKeywords = op.grantedKeyword
+      .split(/\s*(?:&|,|\band\b)\s*/i)
+      .map((s) => s.trim().toLowerCase().replace(/\s+/g, "-"))
+      .filter((kw) => VALID_KEYWORDS.has(kw));
+    if (rawKeywords.length > 0) {
+      const isEquippedStatic =
+        abMeta?.kind === "static" && /\bEquipped creature\b/i.test(alignedText || stmt);
+      const qk = isEquippedStatic
+        ? ctx.addEquippedCreatureQuery()
+        : op.targetSelector || op.selector
+          ? ctx.addObjectQuery(
+              op.targetSelector ?? op.selector,
+              "battlefield",
+              op.isMassEffect ? "all" : "target",
+            )
+          : ctx.lastTargetQueryKey;
+      const grantDur: LinkedChoiceInstruction["duration"] =
+        abMeta?.kind === "static" ? "while-source-battlefield" : dur;
+      for (const kw of rawKeywords) {
+        if (out.length >= 32) break;
+        out.push({
+          clauseKey: nextClauseKey(),
+          operation: "grant-keyword",
+          keyword: kw as never,
+          statement: isEquippedStatic
+            ? `Equipped creature has ${kw}.`
+            : `Target creature gains ${kw}${grantDur === "end-of-turn" ? " until end of turn" : ""}.`,
+          queryKeys: (qk ? [qk] : []) as never,
+          quantityKeys: [],
+          duration: grantDur,
+        });
+      }
+      return;
+    }
+  }
+
   // 6. Composite ops (`modal-charm`, `grant-ability` with subOps) — flatten child ops too!
   if ((op.op === "modal-charm" || op.op === "grant-ability") && op.subOps && op.subOps.length > 0) {
     for (const sub of op.subOps) {
-      lowerOpToInstructions(sub, ctx, out);
+      lowerOpToInstructions(sub, ctx, out, abMeta);
     }
+    return;
+  }
+
+  // 6b. Normalize `lose-life` controller statement (e.g. Vampiric Tutor's "Lose 2 life." -> "You lose 2 life.")
+  if (op.op === "lose-life" && (!op.affectedPlayer || op.affectedPlayer === "you") && op.amount?.kind === "constant") {
+    const vKey = ctx.addCountQuantity(op.amount);
+    const pKey = ctx.addPlayerQuery("you");
+    out.push({
+      clauseKey: nextClauseKey(),
+      operation: "lose-life",
+      statement: `You lose ${op.amount.value} life.`,
+      queryKeys: (pKey ? [pKey] : []) as never,
+      quantityKeys: (vKey ? [vKey] : []) as never,
+      duration: "one-shot",
+    });
+    return;
+  }
+
+  // 6c. `put-counter`: ensure `+1/+1 counter` statement wording & save `lastTargetQueryKey` for chained grants
+  if (op.op === "put-counter") {
+    const qKeys: string[] = [];
+    if (op.targetSelector || op.selector) {
+      const qk = ctx.addObjectQuery(
+        op.targetSelector ?? op.selector,
+        "battlefield",
+        op.isMassEffect ? "all" : "target",
+      );
+      if (qk) qKeys.push(qk);
+    }
+    const vKey = op.amount ? ctx.addCountQuantity(op.amount) : null;
+    const counterStmt =
+      op.counterType === "P1P1" && !/\+1\/\+1 counter/i.test(stmt)
+        ? `Put a +1/+1 counter on target permanent.`
+        : stmt;
+    out.push({
+      clauseKey: nextClauseKey(),
+      operation: "put-counter",
+      statement: clampStatement(counterStmt, "Put a counter."),
+      queryKeys: qKeys as never,
+      quantityKeys: (vKey ? [vKey] : []) as never,
+      duration: "one-shot",
+    });
     return;
   }
 
@@ -726,6 +1127,7 @@ function lowerOpToInstructions(
 function buildActivatedCosts(
   ab: ForgeLoweredAbility,
   ctx: AbilityBuilderCtx,
+  faceCardTypes: readonly string[],
 ): LinkedChoiceCost[] {
   const out: LinkedChoiceCost[] = [];
   if (ab.costs) {
@@ -757,12 +1159,9 @@ function buildActivatedCosts(
         );
         if (vKey) out.push({ kind: "pay-life", amount: vKey as never });
       } else if (item.kind === "sacrifice") {
-        const qk = ctx.addObjectQuery(
-          item.selector,
-          "battlefield",
-          item.isSelf ? "source" : "chosen",
-          "you",
-        );
+        const qk = item.isSelf
+          ? ctx.addSelfSourceQuery(faceCardTypes)
+          : ctx.addObjectQuery(item.selector, "battlefield", "chosen", "you", "controlled-by");
         if (qk) {
           out.push({
             kind: "sacrifice",
@@ -771,7 +1170,13 @@ function buildActivatedCosts(
           });
         }
       } else if (item.kind === "discard") {
-        const qk = ctx.addObjectQuery(item.selector, "hand", item.isSelf ? "source" : "chosen", "you");
+        const qk = ctx.addObjectQuery(
+          item.selector,
+          "hand",
+          item.isSelf ? "source" : "chosen",
+          "you",
+          "owned-by",
+        );
         if (qk) {
           out.push({
             kind: "discard",
@@ -827,6 +1232,7 @@ function buildActivatedCosts(
 function buildTriggeredEvents(
   ab: ForgeLoweredAbility,
   ctx: AbilityBuilderCtx,
+  faceCardTypes: readonly string[],
 ): LinkedChoiceEvent[] {
   if (ab.kind === "saga-chapter") {
     return [
@@ -852,6 +1258,26 @@ function buildTriggeredEvents(
 
   const qKeys: string[] = [];
   const stmt = clampStatement(trig.statement, `Trigger: ${trig.mode}`);
+
+  // Self-ETB trigger (e.g. Imperial Recruiter, Spellseeker): bind clean sourceQuery + canonical ETB statement
+  const isSelfEtb =
+    trig.canonicalEvent === "etb" &&
+    Boolean(
+      trig.validCard?.anyOf.some((br) =>
+        br.allOf.some((p) => p.kind === "source-relation" && p.value === "source"),
+      ),
+    );
+  if (isSelfEtb) {
+    const selfKey = ctx.addSelfSourceQuery(faceCardTypes);
+    return [
+      {
+        kind: "zone-change",
+        statement: "When this source enters the battlefield.",
+        queryKeys: (selfKey ? [selfKey] : []) as never,
+        countBy: "each-object",
+      },
+    ];
+  }
 
   if (trig.canonicalEvent === "damage-done") {
     const srcKey = trig.validSource
@@ -935,10 +1361,34 @@ function buildTriggeredEvents(
   ];
 }
 
+function parseFixedEquipManaCost(
+  rawDesc: string,
+): { generic: number; pips: { W: number; U: number; B: number; R: number; G: number; C: number } } | null {
+  const m = /^Equip:(.+)$/i.exec(rawDesc.trim());
+  if (!m) return null;
+  const tokens = m[1].trim().split(/\s+/).filter(Boolean);
+  if (tokens.length === 0) return null;
+  let generic = 0;
+  const pips = emptyMana();
+  for (const tok of tokens) {
+    const clean = tok.replace(/^\{|\}$/g, "");
+    if (/^\d+$/.test(clean)) {
+      generic += Number(clean);
+    } else if (/^[WUBRGC]+$/.test(clean)) {
+      for (const ch of clean) {
+        pips[ch as keyof typeof pips] += 1;
+      }
+    } else {
+      return null;
+    }
+  }
+  return { generic, pips };
+}
+
 function buildDefinitions(
   semanticKey: string,
   profileHash: string,
-  profile: LinkedChoiceProfile,
+  profile: AdapterProfile,
 ) {
   const def = (key: string, pointer: string) => ({
     definitionId: `intrinsic:${hash({ semanticKey, profileHash, key, pointer })}`,
@@ -965,7 +1415,7 @@ export function adaptForgeCardIRToCapabilityCard(params: {
   const facts = intrinsicFactsSchema.parse(params.facts);
   const alignment: ForgeLineAlignmentSummary = { matchedByText: 0, faceFallback: 0 };
   const abilities: LinkedChoiceAbility[] = [];
-  const ruleProcedures: LinkedChoiceProfile["ruleProcedures"] = [];
+  const ruleProcedures: AdapterProfile["ruleProcedures"] = [];
   const coveredLineKeys = new Set<string>();
 
   for (const irFace of params.ir.faces) {
@@ -973,6 +1423,11 @@ export function adaptForgeCardIRToCapabilityCard(params: {
     if (!factFace) continue;
     const faceIndex = factFace.faceIndex;
     const faceLines = factFace.abilityLines;
+    const faceCardTypes = factFace.typeLine
+      .split("—")[0]
+      .trim()
+      .split(/\s+/)
+      .filter((t) => VALID_CARD_TYPES.has(t));
 
     // Emit Saga rule procedure if the face is a Saga
     if (
@@ -981,7 +1436,7 @@ export function adaptForgeCardIRToCapabilityCard(params: {
       factFace.typeLine.split(/\s+/).includes("Saga")
     ) {
       ruleProcedures.push({
-        procedureKey: `p${ruleProcedures.length}` as LinkedChoiceProfile["ruleProcedures"][number]["procedureKey"],
+        procedureKey: `p${ruleProcedures.length}` as AdapterProfile["ruleProcedures"][number]["procedureKey"],
         kind: "saga-lore-turn-based",
         origin: { faceIndex, lineIndexes: [faceLines[0].lineIndex] },
         statement: "Saga lore counter chapter progression.",
@@ -998,20 +1453,99 @@ export function adaptForgeCardIRToCapabilityCard(params: {
         continue;
       }
 
-      const aligned = alignForgeAbilityToFaceLines(ab.description, faceLines, ab.chapterNumber);
+      const aligned =
+        ab.kind === "spell" && irFace.abilities.length === 1
+          ? { lineIndexes: faceLines.map((fl) => fl.lineIndex), matched: true }
+          : alignForgeAbilityToFaceLines(
+              ab.description,
+              faceLines,
+              ab.chapterNumber,
+              factFace.name,
+            );
       if (aligned.lineIndexes.length === 0) continue;
       if (aligned.matched) alignment.matchedByText += 1;
       else alignment.faceFallback += 1;
 
-      const ctx = new AbilityBuilderCtx();
-      const instructions: LinkedChoiceInstruction[] = [];
-      for (const op of ab.operations) {
-        lowerOpToInstructions(op, ctx, instructions);
-      }
-      if (instructions.length === 0) continue;
+      const alignedText = aligned.lineIndexes
+        .map((li) => faceLines.find((fl) => fl.lineIndex === li)?.text ?? "")
+        .join(" ")
+        .trim();
 
       const abilityKey = `a${abilities.length}` as LinkedChoiceAbility["abilityKey"];
       const origin = { faceIndex, lineIndexes: aligned.lineIndexes };
+
+      // Special-case `K:Equip:<fixed-mana>` -> CR 702.6a sorcery-speed activated `attach` ability!
+      if (ab.kind === "keyword" && ab.forgeHead === "K:Equip" && ab.description) {
+        const equipMana = parseFixedEquipManaCost(ab.description);
+        if (equipMana) {
+          const eqCtx = new AbilityBuilderCtx();
+          const ownKey = eqCtx.addSelfSourceQuery(faceCardTypes);
+          const targetKey = eqCtx.addObjectQuery(
+            {
+              schemaVersion: "ForgeSelectorAst@1",
+              raw: "Creature.YouCtrl",
+              isPlayerSelector: false,
+              playerTarget: null,
+              anyOf: [
+                {
+                  allOf: [{ kind: "card-type", operator: "is", value: "Creature" }],
+                  perspective: "you",
+                  relation: "controlled-by",
+                  rawQualifiers: [],
+                },
+              ],
+              rawQualifiers: [],
+              structuredCoverage: 1,
+            },
+            "battlefield",
+            "target",
+            "you",
+            "controlled-by",
+            null,
+          );
+          if (ownKey && targetKey) {
+            for (const li of aligned.lineIndexes) coveredLineKeys.add(`${faceIndex}:${li}`);
+            abilities.push({
+              abilityKey,
+              kind: "activated",
+              origin,
+              functionScope: { kind: "zones", zones: ["battlefield"] },
+              ruleNumbers: ["702.6a", "602.2"],
+              queries: eqCtx.queries,
+              quantities: eqCtx.quantities,
+              conditions: [],
+              costs: [{ kind: "mana", generic: equipMana.generic, pips: equipMana.pips }],
+              activationTiming: "sorcery",
+              resolution: "stack",
+              limit: { kind: "none-stated" },
+              instructions: [
+                {
+                  clauseKey: "c0",
+                  operation: "attach",
+                  statement: "Attach this Equipment to target creature you control.",
+                  queryKeys: [ownKey, targetKey] as never,
+                  quantityKeys: [],
+                  duration: "one-shot",
+                },
+              ],
+            });
+            continue;
+          }
+        }
+      }
+
+      const ctx = new AbilityBuilderCtx();
+      const instructions: LinkedChoiceInstruction[] = [];
+      const hasSiblingShuffle = ab.operations.some((o) => o.op === "shuffle");
+      for (const op of ab.operations) {
+        lowerOpToInstructions(op, ctx, instructions, {
+          kind: ab.kind,
+          alignedText,
+          hasSiblingShuffle,
+        });
+      }
+      if (instructions.length === 0) continue;
+
       for (const li of aligned.lineIndexes) coveredLineKeys.add(`${faceIndex}:${li}`);
 
       if (ab.kind === "spell") {
@@ -1027,13 +1561,18 @@ export function adaptForgeCardIRToCapabilityCard(params: {
           instructions,
         });
       } else if (ab.kind === "activated") {
-        const costs = buildActivatedCosts(ab, ctx);
+        const costs = buildActivatedCosts(ab, ctx, faceCardTypes);
+        const isBasicIntrinsicMana = ab.forgeHead === "CR:305.6:BasicLandMana";
         abilities.push({
           abilityKey,
           kind: "activated",
           origin,
           functionScope: { kind: "zones", zones: ["battlefield"] },
-          ruleNumbers: ab.isManaAbility ? ["605.1a", "602.2"] : ["602.2"],
+          ruleNumbers: isBasicIntrinsicMana
+            ? ["305.6", "605.1a", "602.2"]
+            : ab.isManaAbility
+              ? ["605.1a", "602.2"]
+              : ["602.2"],
           queries: ctx.queries,
           quantities: ctx.quantities,
           conditions: [],
@@ -1052,7 +1591,7 @@ export function adaptForgeCardIRToCapabilityCard(params: {
             : { kind: "none-stated" },
         });
       } else if (ab.kind === "triggered" || ab.kind === "saga-chapter") {
-        const events = buildTriggeredEvents(ab, ctx);
+        const events = buildTriggeredEvents(ab, ctx, faceCardTypes);
         abilities.push({
           abilityKey,
           kind: "triggered",
@@ -1118,7 +1657,7 @@ export function adaptForgeCardIRToCapabilityCard(params: {
   }
 
   // Record any uncovered `abilityLines` honestly in `unmodeledLines` (never crashes!)
-  const unmodeledLines: LinkedChoiceProfile["unmodeledLines"] = [];
+  const unmodeledLines: AdapterProfile["unmodeledLines"] = [];
   for (const face of facts.faces) {
     for (const line of face.abilityLines) {
       if (unmodeledLines.length >= 64) break;
@@ -1132,7 +1671,7 @@ export function adaptForgeCardIRToCapabilityCard(params: {
     }
   }
 
-  const profile = linkedChoiceProfileSchema.parse({
+  const profile = v16ProfileSchema.parse({
     schemaVersion: FORGE_ADAPTER_PROFILE_SCHEMA,
     oracleId: facts.oracleId,
     abilities,
@@ -1184,7 +1723,7 @@ export function buildCrPartialFallbackCapabilityCard(params: {
   sourceId: string;
 }): AdaptedForgeCardResult {
   const facts = intrinsicFactsSchema.parse(params.facts);
-  const unmodeledLines: LinkedChoiceProfile["unmodeledLines"] = [];
+  const unmodeledLines: AdapterProfile["unmodeledLines"] = [];
   for (const face of facts.faces) {
     for (const line of face.abilityLines) {
       if (unmodeledLines.length >= 64) break;
@@ -1196,7 +1735,7 @@ export function buildCrPartialFallbackCapabilityCard(params: {
     }
   }
 
-  const profile = linkedChoiceProfileSchema.parse({
+  const profile = v16ProfileSchema.parse({
     schemaVersion: FORGE_ADAPTER_PROFILE_SCHEMA,
     oracleId: facts.oracleId,
     abilities: [],

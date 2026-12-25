@@ -292,9 +292,11 @@ function expandChildrenIntoNode(
       }
     }
   }
-  // `AddTrigger$` on static continuous abilities
-  if (node.params.AddTrigger) {
-    for (const part of node.params.AddTrigger.split("&").flatMap((s) => s.split(","))) {
+  // `AddTrigger$` / `Trigger$` on static abilities (e.g. Bear Umbra, The Reaver Cleaver, Combat Celebrant)
+  for (const trigKey of ["AddTrigger", "Trigger"] as const) {
+    const rawTrig = node.params[trigKey];
+    if (!rawTrig) continue;
+    for (const part of rawTrig.split("&").flatMap((s) => s.split(","))) {
       const ref = part.trim();
       if (!ref) continue;
       if (svars[ref]) {

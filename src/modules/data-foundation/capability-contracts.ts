@@ -10,6 +10,7 @@ import { variableCostProfileSchema } from "./semantics/rule-declarations-variabl
 import { extendedProfileSchema } from "./semantics/rule-declarations-extended";
 import { drawProfileSchema } from "./semantics/rule-declarations-draw";
 import { linkedChoiceProfileSchema } from "./semantics/rule-declarations-linked-choice";
+import { v16ProfileSchema } from "./semantics/rule-declarations-v16";
 
 const text = z.string().min(1);
 const sha256 = z.string().regex(/^[a-f0-9]{64}$/);
@@ -27,6 +28,7 @@ const capabilityProfile = z.discriminatedUnion("schemaVersion", [
   extendedProfileSchema,
   drawProfileSchema,
   linkedChoiceProfileSchema,
+  v16ProfileSchema,
 ]);
 
 export const capabilitySetSchema = z.strictObject({
