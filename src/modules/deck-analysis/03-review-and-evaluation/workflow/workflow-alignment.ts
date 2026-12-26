@@ -5,7 +5,6 @@ import {
   basicAnalysisHandoffV9Schema,
   type RoleAwareBasicHandoff as BasicAnalysisHandoffV7,
 } from "../../01-basic-analysis/basic-v2";
-import { validateBasicCardScores } from "../../01-basic-analysis/card-scores";
 import {
   advancedAnalysisHandoffV4Schema,
   advancedAnalysisHandoffV6Schema,
@@ -293,31 +292,6 @@ export function alignModule3Inputs(
     );
   }
 
-  let cardScoresStatus: "validated" | "absent" = "absent";
-  let cardScorePackageHash: string | null = null;
-  if (basic.cardScores || advanced.cardScores || advanced.cardScoreLinks) {
-    if (!basic.cardScores || !advanced.cardScores) {
-      throw new Error(
-        "M3-INPUT cardScores presence mismatch between Module 1 and Module 2 handoffs.",
-      );
-    }
-    if (!advanced.cardScoreLinks) {
-      throw new Error("M3-INPUT missing advanced.cardScoreLinks when cardScores are present.");
-    }
-    validateBasicCardScores(basic.snapshot, basic.cardScores);
-    validateBasicCardScores(basic.snapshot, advanced.cardScores);
-    const basicScoreHash = hash(basic.cardScores);
-    const advancedScoreHash = hash(advanced.cardScores);
-    if (basicScoreHash !== advancedScoreHash) {
-      throw new Error("M3-INPUT cardScores hash mismatch between Module 1 and Module 2 handoffs.");
-    }
-    if (advanced.cardScoreLinks.scorePackageHash !== basicScoreHash) {
-      throw new Error("M3-INPUT cardScoreLinks scorePackageHash mismatch.");
-    }
-    cardScoresStatus = "validated";
-    cardScorePackageHash = basicScoreHash;
-  }
-
   return module3AlignedInputSchema.parse({
     schemaVersion:
       basic.schemaVersion === "BasicAnalysisHandoff@9"
@@ -326,8 +300,8 @@ export function alignModule3Inputs(
     snapshotHash: basic.snapshot.contentHash,
     basicHandoffHash,
     advancedHandoffHash: hash(advanced),
-    cardScoresStatus,
-    cardScorePackageHash,
+    cardScoresStatus: "absent",
+    cardScorePackageHash: null,
     basic,
     advanced,
     policies,
@@ -398,34 +372,13 @@ export function alignModule3InputsV45(
     advanced.discoveredEngines,
   );
 
-  let cardScoresStatus: "validated" | "absent" = "absent";
-  let cardScorePackageHash: string | null = null;
-  if (basic.cardScores || advanced.cardScores || advanced.cardScoreLinks) {
-    if (!basic.cardScores || !advanced.cardScores || !advanced.cardScoreLinks) {
-      throw new Error(
-        `M3-INPUT@${M3_INPUT_DISCOVERED_ENGINE_VERSION} cardScores symmetry failure between M1 and M2.`,
-      );
-    }
-    validateBasicCardScores(basic.snapshot, basic.cardScores);
-    validateBasicCardScores(basic.snapshot, advanced.cardScores);
-    const basicScoreHash = hash(basic.cardScores);
-    if (
-      basicScoreHash !== hash(advanced.cardScores) ||
-      advanced.cardScoreLinks.scorePackageHash !== basicScoreHash
-    ) {
-      throw new Error(`M3-INPUT@${M3_INPUT_DISCOVERED_ENGINE_VERSION} cardScores hash mismatch.`);
-    }
-    cardScoresStatus = "validated";
-    cardScorePackageHash = basicScoreHash;
-  }
-
   return module3AlignedInputV3Schema.parse({
     schemaVersion: "Module3AlignedInput@3",
     snapshotHash: basic.snapshot.contentHash,
     basicHandoffHash,
     advancedHandoffHash: hash(advanced),
-    cardScoresStatus,
-    cardScorePackageHash,
+    cardScoresStatus: "absent",
+    cardScorePackageHash: null,
     basic,
     advanced,
     policies,

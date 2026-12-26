@@ -7,13 +7,13 @@ import { analyzeJointFeasibility } from "../feasibility/joint-feasibility";
 import { aggregateDeckFeaturesV2 } from "../evaluation/feature-aggregate-v2";
 import { assessBracketV2 } from "../evaluation/bracket-policy-v2";
 import { assessEvidenceConfidenceV2 } from "../evaluation/evidence-confidence-v2";
-import { estimatePowerV2 } from "../evaluation/power-estimate-v2";
+import { evaluatePowerV3 } from "../evaluation/structural-power/power-estimate";
 import {
   ATTRIBUTION_POLICY_V1,
   BRACKET_RULE_POLICY_V2,
   EVIDENCE_CONFIDENCE_POLICY_V2,
   FEASIBILITY_POLICY_V1,
-  HEURISTIC_POWER_POLICY_V2,
+  HEURISTIC_POWER_POLICY_V3,
 } from "../policies";
 import { buildValidReviewPackage, createModule3Fixture } from "./test-fixtures";
 
@@ -357,7 +357,7 @@ describe("Module 3 V2 Node Optimizations (A1/A2-b, G1, Mana-Screw+M1, G2, G3+E1,
       );
       const feas = analyzeJointFeasibility(basic, advanced, ledger, FEASIBILITY_POLICY_V1);
       const fv = aggregateDeckFeaturesV2(basic, advanced, ledger, feas, ATTRIBUTION_POLICY_V1);
-      return { fv, feas, ledger };
+      return { basic, advanced, fv, feas, ledger };
     };
 
     const sampleIds = createModule3Fixture({ includeCombo: false })
@@ -472,18 +472,21 @@ describe("Module 3 V2 Node Optimizations (A1/A2-b, G1, Mana-Screw+M1, G2, G3+E1,
     );
 
     // 3. G6: R-43 emits plain-English playerSummary without claiming win-rate calibration
-    const power = estimatePowerV2(
-      activeRemoval.fv,
-      activeRemoval.ledger,
-      HEURISTIC_POWER_POLICY_V2,
-    );
+    const power = evaluatePowerV3({
+      basic: activeRemoval.basic,
+      advanced: activeRemoval.advanced,
+      ledger: activeRemoval.ledger,
+      feasibility: activeRemoval.feas,
+      featureVector: activeRemoval.fv,
+      policy: HEURISTIC_POWER_POLICY_V3,
+    }).powerEstimate;
     const conf = assessEvidenceConfidenceV2({
       featureVector: activeRemoval.fv,
       ledger: activeRemoval.ledger,
       feasibility: activeRemoval.feas,
       powerEstimate: power,
       confidencePolicy: EVIDENCE_CONFIDENCE_POLICY_V2,
-      powerPolicy: HEURISTIC_POWER_POLICY_V2,
+      powerPolicy: HEURISTIC_POWER_POLICY_V3,
     });
     expect(conf.nodeVersion).toBe("2.3.0");
     expect(conf.playerSummary).toBeDefined();
@@ -908,90 +911,9 @@ describe("Module 3 V2 Node Optimizations (A1/A2-b, G1, Mana-Screw+M1, G2, G3+E1,
     expect(fastProt.fv.features.protectionCounterDensity).toBeGreaterThan(
       slowProt.fv.features.protectionCounterDensity * 1.8,
     );
-
-    const baseFv = fastProt.fv;
-    const ledger = fastProt.ledger;
-
-    // 1. Zero-defense, zero-recursion, commander-independent deck no longer gets ~4.8/10 for free
-    const vanilla = estimatePowerV2(
-      {
-        ...baseFv,
-        features: {
-          ...baseFv.features,
-          commanderResilience: 1.0,
-          protectionCounterDensity: 0,
-          tutorRecursionEntities: 0,
-          flexibleTutorCount: 0,
-          utilityLandTutorCount: 0,
-          antiSynergyExposure: 0,
-        },
-      },
-      ledger,
-      HEURISTIC_POWER_POLICY_V2,
-    );
-    expect(vanilla.nodeVersion).toBe("2.4.0");
-    expect(vanilla.dimensions.resilience).toBeLessThanOrEqual(1.3);
-
-    // 2. Heavily protected commander-reliant deck clearly outscores an unprotected casual deck,
-    // while staying below a commander-independent deck with the same protection & recovery
-    const unprotectedCasual = estimatePowerV2(
-      {
-        ...baseFv,
-        features: {
-          ...baseFv.features,
-          commanderResilience: 0.92,
-          protectionCounterDensity: 0.22,
-          tutorRecursionEntities: 5,
-          flexibleTutorCount: 0,
-          utilityLandTutorCount: 0,
-          antiSynergyExposure: 0.08,
-        },
-      },
-      ledger,
-      HEURISTIC_POWER_POLICY_V2,
-    );
-    const protectedCmdReliant = estimatePowerV2(
-      {
-        ...baseFv,
-        features: {
-          ...baseFv.features,
-          commanderResilience: 0.64,
-          protectionCounterDensity: 0.91,
-          tutorRecursionEntities: 9,
-          flexibleTutorCount: 5,
-          utilityLandTutorCount: 0,
-          antiSynergyExposure: 0.21,
-        },
-      },
-      ledger,
-      HEURISTIC_POWER_POLICY_V2,
-    );
-    const protectedCmdIndependent = estimatePowerV2(
-      {
-        ...baseFv,
-        features: {
-          ...baseFv.features,
-          commanderResilience: 0.92,
-          protectionCounterDensity: 0.91,
-          tutorRecursionEntities: 9,
-          flexibleTutorCount: 5,
-          utilityLandTutorCount: 0,
-          antiSynergyExposure: 0.05,
-        },
-      },
-      ledger,
-      HEURISTIC_POWER_POLICY_V2,
-    );
-
-    expect(protectedCmdReliant.dimensions.resilience).toBeGreaterThan(
-      unprotectedCasual.dimensions.resilience + 2.0,
-    );
-    expect(protectedCmdIndependent.dimensions.resilience).toBeGreaterThan(
-      protectedCmdReliant.dimensions.resilience + 1.0,
-    );
   });
 
-  it("R-40 & R-41@2.3.0 Option 3 + MV-weighted recovery: differentiates fast vs slow recursion, gates Interaction & Win free-floors, and stretches nonlinear composite", () => {
+  it("R-40 MV-weighted recovery: differentiates fast vs slow recursion", () => {
     const buildRecDeck = (mv: number, manaCost: string) => {
       const { basic, advanced } = createModule3Fixture({ includeCombo: false });
       const nonlands = basic.cardFacts.filter((f) => !f.faces[0].cardTypes.includes("Land"));
@@ -1040,41 +962,6 @@ describe("Module 3 V2 Node Optimizations (A1/A2-b, G1, Mana-Screw+M1, G2, G3+E1,
     expect(fastRec.fv.features.recoveryEfficiencyFactor!).toBeGreaterThan(
       slowRec.fv.features.recoveryEfficiencyFactor! * 2.5,
     );
-
-    // Interaction gating: very low interactionEfficiency cannot get ~4.5+ free points from instant ratio & breadth
-    const lowInt = estimatePowerV2(
-      {
-        ...fastRec.fv,
-        features: {
-          ...fastRec.fv.features,
-          interactionEfficiency: 0.2,
-          interactionInstantRatio: 0.8,
-          interactionSubRoleBreadth: 1.0,
-        },
-      },
-      fastRec.ledger,
-      HEURISTIC_POWER_POLICY_V2,
-    );
-    expect(lowInt.dimensions.interaction).toBeLessThan(3.0);
-
-    // WinConditionQuality gating: zero combos/closers with T6 board plan cannot inflate Win above 2.5
-    const zeroWinFastBoard = estimatePowerV2(
-      {
-        ...fastRec.fv,
-        features: {
-          ...fastRec.fv.features,
-          effectiveComboPressure: 0,
-          decisiveNonComboCloserScore: 0,
-          deduplicatedSynergyDensity: 0.5,
-          synergyCoreStrength: 0.45,
-          bestPlanTypicalTurn: 6,
-          bestPlanTurn7JointProbability: 0.65,
-        },
-      },
-      fastRec.ledger,
-      HEURISTIC_POWER_POLICY_V2,
-    );
-    expect(zeroWinFastBoard.dimensions.winConditionQuality).toBeLessThan(2.5);
   });
 
   it("R-42@2.2.0 Option A: separates gameplay-performance Bracket from official rule floor (CS036 B2 w/ Floor 3 notice; 0-GC strong control B3 w/ Floor 1/2)", () => {

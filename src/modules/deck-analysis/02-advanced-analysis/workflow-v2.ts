@@ -13,7 +13,6 @@ import {
   basicAnalysisHandoffV9Schema,
   type RoleAwareBasicHandoff as BasicAnalysisHandoffV7,
 } from "../01-basic-analysis/basic-v2";
-import { basicCardScoresSchema, validateBasicCardScores } from "../01-basic-analysis/card-scores";
 import {
   buildMechanismsV2,
   mechanismsV2Schema,
@@ -69,43 +68,6 @@ export const M2_HANDOFF_V4_VERSION = "2.3.0" as const;
 
 const text = z.string().min(1);
 const sha = z.string().regex(/^[a-f0-9]{64}$/);
-
-export const advancedCardScoreLinksV2Schema = z.strictObject({
-  schemaVersion: z.literal("AdvancedCardScoreLinks@2"),
-  visibility: z.literal("internal"),
-  scorePackageHash: sha,
-  entries: z.array(
-    z.strictObject({
-      kind: z.enum([
-        "plan-claim",
-        "combo-candidate",
-        "combo-route",
-        "relation",
-        "anti-synergy",
-        "chain",
-        "candidate-loop",
-        "discovered-engine",
-      ]),
-      targetId: text,
-      status: z.enum(["candidate", "supported", "unresolved", "rejected", "contested"]),
-      references: z
-        .array(
-          z.strictObject({
-            oracleId: text,
-            role: z.enum([
-              "ability-evidence",
-              "component",
-              "from",
-              "to",
-              "matched-object",
-              "participant",
-            ]),
-          }),
-        )
-        .min(1),
-    }),
-  ),
-});
 
 export const advancedAnalysisHandoffV4Schema = z.strictObject({
   schemaVersion: z.enum(["AdvancedAnalysisHandoff@4", "AdvancedAnalysisHandoff@5"]),
@@ -163,8 +125,6 @@ export const advancedAnalysisHandoffV4Schema = z.strictObject({
   archetypeClassification: z
     .union([archetypeClassificationV2Schema, archetypeClassificationV3Schema])
     .optional(),
-  cardScores: basicCardScoresSchema.optional(),
-  cardScoreLinks: advancedCardScoreLinksV2Schema.optional(),
 });
 
 export const advancedAnalysisHandoffV6Schema = advancedAnalysisHandoffV4Schema.extend({
@@ -340,10 +300,6 @@ export function validateAdvancedInputsV2(
     "basic.intrinsicCapabilities",
   );
 
-  if (basic.cardScores) {
-    validateBasicCardScores(basic.snapshot, basic.cardScores);
-  }
-
   const comboSource = validateExternalComboSnapshotIntegrity(parsed.comboSource);
   if (comboSource.sourceDeckSnapshotHash !== basic.snapshot.contentHash) {
     throw new Error(
@@ -352,146 +308,6 @@ export function validateAdvancedInputsV2(
   }
 
   return { basic, comboSource };
-}
-
-/** Build internal Oracle->mechanism score links covering plan key slots, combo route templates, anti-synergy, and candidate-loop entries. */
-export function linkAdvancedCardScoresV2(
-  basic: BasicAnalysisHandoffV7,
-  payload: {
-    initialPlan: InitialPlanCandidatesV2;
-    retrieval: z.infer<typeof d13RetrievalV3ResultSchema>;
-    assessments: Array<{ candidateId: string; verdict: "supported" | "rejected" | "unresolved" }>;
-    routes: ReturnType<typeof groupComboRoutesV2>["routes"];
-    mechanisms: z.infer<typeof mechanismsV2Schema>;
-    discoveredEngines?: S25EngineDiscoveryResult;
-  },
-) {
-  if (!basic.cardScores) return undefined;
-  validateBasicCardScores(basic.snapshot, basic.cardScores);
-  const validIds = new Set(basic.cardScores.result.read.records.map((r) => r.oracleId));
-  const entries: z.infer<typeof advancedCardScoreLinksV2Schema>["entries"] = [];
-  const seenTargets = new Set<string>();
-  const add = (
-    kind: (typeof entries)[number]["kind"],
-    targetId: string,
-    refs: Array<{ oracleId: string; role: (typeof entries)[number]["references"][number]["role"] }>,
-    status: (typeof entries)[number]["status"],
-  ) => {
-    const targetKey = `${kind}:${targetId}`;
-    if (seenTargets.has(targetKey)) {
-      throw new Error(`Duplicate score link target: ${targetKey}.`);
-    }
-    seenTargets.add(targetKey);
-    if (refs.some((r) => !validIds.has(r.oracleId))) {
-      throw new Error("Score link references an Oracle outside the selected score package.");
-    }
-    const unique = [...new Map(refs.map((r) => [`${r.role}:${r.oracleId}`, r])).values()].sort(
-      (a, b) => a.role.localeCompare(b.role) || a.oracleId.localeCompare(b.oracleId),
-    );
-    entries.push({ kind, targetId, status, references: unique });
-  };
-
-  for (const phase of payload.initialPlan.phases) {
-    add(
-      "plan-claim",
-      phase.claimId,
-      phase.evidence.map((e) => ({ oracleId: e.oracleId, role: "ability-evidence" })),
-      "candidate",
-    );
-  }
-  for (const path of payload.initialPlan.paths) {
-    const refs = [
-      ...path.evidence.map((e) => ({ oracleId: e.oracleId, role: "ability-evidence" as const })),
-      ...(path.keySlotOracleIds ?? []).map((oracleId) => ({
-        oracleId,
-        role: "participant" as const,
-      })),
-    ];
-    add("plan-claim", path.claimId, refs, "candidate");
-  }
-
-  const assessmentByCandidate = new Map<
-    string,
-    { candidateId: string; verdict: "supported" | "rejected" | "unresolved" }
-  >();
-  for (const assessment of payload.assessments) {
-    if (assessmentByCandidate.has(assessment.candidateId)) {
-      throw new Error(`Duplicate combo assessment in score linking: ${assessment.candidateId}.`);
-    }
-    assessmentByCandidate.set(assessment.candidateId, assessment);
-  }
-  if (assessmentByCandidate.size !== payload.retrieval.candidates.length) {
-    throw new Error(
-      `Combo candidate/assessment count mismatch in score linking: candidates=${payload.retrieval.candidates.length}, assessments=${assessmentByCandidate.size}.`,
-    );
-  }
-
-  for (const cand of payload.retrieval.candidates) {
-    const rev = assessmentByCandidate.get(cand.candidateId);
-    if (!rev) {
-      throw new Error(
-        `Missing combo assessment for candidate ${cand.candidateId} in score linking.`,
-      );
-    }
-    const refs = [
-      ...cand.components.map((c) => ({ oracleId: c.oracleId, role: "component" as const })),
-      ...cand.templateBindings.flatMap((b) =>
-        b.matchedOracleIds.map((oracleId) => ({ oracleId, role: "participant" as const })),
-      ),
-    ];
-    add("combo-candidate", cand.candidateId, refs, rev.verdict);
-  }
-  for (const route of payload.routes) {
-    const refs = [
-      ...route.components.map((oracleId) => ({ oracleId, role: "component" as const })),
-      ...route.templateOracleIds.map((oracleId) => ({ oracleId, role: "participant" as const })),
-    ];
-    add("combo-route", route.routeId, refs, "candidate");
-  }
-  for (const rel of payload.mechanisms.relations) {
-    const refs = [
-      { oracleId: rel.from.oracleId, role: "from" as const },
-      { oracleId: rel.to.oracleId, role: "to" as const },
-      ...rel.objectOracleIds.map((oracleId) => ({ oracleId, role: "matched-object" as const })),
-    ];
-    add(
-      rel.polarity === "anti-synergy" ? "anti-synergy" : "relation",
-      rel.relationId,
-      refs,
-      rel.polarity === "anti-synergy" ? "contested" : "candidate",
-    );
-  }
-  for (const chain of payload.mechanisms.chains) {
-    add(
-      "chain",
-      chain.mechanismId,
-      chain.oracleIds.map((oracleId) => ({ oracleId, role: "participant" })),
-      "candidate",
-    );
-  }
-  for (const loop of payload.mechanisms.candidateLoops) {
-    add(
-      "candidate-loop",
-      loop.loopId,
-      loop.oracleIds.map((oracleId) => ({ oracleId, role: "participant" })),
-      "unresolved",
-    );
-  }
-  for (const pkg of payload.discoveredEngines?.packages ?? []) {
-    add(
-      "discovered-engine",
-      pkg.engineId,
-      pkg.memberOracleIds.map((oracleId) => ({ oracleId, role: "participant" })),
-      "candidate",
-    );
-  }
-
-  return advancedCardScoreLinksV2Schema.parse({
-    schemaVersion: "AdvancedCardScoreLinks@2",
-    visibility: "internal",
-    scorePackageHash: hash(basic.cardScores),
-    entries,
-  });
 }
 
 const handoffAssemblyInputSchema = z.strictObject({
@@ -716,14 +532,6 @@ export function assembleAdvancedHandoffV2(
     }
   }
 
-  const cardScoreLinks = linkAdvancedCardScoresV2(basic, {
-    initialPlan,
-    retrieval: knownCombos.retrieval,
-    assessments: knownCombos.assessments,
-    routes: knownCombos.routeGroups.routes,
-    mechanisms,
-  });
-
   return advancedAnalysisHandoffV4Schema.parse({
     schemaVersion: "AdvancedAnalysisHandoff@5",
     visibility: "internal",
@@ -733,8 +541,6 @@ export function assembleAdvancedHandoffV2(
     knownCombos,
     mechanisms,
     archetypeClassification,
-    ...(basic.cardScores ? { cardScores: basic.cardScores } : {}),
-    ...(cardScoreLinks ? { cardScoreLinks } : {}),
   });
 }
 
@@ -1024,20 +830,10 @@ export function assembleAdvancedHandoffV6(
     discoveredEngines,
   );
 
-  const cardScoreLinks = linkAdvancedCardScoresV2(basic, {
-    initialPlan,
-    retrieval: knownCombos.retrieval,
-    assessments: knownCombos.assessments,
-    routes: knownCombos.routeGroups.routes,
-    mechanisms,
-    discoveredEngines: verifiedDiscovery,
-  });
-
   return advancedAnalysisHandoffV6Schema.parse({
     ...baseHandoff,
     schemaVersion: "AdvancedAnalysisHandoff@6",
     discoveredEngines: verifiedDiscovery,
-    ...(cardScoreLinks ? { cardScoreLinks } : {}),
   });
 }
 
@@ -1330,10 +1126,7 @@ export function createAdvancedV4Registry(params: {
         writes: { discoveredEngines: "S25EngineDiscoveryResult@1" },
         execute: (raw) => {
           const { basic, mechanisms, knownCombos } = s25InputSchema.parse(raw);
-          // Strip cardScores before passing to importer to enforce zero card-score bias at runtime
-          const scoreFreeBasic = { ...basic } as typeof basic;
-          delete (scoreFreeBasic as Record<string, unknown>).cardScores;
-          const imported = importer({ basic: scoreFreeBasic, mechanisms, knownCombos });
+          const imported = importer({ basic, mechanisms, knownCombos });
           return {
             discoveredEngines: verifyS25DiscoveryResultIntegrity(
               basic,

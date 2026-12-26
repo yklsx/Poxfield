@@ -18,13 +18,10 @@ import { collectIntrinsicFacts } from "@/lib/analysis-v2/intrinsic-semantics/con
 import { captureComboSourceProcedure } from "@/lib/analysis-v2/combo-source-procedure";
 import { freezeComboProcedureSnapshot } from "@/lib/analysis-v2/combo-retrieval-v2";
 import { extractCardFactsV2 } from "@/modules/data-foundation/card-facts-v2";
-import { initialCardScoreWeightPolicy } from "@/modules/data-foundation/card-scores/contracts";
-import { summarizeCardScores } from "@/modules/data-foundation/card-scores/weighted";
 import {
   buildBasicAnalysisV2,
   basicAnalysisHandoffV9Schema,
 } from "../../01-basic-analysis/basic-v2";
-import { createBasicCardScores, scoreDeckInput } from "../../01-basic-analysis/card-scores";
 import { buildMechanismsV2 } from "../synergies/mechanism-engine-v2";
 import {
   assessComboCandidatesV2,
@@ -4756,64 +4753,6 @@ describe("Module 2 V2 upgrades (S-21@6.0.0, D-13@2.1.0, S-23@4.0.0, S-24@4.0.0, 
     expect(M2_HANDOFF_V2_VERSION).toBe("2.2.0");
 
     const basicNoScores = makeBasic();
-    const allCards = [...basicNoScores.snapshot.commanders, ...basicNoScores.snapshot.mainboard];
-    const uniqueOracles = [...new Set(allCards.map((c) => c.oracleId))].sort();
-    const byOracle = new Map(allCards.map((c) => [c.oracleId, c]));
-    const dbHash = hash("m2-test-db");
-    const records = uniqueOracles.map((oracleId, index) => {
-      const c = byOracle.get(oracleId)!;
-      return {
-        oracleId,
-        name: c.name,
-        score: c.typeLine.includes("Land") ? 5 : 6,
-        factsSha256: hash({ oracleId, name: c.name }),
-        frontTypeLine: c.faceData[0].typeLine,
-        auxiliaryKind: null,
-        provenance: {
-          scoringMethod: "test-offline",
-          sourceKind: "owner_direct" as const,
-          sourceDocument: "test-doc",
-          sourceDocumentHash: hash("test-doc"),
-          sourceLine: index + 1,
-          evidence: "Test score record.",
-          baseScore: null,
-          adjustment: null,
-        },
-      };
-    });
-    const manifestFile = { path: "test/manifest.json", sha256: hash("m2-manifest") };
-    const cardDatabase = {
-      path: "test/cards.sqlite",
-      sha256: dbHash,
-      version: basicNoScores.snapshot.cardDataVersion,
-    };
-    const read = {
-      schemaVersion: "PreparedCardScoreRead@1" as const,
-      snapshotId: hash("m2-score-snap"),
-      manifest: manifestFile,
-      cardDatabaseHash: dbHash,
-      requestHash: hash(uniqueOracles),
-      recordsHash: hash(records),
-      records,
-      modelCalls: 0 as const,
-      externalRequests: 0 as const,
-    };
-    const scoreResult = summarizeCardScores(
-      read,
-      scoreDeckInput(basicNoScores.snapshot),
-      initialCardScoreWeightPolicy,
-    );
-    const validCardScores = createBasicCardScores(
-      basicNoScores.snapshot,
-      cardDatabase,
-      {
-        manifest: manifestFile,
-        cardDatabase: { path: cardDatabase.path, sha256: cardDatabase.sha256 },
-      },
-      scoreResult,
-    );
-    const basicWithScores = { ...basicNoScores, cardScores: validCardScores };
-
     const apiSchemaSha256 = "a".repeat(64);
     const responseHash = "b".repeat(64);
     const proc = captureComboSourceProcedure(
@@ -4942,8 +4881,8 @@ describe("Module 2 V2 upgrades (S-21@6.0.0, D-13@2.1.0, S-23@4.0.0, S-24@4.0.0, 
       }),
     ).toThrow(/invalid deck construction/i);
 
-    // 3. Full M2-HANDOFF with scores links BOTH path.keySlotOracleIds AND route.templateOracleIds
-    const cmdDef = basicWithScores.intrinsicCapabilities.cards.find((c) => c.oracleId === cmdId)!
+    // 3. Full M2-HANDOFF validates path.keySlotOracleIds and route.templateOracleIds with zero card-score dependency
+    const cmdDef = basicNoScores.intrinsicCapabilities.cards.find((c) => c.oracleId === cmdId)!
       .abilities[0];
     const mkRef = () => ({
       oracleId: cmdId,
@@ -5006,7 +4945,7 @@ describe("Module 2 V2 upgrades (S-21@6.0.0, D-13@2.1.0, S-23@4.0.0, S-24@4.0.0, 
     });
     const fullRes = await executeWorkflow(
       compileWorkflow(ADVANCED_WORKFLOW_V2, fullReg),
-      { basic: basicWithScores, comboSource },
+      { basic: basicNoScores, comboSource },
       {
         clock: new FrozenClock("2026-11-27T00:00:00Z"),
         runs: new InMemoryRunStore(),
@@ -5014,12 +4953,8 @@ describe("Module 2 V2 upgrades (S-21@6.0.0, D-13@2.1.0, S-23@4.0.0, S-24@4.0.0, 
       },
     );
     const handoff = fullRes.values.advancedHandoff as ReturnType<typeof assembleAdvancedHandoffV2>;
-    const pathLink = handoff.cardScoreLinks!.entries.find(
-      (e) => e.kind === "plan-claim" && e.targetId === handoff.initialPlan.paths[0].claimId,
-    )!;
-    expect(pathLink.references).toContainEqual({ oracleId: sacOutletId, role: "participant" });
-    const routeLink = handoff.cardScoreLinks!.entries.find((e) => e.kind === "combo-route")!;
-    expect(routeLink.references.some((r) => r.role === "participant")).toBe(true);
+    expect(handoff.initialPlan.paths[0].keySlotOracleIds).toContain(sacOutletId);
+    expect(handoff.knownCombos.routeGroups.routes[0]?.templateOracleIds.length).toBeGreaterThan(0);
 
     // 4. M2-HANDOFF catches out-of-deck Oracle EVEN WHEN basic.cardScores is absent, and catches invalid synergy score bounds / duplicate pairs
     const retrieval = retrieveComboCandidatesV3(

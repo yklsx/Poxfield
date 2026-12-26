@@ -25,7 +25,6 @@
     "corpus:fetch": "tsx scripts/fetch-deck-corpus.ts",
     "corpus:import-private": "tsx scripts/import-private-deck-corpus.ts",
     "corpus:test": "tsx scripts/test-deck-corpus.ts",
-    "analysis:card-scores": "tsx scripts/card-scores.ts",
     "analysis:s22:prepare": "tsx scripts/prepare-analysis-s22-input.ts",
     "analysis:s22:gate": "tsx scripts/check-analysis-s22-gate.ts",
     "analysis:prepare-independent-fixtures": "tsx scripts/prepare-independent-analysis-fixtures.ts",

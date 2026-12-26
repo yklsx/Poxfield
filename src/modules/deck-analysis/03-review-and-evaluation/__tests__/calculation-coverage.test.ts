@@ -6,7 +6,7 @@ import { summarizeRoleEffectiveness } from "../roles/role-effectiveness";
 import { projectConditionalSupportWindows } from "../kernel/plan-window-state";
 import { assessEvidenceConfidenceV2 } from "../evaluation/evidence-confidence-v2";
 import { aggregateDeckFeaturesV2 } from "../evaluation/feature-aggregate-v2";
-import { estimatePowerV2 } from "../evaluation/power-estimate-v2";
+import { evaluatePowerV3 } from "../evaluation/structural-power/power-estimate";
 import { buildFinalLedgerV2 } from "../audit/final-ledger-v2";
 import { analyzeJointFeasibility } from "../feasibility/joint-feasibility";
 import { validateOnlineReviewV2 } from "../audit/review-audit";
@@ -14,7 +14,7 @@ import {
   ATTRIBUTION_POLICY_V1,
   EVIDENCE_CONFIDENCE_POLICY_V2,
   FEASIBILITY_POLICY_V1,
-  HEURISTIC_POWER_POLICY_V2,
+  HEURISTIC_POWER_POLICY_V3,
   createDefaultModule3PolicyBundle,
 } from "../policies";
 import { alignModule3Inputs } from "../workflow-v2";
@@ -51,13 +51,20 @@ function baseEvaluation() {
     feasibility,
     ATTRIBUTION_POLICY_V1,
   );
-  const powerEstimate = estimatePowerV2(featureVector, ledger, HEURISTIC_POWER_POLICY_V2);
+  const powerEstimate = evaluatePowerV3({
+    basic,
+    advanced,
+    ledger,
+    feasibility,
+    featureVector,
+    policy: HEURISTIC_POWER_POLICY_V3,
+  }).powerEstimate;
   return {
     ledger,
     feasibility,
     featureVector,
     powerEstimate,
-    powerPolicy: HEURISTIC_POWER_POLICY_V2,
+    powerPolicy: HEURISTIC_POWER_POLICY_V3,
   };
 }
 describe("calculation coverage versus reading card semantics", () => {

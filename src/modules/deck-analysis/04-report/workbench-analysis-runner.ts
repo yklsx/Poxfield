@@ -249,7 +249,6 @@ export async function executeUnifiedWorkbenchAnalysis(
       semanticDependenciesBySource: consumed.semanticDependenciesBySource,
       manaModel: "producer-aware",
       manaPolicyVersion: "mana-v2@2.2.0",
-      cardScores: null,
     },
     {
       clock: new SystemClock(),

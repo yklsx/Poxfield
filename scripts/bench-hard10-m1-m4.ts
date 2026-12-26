@@ -40,13 +40,10 @@ import {
   SPELLBOOK_PROCEDURE_HTTP_CONTRACT,
   createSpellbookProcedureHttpSource,
 } from "@/lib/analysis-v2/spellbook-procedure-http";
-import { CardScoreRepository } from "@/modules/data-foundation/card-scores/snapshot";
-import { cardScoreSelectionSchema, cardScoreWeightPolicySchema } from "@/modules/data-foundation/card-scores/contracts";
 import { extractCardFactsV2 } from "@/modules/data-foundation/card-facts-v2";
 import { readDeckCapabilitiesWithSemanticSource } from "@/modules/data-foundation/semantics/catalog-consumer";
 import { validateCommanderDeckWithEvidenceV2 } from "@/modules/deck-analysis/01-basic-analysis/construction-v2";
 import { generalCapabilityConsumer } from "@/modules/deck-analysis/01-basic-analysis/foundation-nodes";
-import { createBasicCardScores, scoreDeckInput } from "@/modules/deck-analysis/01-basic-analysis/card-scores";
 import { basicAnalysisHandoffV7Schema, type BasicAnalysisHandoffV7 } from "@/modules/deck-analysis/01-basic-analysis/basic-v2";
 import { BASIC_WORKFLOW_V2, createBasicV2Registry } from "@/modules/deck-analysis/01-basic-analysis/workflow-v2";
 import {
@@ -511,13 +508,10 @@ async function runM1Batch(
   ensureDir(path.join(benchDirAbs, "samples"));
   const { pointer, dbRelPath, db, version } = loadActiveCardDb();
   const cardRepo = createLocalCardRepository(version, db);
-  const scoreSelection = cardScoreSelectionSchema.parse(
-    JSON.parse(fs.readFileSync(path.join(REPO_ROOT, SCORE_SELECTION_PATH), "utf8")),
-  );
-  const scoreWeightPolicy = cardScoreWeightPolicySchema.parse(
-    JSON.parse(fs.readFileSync(path.join(REPO_ROOT, SCORE_WEIGHT_POLICY_PATH), "utf8")),
-  );
-  const scoreRepo = new CardScoreRepository(REPO_ROOT, scoreSelection);
+  const scoreSelection = null;
+  const scoreWeightPolicy = null;
+  void scoreSelection;
+  void scoreWeightPolicy;
 
   const summaryRows: Array<Record<string, unknown>> = [];
 
@@ -594,18 +588,6 @@ async function runM1Batch(
         intakeTimings["CATALOG-READ"] = roundMs(performance.now() - tCatRead);
         writeJsonAtomic(path.join(sampleDir, "catalog-consumption-proof.json"), consumed.consumptionSummary);
 
-        // CARD-SCORE-READ
-        currentStage = "CARD-SCORE-READ";
-        const tScore = performance.now();
-        const scoreRes = scoreRepo.scoreDeck(scoreDeckInput(snapshot), scoreWeightPolicy);
-        const cardScores = createBasicCardScores(
-          snapshot,
-          { path: dbRelPath, sha256: pointer.sha256, version },
-          scoreSelection,
-          scoreRes,
-        );
-        intakeTimings["CARD-SCORE-READ"] = roundMs(performance.now() - tScore);
-
         // SPELLBOOK-LOAD (reuse local/frozen snapshot or capture live when --fetch-spellbook is set)
         currentStage = "SPELLBOOK-LOAD";
         const tSb = performance.now();
@@ -658,7 +640,6 @@ async function runM1Batch(
             semanticDependenciesBySource: consumed.semanticDependenciesBySource,
             manaModel: "producer-aware",
             manaPolicyVersion: "mana-v2@2.2.0",
-            cardScores,
           },
           {
             clock: new SystemClock(),
@@ -813,7 +794,6 @@ async function runM1Batch(
       }
     }
   } finally {
-    scoreRepo.close();
     db.close();
   }
 
@@ -1625,13 +1605,10 @@ async function precheckCustomDeck(benchDirAbs: string, sampleId: string, deckFil
   ensureDir(sampleDir);
   const { db, version } = loadActiveCardDb();
   const cardRepo = createLocalCardRepository(version, db);
-  const scoreSelection = cardScoreSelectionSchema.parse(
-    JSON.parse(fs.readFileSync(path.join(REPO_ROOT, SCORE_SELECTION_PATH), "utf8")),
-  );
-  const scoreWeightPolicy = cardScoreWeightPolicySchema.parse(
-    JSON.parse(fs.readFileSync(path.join(REPO_ROOT, SCORE_WEIGHT_POLICY_PATH), "utf8")),
-  );
-  const scoreRepo = new CardScoreRepository(REPO_ROOT, scoreSelection);
+  const scoreSelection = null;
+  const scoreWeightPolicy = null;
+  void scoreSelection;
+  void scoreWeightPolicy;
   try {
     const deckTxtPath = path.resolve(REPO_ROOT, deckFile);
     const ingested = ingestDeckSource({
@@ -1660,13 +1637,7 @@ async function precheckCustomDeck(benchDirAbs: string, sampleId: string, deckFil
       repoRoot: REPO_ROOT,
     });
     const selection = { summary: consumed.consumptionSummary };
-    let scoreStatus: Record<string, unknown>;
-    try {
-      const scoreRes = scoreRepo.scoreDeck(scoreDeckInput(snapshot), scoreWeightPolicy);
-      scoreStatus = { status: "ok", scoredCards: scoreRes.contributions.length };
-    } catch (err) {
-      scoreStatus = { status: "error", message: err instanceof Error ? err.message : String(err) };
-    }
+    const scoreStatus: Record<string, unknown> = { status: "retired-pure-structural-v3" };
     let spellbookStatus: Record<string, unknown> = { status: "skipped" };
     const sbPath = path.join(sampleDir, "spellbook-snapshot.json");
     if (fs.existsSync(sbPath) || fetchSpellbook) {
@@ -1717,7 +1688,6 @@ async function precheckCustomDeck(benchDirAbs: string, sampleId: string, deckFil
       ),
     );
   } finally {
-    scoreRepo.close();
     db.close();
   }
 }

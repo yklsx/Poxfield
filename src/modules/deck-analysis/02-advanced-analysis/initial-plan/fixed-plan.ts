@@ -4,13 +4,10 @@ import { evidenceRefSchema } from "@/lib/workflow/contracts";
 import type {
   basicAnalysisHandoffInputSchema,
   basicAnalysisHandoffV5Schema,
-  basicAnalysisHandoffV6Schema,
 } from "../../01-basic-analysis/contracts";
 
 export type BasicInput = z.infer<
-  | typeof basicAnalysisHandoffInputSchema
-  | typeof basicAnalysisHandoffV5Schema
-  | typeof basicAnalysisHandoffV6Schema
+  typeof basicAnalysisHandoffInputSchema | typeof basicAnalysisHandoffV5Schema
 >;
 const text = z.string().trim().min(1).max(3000);
 const zone = z.enum([

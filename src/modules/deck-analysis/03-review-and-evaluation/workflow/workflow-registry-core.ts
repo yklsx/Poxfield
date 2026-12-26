@@ -137,8 +137,10 @@ import {
   R40_FEATURE_V2_MANIFEST,
   aggregateDeckFeaturesV2,
 } from "../evaluation/feature-aggregate-v2";
-import { R41_POWER_V2_MANIFEST, estimatePowerV2 } from "../evaluation/power-estimate-v2";
-import { evaluatePowerV3 } from "../evaluation/structural-power/power-estimate";
+import {
+  R41_POWER_V3_MANIFEST,
+  evaluatePowerV3,
+} from "../evaluation/structural-power/power-estimate";
 import {
   R42_BRACKET_V2_MANIFEST,
   assessBracketV2,
@@ -1974,28 +1976,31 @@ export function createReviewWorkflowV2Registry(options?: {
     jointFeasibility: jointFeasibilityReportSchema,
     featureVector: deckFeatureVectorV2Schema,
   });
+  const r41NodeVersion =
+    options?.roleAware || options?.numericRoleScores
+      ? options?.numericRoleScores && !options?.roleAware
+        ? "2.12.0"
+        : options?.equipmentProtectionWindows
+          ? "2.11.0"
+          : options?.benefitOwnership
+            ? "2.10.0"
+            : options?.readinessConsumption
+              ? "2.9.0"
+              : options?.topLibraryConsumption
+                ? "2.8.0"
+                : options?.resourceConsumption
+                  ? "2.7.0"
+                  : options?.filteringConsumption
+                    ? "2.6.0"
+                    : "2.5.0"
+      : R41_POWER_V3_MANIFEST.version;
   registry.register(
     defineDeterministicNode({
       manifest:
         options?.roleAware || options?.numericRoleScores
           ? {
-              ...R41_POWER_V2_MANIFEST,
-              version:
-                options?.numericRoleScores && !options?.roleAware
-                  ? "2.12.0"
-                  : options?.equipmentProtectionWindows
-                    ? "2.11.0"
-                    : options?.benefitOwnership
-                      ? "2.10.0"
-                      : options?.readinessConsumption
-                        ? "2.9.0"
-                        : options?.topLibraryConsumption
-                          ? "2.8.0"
-                          : options?.resourceConsumption
-                            ? "2.7.0"
-                            : options?.filteringConsumption
-                              ? "2.6.0"
-                              : "2.5.0",
+              ...R41_POWER_V3_MANIFEST,
+              version: r41NodeVersion,
               cacheDependencies: bindNodeCacheDependencies({
                 ...(options?.attachmentDrawWindows
                   ? {
@@ -2138,7 +2143,7 @@ export function createReviewWorkflowV2Registry(options?: {
                 StructuralPerformanceEnvelope: DEFAULT_STRUCTURAL_INTERVAL_POLICY_V1,
               }),
             }
-          : R41_POWER_V2_MANIFEST,
+          : R41_POWER_V3_MANIFEST,
       inputSchema: r41InputSchema,
       outputSchema: powerChannel,
       reads: {
@@ -2151,24 +2156,19 @@ export function createReviewWorkflowV2Registry(options?: {
       execute: (raw) => {
         const { alignedInput, finalLedger, jointFeasibility, featureVector } =
           r41InputSchema.parse(raw);
-        if (alignedInput.policies.power.schemaVersion === "HeuristicPowerPolicy@3") {
-          return {
-            powerEstimate: evaluatePowerV3({
-              basic: alignedInput.basic,
-              advanced: alignedInput.advanced,
-              ledger: finalLedger,
-              feasibility: jointFeasibility,
-              featureVector,
-              policy: alignedInput.policies.power,
-            }).powerEstimate,
-          };
-        }
+        const est = evaluatePowerV3({
+          basic: alignedInput.basic,
+          advanced: alignedInput.advanced,
+          ledger: finalLedger,
+          feasibility: jointFeasibility,
+          featureVector,
+          policy: alignedInput.policies.power,
+        }).powerEstimate;
         return {
-          powerEstimate: estimatePowerV2(featureVector, finalLedger, alignedInput.policies.power, {
-            basic: alignedInput.basic,
-            advanced: alignedInput.advanced,
-            feasibility: jointFeasibility,
-          }),
+          powerEstimate: {
+            ...est,
+            nodeVersion: r41NodeVersion as typeof est.nodeVersion,
+          },
         };
       },
     }),

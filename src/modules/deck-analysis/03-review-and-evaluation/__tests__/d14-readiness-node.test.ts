@@ -30,7 +30,9 @@ const reference = createPinnedRulesReference({
 // does not represent a compatible semantic replay or a new end-to-end run.
 function input() {
   const basic = rebuildRoleAwareFixture(fixture.basic),
-    advanced = structuredClone(advancedFixture);
+    advanced = structuredClone(advancedFixture) as Record<string, unknown>;
+  delete advanced.cardScores;
+  delete advanced.cardScoreLinks;
   advanced.basicHandoffHash = hash(basic);
   const finalLedger = structuredClone(fixture.ledger);
   finalLedger.comboStatuses.forEach((status) => {

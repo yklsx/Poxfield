@@ -40,13 +40,10 @@ import {
   createD13DeckIdentity,
   externalComboProcedureSnapshotSchema,
 } from "@/lib/analysis-v2/combo-retrieval-v2";
-import { CardScoreRepository } from "@/modules/data-foundation/card-scores/snapshot";
-import { cardScoreSelectionSchema, cardScoreWeightPolicySchema } from "@/modules/data-foundation/card-scores/contracts";
 import { extractCardFactsV2 } from "@/modules/data-foundation/card-facts-v2";
 import { readDeckCapabilitiesWithSemanticSource } from "@/modules/data-foundation/semantics/catalog-consumer";
 import { validateCommanderDeckWithEvidenceV2 } from "@/modules/deck-analysis/01-basic-analysis/construction-v2";
 import { generalCapabilityConsumer } from "@/modules/deck-analysis/01-basic-analysis/foundation-nodes";
-import { createBasicCardScores, scoreDeckInput } from "@/modules/deck-analysis/01-basic-analysis/card-scores";
 import { basicAnalysisHandoffV9Schema, type BasicAnalysisHandoffV9 } from "@/modules/deck-analysis/01-basic-analysis/basic-v2";
 import {
   CURRENT_BASIC_WORKFLOW,
@@ -289,15 +286,8 @@ async function main(): Promise<void> {
   };
 
   ensureDir(outDirAbs);
-  const { pointer, dbRelPath, db, version } = loadActiveCardDb();
+  const { db, version } = loadActiveCardDb();
   const cardRepo = createLocalCardRepository(version, db);
-  const scoreSelection = cardScoreSelectionSchema.parse(
-    JSON.parse(fs.readFileSync(path.join(REPO_ROOT, SCORE_SELECTION_PATH), "utf8")),
-  );
-  const scoreWeightPolicy = cardScoreWeightPolicySchema.parse(
-    JSON.parse(fs.readFileSync(path.join(REPO_ROOT, SCORE_WEIGHT_POLICY_PATH), "utf8")),
-  );
-  const scoreRepo = new CardScoreRepository(REPO_ROOT, scoreSelection);
 
   const summaryRows: Array<Record<string, unknown>> = [];
 
@@ -346,13 +336,6 @@ async function main(): Promise<void> {
         consumer: generalCapabilityConsumer,
         repoRoot: REPO_ROOT,
       });
-      const scoreRes = scoreRepo.scoreDeck(scoreDeckInput(snapshot), scoreWeightPolicy);
-      const cardScores = createBasicCardScores(
-        snapshot,
-        { path: dbRelPath, sha256: pointer.sha256, version },
-        scoreSelection,
-        scoreRes,
-      );
 
       const m1Path = path.join(deckOutDir, "m1-basic-v9.json");
       let basic: BasicAnalysisHandoffV9;
@@ -377,7 +360,6 @@ async function main(): Promise<void> {
               semanticDependenciesBySource: consumed.semanticDependenciesBySource,
               manaModel: "producer-aware",
               manaPolicyVersion: "mana-v2@2.2.0",
-              cardScores,
             },
             {
               clock: new SystemClock(),
@@ -404,7 +386,6 @@ async function main(): Promise<void> {
             semanticDependenciesBySource: consumed.semanticDependenciesBySource,
             manaModel: "producer-aware",
             manaPolicyVersion: "mana-v2@2.2.0",
-            cardScores,
           },
           {
             clock: new SystemClock(),

@@ -137,7 +137,6 @@ describe("explicit JSON-safe basic stage transport", () => {
       cardFacts: basic.cardFacts,
       intrinsicCapabilities: basic.intrinsicCapabilities,
       validation: basic.validation,
-      cardScores: null,
     };
     expect(
       await registry.get("B-02")!.execute({ ...parents, ...wire, ...newMana }, {} as never),

@@ -10,7 +10,7 @@ import {
   BRACKET_RULE_POLICY_V2,
   EVIDENCE_CONFIDENCE_POLICY_V2,
   FEASIBILITY_POLICY_V1,
-  HEURISTIC_POWER_POLICY_V2,
+  HEURISTIC_POWER_POLICY_V3,
   createDefaultModule3PolicyBundle,
 } from "../policies";
 import { validateOnlineReviewV2 } from "../audit/review-audit";
@@ -20,7 +20,7 @@ import {
   aggregateDeckFeaturesV2,
   computeContributionAttribution,
 } from "../evaluation/feature-aggregate-v2";
-import { estimatePowerV2, computePointEstimateV2 } from "../evaluation/power-estimate-v2";
+import { evaluatePowerV3 } from "../evaluation/structural-power/power-estimate";
 import { assessBracketV2 } from "../evaluation/bracket-policy-v2";
 import { assessEvidenceConfidenceV2 } from "../evaluation/evidence-confidence-v2";
 import {
@@ -138,53 +138,43 @@ describe("Module 3: R-40 deduplication, R-41 card-score baseline, R-42 independe
     );
   });
 
-  it("integrates internal BasicCardScores@1 at 25% weight when present and explicitly degrades + widens interval when absent", () => {
-    const highScores = createModule3Fixture({ includeCardScores: true, cardScoreValue: 9 });
-    const lowScores = createModule3Fixture({ includeCardScores: true, cardScoreValue: 3 });
-    const noScores = createModule3Fixture({ includeCardScores: false });
+  it("evaluates Power in pure-structural V3 mode with zero static card-score dependency", () => {
+    const fx = createModule3Fixture();
+    const ledger = buildFinalLedgerV2(
+      fx.advanced,
+      validateOnlineReviewV2(fx.basic, fx.advanced, buildValidReviewPackage(fx.basic, fx.advanced)),
+    );
+    const feas = analyzeJointFeasibility(fx.basic, fx.advanced, ledger, FEASIBILITY_POLICY_V1);
+    const fv = aggregateDeckFeaturesV2(
+      fx.basic,
+      fx.advanced,
+      ledger,
+      feas,
+      ATTRIBUTION_POLICY_V1,
+    );
+    const power = evaluatePowerV3({
+      basic: fx.basic,
+      advanced: fx.advanced,
+      ledger,
+      feasibility: feas,
+      featureVector: fv,
+      policy: HEURISTIC_POWER_POLICY_V3,
+    }).powerEstimate;
 
-    const runPower = (fx: ReturnType<typeof createModule3Fixture>) => {
-      const ledger = buildFinalLedgerV2(
-        fx.advanced,
-        validateOnlineReviewV2(
-          fx.basic,
-          fx.advanced,
-          buildValidReviewPackage(fx.basic, fx.advanced),
-        ),
-      );
-      const feas = analyzeJointFeasibility(fx.basic, fx.advanced, ledger, FEASIBILITY_POLICY_V1);
-      const fv = aggregateDeckFeaturesV2(
-        fx.basic,
-        fx.advanced,
-        ledger,
-        feas,
-        ATTRIBUTION_POLICY_V1,
-      );
-      return { fv, power: estimatePowerV2(fv, ledger, HEURISTIC_POWER_POLICY_V2), ledger, feas };
-    };
+    expect(power.mode).toBe("pure-structural");
+    expect(power.internalBreakdown.cardScoreBaselineWeightApplied).toBe(0);
+    expect(power.internalBreakdown.cardScoreBaseline10).toBeNull();
 
-    const high = runPower(highScores);
-    const low = runPower(lowScores);
-    const absent = runPower(noScores);
-
-    expect(high.power.mode).toBe("structural-with-card-baseline");
-    expect(high.power.pointEstimate).toBeGreaterThan(low.power.pointEstimate);
-    expect(high.power.internalBreakdown.cardScoreBaselineWeightApplied).toBe(0.18);
-
-    expect(absent.power.mode).toBe("structural-only-degraded");
-    expect(absent.power.internalBreakdown.cardScoreBaselineWeightApplied).toBe(0);
-    expect(absent.power.interval.halfWidth).toBeGreaterThan(high.power.interval.halfWidth);
-
-    // R-43 confidence explicitly notes missing card scores.
-    const confAbsent = assessEvidenceConfidenceV2({
-      featureVector: absent.fv,
-      ledger: absent.ledger,
-      feasibility: absent.feas,
-      powerEstimate: absent.power,
+    const conf = assessEvidenceConfidenceV2({
+      featureVector: fv,
+      ledger,
+      feasibility: feas,
+      powerEstimate: power,
       confidencePolicy: EVIDENCE_CONFIDENCE_POLICY_V2,
-      powerPolicy: HEURISTIC_POWER_POLICY_V2,
+      powerPolicy: HEURISTIC_POWER_POLICY_V3,
     });
-    expect(confAbsent.limitations.some((l) => l.includes("degraded mode"))).toBe(true);
+    expect(conf.components.cardScoreAvailability).toBe(1);
+    expect(conf.limitations.some((l) => l.includes("degraded mode"))).toBe(false);
   });
 
   it("keeps R-42@2.0.0 Bracket completely independent from R-41 weights and respects Game Changers, combos, extra turns, and explicit PlayerIntent", () => {
@@ -372,7 +362,14 @@ describe("Module 3: R-40 deduplication, R-41 card-score baseline, R-42 independe
       jointFeasibility,
       policies.attribution,
     );
-    const powerEstimate = estimatePowerV2(featureVector, finalLedger, policies.power);
+    const powerEstimate = evaluatePowerV3({
+      basic,
+      advanced,
+      ledger: finalLedger,
+      feasibility: jointFeasibility,
+      featureVector,
+      policy: policies.power,
+    }).powerEstimate;
     const bracketAssessment = assessBracketV2(
       basic,
       finalLedger,
@@ -401,10 +398,10 @@ describe("Module 3: R-40 deduplication, R-41 card-score baseline, R-42 independe
       evidenceConfidence,
     });
 
-    // Internal partition retains complete card-score and breakdown provenance.
+    // Internal partition retains breakdown provenance with retired card-score baseline absent.
     expect(handoff.internal.visibility).toBe("internal");
-    expect(handoff.internal.cardScorePackageHash).not.toBeNull();
-    expect(handoff.internal.powerEstimate.internalBreakdown.cardScoreBaseline10).not.toBeNull();
+    expect(handoff.internal.cardScorePackageHash).toBeNull();
+    expect(handoff.internal.powerEstimate.internalBreakdown.cardScoreBaseline10).toBeNull();
 
     // Public summary passes recursive privacy scan & serialized JSON contains none of the forbidden keys.
     expect(handoff.publicSummary.visibility).toBe("player-safe");
@@ -545,182 +542,6 @@ describe("Module 3: R-40 deduplication, R-41 card-score baseline, R-42 independe
     expect(fastAttr.totals.effectiveComboContribution).toBeGreaterThan(
       slowAttr.totals.effectiveComboContribution * 2.5,
     );
-  });
-
-  it("R-41@2.1.0 blends combo typical/earliest clock, modulates multiComboBreadth by combo pressure, uses synergyCoreStrength, avoids tutor double-counting in resilience, and activates blind-spot/divergence halfWidth penalties", () => {
-    const fx = createModule3Fixture({
-      includeCombo: false,
-      includeCardScores: true,
-      cardScoreValue: 6,
-    });
-    const ledger = buildFinalLedgerV2(
-      fx.advanced,
-      validateOnlineReviewV2(fx.basic, fx.advanced, buildValidReviewPackage(fx.basic, fx.advanced)),
-    );
-    const feas = analyzeJointFeasibility(fx.basic, fx.advanced, ledger, FEASIBILITY_POLICY_V1);
-    const baseFv = aggregateDeckFeaturesV2(
-      fx.basic,
-      fx.advanced,
-      ledger,
-      feas,
-      ATTRIBUTION_POLICY_V1,
-    );
-
-    // 1. Combo typical turn genuinely matters (reliable T5 > fragile T5 earliest / T9 typical)
-    const reliableCombo = estimatePowerV2(
-      {
-        ...baseFv,
-        features: {
-          ...baseFv.features,
-          bestPlanTypicalTurn: 8,
-          bestComboEarliestTurn: 5,
-          bestComboTypicalTurn: 5,
-        },
-      },
-      ledger,
-      HEURISTIC_POWER_POLICY_V2,
-    );
-    const fragileCombo = estimatePowerV2(
-      {
-        ...baseFv,
-        features: {
-          ...baseFv.features,
-          bestPlanTypicalTurn: 8,
-          bestComboEarliestTurn: 5,
-          bestComboTypicalTurn: 9,
-        },
-      },
-      ledger,
-      HEURISTIC_POWER_POLICY_V2,
-    );
-    expect(reliableCombo.nodeVersion).toBe("2.4.0");
-    expect(reliableCombo.dimensions.speed).toBeGreaterThan(fragileCombo.dimensions.speed);
-    expect(reliableCombo.dimensions.winConditionQuality).toBeGreaterThan(
-      fragileCombo.dimensions.winConditionQuality,
-    );
-
-    // 2. Weak multi-combo piles cannot jump to full backup breadth; strong multi-combos outscore weak multi-combos cleanly
-    const weakMulti = estimatePowerV2(
-      {
-        ...baseFv,
-        features: { ...baseFv.features, activeFeasibleComboCount: 4, effectiveComboPressure: 0.25 },
-      },
-      ledger,
-      HEURISTIC_POWER_POLICY_V2,
-    );
-    const strongMulti = estimatePowerV2(
-      {
-        ...baseFv,
-        features: { ...baseFv.features, activeFeasibleComboCount: 4, effectiveComboPressure: 0.9 },
-      },
-      ledger,
-      HEURISTIC_POWER_POLICY_V2,
-    );
-    expect(strongMulti.dimensions.winConditionQuality).toBeGreaterThan(
-      weakMulti.dimensions.winConditionQuality + 3.0,
-    );
-
-    // 3. Higher synergyCoreStrength lifts non-combo winConditionQuality and resourcePressure
-    const lowCore = estimatePowerV2(
-      {
-        ...baseFv,
-        features: {
-          ...baseFv.features,
-          effectiveComboPressure: 0,
-          decisiveNonComboCloserScore: 0,
-          deduplicatedSynergyDensity: 0.55,
-          synergyCoreStrength: 0.2,
-        },
-      },
-      ledger,
-      HEURISTIC_POWER_POLICY_V2,
-    );
-    const highCore = estimatePowerV2(
-      {
-        ...baseFv,
-        features: {
-          ...baseFv.features,
-          effectiveComboPressure: 0,
-          decisiveNonComboCloserScore: 0,
-          deduplicatedSynergyDensity: 0.55,
-          synergyCoreStrength: 0.85,
-        },
-      },
-      ledger,
-      HEURISTIC_POWER_POLICY_V2,
-    );
-    expect(highCore.dimensions.winConditionQuality).toBeGreaterThan(
-      lowCore.dimensions.winConditionQuality,
-    );
-    expect(highCore.dimensions.resourcePressure).toBeGreaterThan(
-      lowCore.dimensions.resourcePressure,
-    );
-
-    // 4. Utility-land tutors do not inflate resilience as if they were graveyard recursion
-    const pureRecursion = estimatePowerV2(
-      {
-        ...baseFv,
-        features: {
-          ...baseFv.features,
-          tutorRecursionEntities: 14,
-          utilityLandTutorCount: 0,
-          flexibleTutorCount: 2,
-        },
-      },
-      ledger,
-      HEURISTIC_POWER_POLICY_V2,
-    );
-    const landTutorHeavy = estimatePowerV2(
-      {
-        ...baseFv,
-        features: {
-          ...baseFv.features,
-          tutorRecursionEntities: 14,
-          utilityLandTutorCount: 12,
-          flexibleTutorCount: 5,
-        },
-      },
-      ledger,
-      HEURISTIC_POWER_POLICY_V2,
-    );
-    expect(pureRecursion.dimensions.resilience).toBeGreaterThan(
-      landTutorHeavy.dimensions.resilience,
-    );
-
-    // 5. Blind spots (unprojectedCapabilityRatio) and baseline divergence widen halfWidth
-    const clean = estimatePowerV2(
-      {
-        ...baseFv,
-        features: { ...baseFv.features, unprojectedCapabilityRatio: 0 },
-      },
-      ledger,
-      HEURISTIC_POWER_POLICY_V2,
-    );
-    const blind = estimatePowerV2(
-      {
-        ...baseFv,
-        features: { ...baseFv.features, unprojectedCapabilityRatio: 0.25 },
-      },
-      ledger,
-      HEURISTIC_POWER_POLICY_V2,
-    );
-    expect(blind.interval.halfWidth).toBeGreaterThan(clean.interval.halfWidth);
-    expect(blind.internalBreakdown.halfWidthComponents.blindSpots).toBeGreaterThan(0);
-
-    const divergent = estimatePowerV2(
-      {
-        ...baseFv,
-        features: { ...baseFv.features, unprojectedCapabilityRatio: 0 },
-        internalCardScoreBaseline: {
-          ...baseFv.internalCardScoreBaseline,
-          available: true,
-          normalized01: 0.99,
-        },
-      },
-      ledger,
-      HEURISTIC_POWER_POLICY_V2,
-    );
-    expect(divergent.internalBreakdown.halfWidthComponents.baselineDivergence).toBeGreaterThan(0);
   });
 
   it("R-42@2.1.0 matches DFC Game Changers by front face, requires true 2-slot decisive combos, refines extra-turn chaining, and detects Blood Moon / Winter Orb / Jokulhaups MLD", () => {
@@ -940,7 +761,14 @@ describe("Module 3: R-40 deduplication, R-41 card-score baseline, R-42 independe
       jointFeasibility,
       policies.attribution,
     );
-    const powerEstimate = estimatePowerV2(featureVector, finalLedger, policies.power);
+    const powerEstimate = evaluatePowerV3({
+      basic,
+      advanced,
+      ledger: finalLedger,
+      feasibility: jointFeasibility,
+      featureVector,
+      policy: policies.power,
+    }).powerEstimate;
     const bracketAssessment = assessBracketV2(
       basic,
       finalLedger,
@@ -1541,67 +1369,6 @@ describe("accepted-plan archetype finalization", () => {
   });
 });
 
-describe("explicit consumption of role-aware mana channels", () => {
-  it("separates ongoing capacity from a one-shot burst and replaces the old ramp count", () => {
-    const { basic, advanced } = createModule3Fixture();
-    const ledger = buildFinalLedgerV2(
-      advanced,
-      validateOnlineReviewV2(basic, advanced, buildValidReviewPackage(basic, advanced)),
-    );
-    const feasibility = analyzeJointFeasibility(basic, advanced, ledger, FEASIBILITY_POLICY_V1);
-    const vector = aggregateDeckFeaturesV2(
-      basic,
-      advanced,
-      ledger,
-      feasibility,
-      ATTRIBUTION_POLICY_V1,
-    );
-    const point = (sustained: number, burst: number, oldCount = 0) =>
-      computePointEstimateV2(
-        {
-          ...vector,
-          features: {
-            ...vector.features,
-            manaRolePolicyVersion: "RoleManaConsumptionPolicy@1",
-            sustainedRampUnits: sustained,
-            burstRampUnits: burst,
-            sustainedRampDensity: sustained / 10,
-            explosiveBurstDensity: burst / 10,
-            earlyRampDensity: oldCount,
-          },
-        },
-        HEURISTIC_POWER_POLICY_V2,
-      );
-    const zero = point(0, 0);
-    const ritual = point(0, 5);
-    const permanent = point(5, 0);
-    expect(ritual.dimensions.speed).toBeGreaterThan(zero.dimensions.speed);
-    expect(ritual.dimensions.resourcePressure).toBe(zero.dimensions.resourcePressure);
-    expect(permanent.dimensions.resourcePressure).toBeGreaterThan(zero.dimensions.resourcePressure);
-    expect(permanent.dimensions.speed).toBeGreaterThan(zero.dimensions.speed);
-    expect(point(5, 0, 1)).toEqual(permanent);
-    const malformed = {
-      ...vector,
-      features: {
-        ...vector.features,
-        manaRolePolicyVersion: "RoleManaConsumptionPolicy@1" as const,
-      },
-    };
-    expect(() => computePointEstimateV2(malformed, HEURISTIC_POWER_POLICY_V2)).toThrow(
-      /mana.*channel/i,
-    );
-    const legacyLow = computePointEstimateV2(
-      { ...vector, features: { ...vector.features, earlyRampDensity: 0 } },
-      HEURISTIC_POWER_POLICY_V2,
-    );
-    const legacyHigh = computePointEstimateV2(
-      { ...vector, features: { ...vector.features, earlyRampDensity: 1 } },
-      HEURISTIC_POWER_POLICY_V2,
-    );
-    expect(legacyHigh.dimensions.speed).toBeGreaterThan(legacyLow.dimensions.speed);
-  });
-});
-
 describe("serialized internal calculation privacy", () => {
   it.each([
     { summary: JSON.stringify({ completedSamples: 8 }) },
@@ -1732,50 +1499,4 @@ describe("serialized internal calculation privacy", () => {
       }),
     ).not.toThrow();
   });
-});
-
-it("consumes owned independent hand and filtering availability in consistency without raising pressure or speed", () => {
-  const { basic, advanced } = createModule3Fixture({ includeCombo: false }),
-    ledger = buildFinalLedgerV2(
-      advanced,
-      validateOnlineReviewV2(basic, advanced, buildValidReviewPackage(basic, advanced)),
-    ),
-    feasibility = analyzeJointFeasibility(basic, advanced, ledger, FEASIBILITY_POLICY_V1),
-    old = aggregateDeckFeaturesV2(basic, advanced, ledger, feasibility, ATTRIBUTION_POLICY_V1);
-  old.features.drawEfficiencyScore = 0;
-  const next = structuredClone(old) as any;
-  next.nodeVersion = "2.40.0";
-  next.features.ownedResourceAvailabilityScore = 1;
-  const before = computePointEstimateV2(old, HEURISTIC_POWER_POLICY_V2),
-    after = computePointEstimateV2(next, HEURISTIC_POWER_POLICY_V2);
-  expect(after.dimensions.consistency).toBeGreaterThan(before.dimensions.consistency);
-  for (const dimension of [
-    "speed",
-    "resourcePressure",
-    "interaction",
-    "resilience",
-    "winConditionQuality",
-  ] as const)
-    expect(after.dimensions[dimension]).toBe(before.dimensions[dimension]);
-});
-
-it("includes independently owned filtering availability in the declared confidence stress group", () => {
-  const vector = structuredClone(benefitFixture.featureVector) as any,
-    ledger = benefitFixture.ledger as any,
-    feasibility = benefitFixture.feasibility as any,
-    policies = createDefaultModule3PolicyBundle(true),
-    power = estimatePowerV2(vector, ledger, policies.power),
-    result = assessEvidenceConfidenceV2({
-      featureVector: vector,
-      ledger,
-      feasibility,
-      powerEstimate: power,
-      confidencePolicy: policies.confidence,
-      powerPolicy: policies.power,
-    });
-  expect(
-    result.perturbationDeltas.some(
-      (r) => r.featureKey === "group:offhand-resource-and-owned-filtering",
-    ),
-  ).toBe(true);
 });

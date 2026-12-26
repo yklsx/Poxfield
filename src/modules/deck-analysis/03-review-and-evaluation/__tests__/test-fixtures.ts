@@ -3,13 +3,6 @@ import type { ResolvedDeckSnapshot, SnapshotCard } from "@/lib/workflow/contract
 import { captureComboSourceProcedure } from "@/lib/analysis-v2/combo-source-procedure";
 import { freezeComboProcedureSnapshot } from "@/lib/analysis-v2/combo-retrieval-v2";
 import { extractCardFactsV2 } from "@/modules/data-foundation/card-facts-v2";
-import { initialCardScoreWeightPolicy } from "@/modules/data-foundation/card-scores/contracts";
-import { summarizeCardScores } from "@/modules/data-foundation/card-scores/weighted";
-import {
-  createBasicCardScores,
-  scoreDeckInput,
-  type BasicCardScores,
-} from "../../01-basic-analysis/card-scores";
 import {
   basicAnalysisHandoffV7Schema,
   type RoleAwareBasicHandoff as BasicAnalysisHandoffV7,
@@ -18,7 +11,6 @@ import { projectStaticCharacteristicsV2 } from "../../01-basic-analysis/static/s
 import { retrieveComboCandidatesV3 } from "../../02-advanced-analysis/combos/combo-v2";
 import {
   advancedAnalysisHandoffV4Schema,
-  linkAdvancedCardScoresV2,
   type AdvancedAnalysisHandoffV4,
 } from "../../02-advanced-analysis/workflow-v2";
 import {
@@ -91,70 +83,6 @@ function makeSnapshotCard(params: {
       },
     ],
   };
-}
-
-function buildValidCardScores(
-  snapshot: ResolvedDeckSnapshot,
-  scoreByOracle: Record<string, number>,
-): BasicCardScores {
-  const cardDatabaseHash = hash("test-card-db-v1");
-  const manifestFile = { path: "test/card-scores-manifest.json", sha256: hash("test-manifest-v1") };
-  const cardDatabase = {
-    path: "test/cards.sqlite",
-    sha256: cardDatabaseHash,
-    version: snapshot.cardDataVersion,
-  };
-  const allCards = [...snapshot.commanders, ...snapshot.mainboard];
-  const uniqueOracles = [...new Set(allCards.map((c) => c.oracleId))].sort((a, b) =>
-    a.localeCompare(b),
-  );
-  const byOracle = new Map(allCards.map((c) => [c.oracleId, c]));
-
-  const records = uniqueOracles.map((oracleId, index) => {
-    const card = byOracle.get(oracleId)!;
-    const score = scoreByOracle[oracleId] ?? (card.typeLine.includes("Land") ? 5 : 6);
-    return {
-      oracleId,
-      name: card.name,
-      score,
-      factsSha256: hash({ oracleId, name: card.name }),
-      frontTypeLine: card.faceData[0].typeLine,
-      auxiliaryKind: null,
-      provenance: {
-        scoringMethod: "test-offline-fixture",
-        sourceKind: "owner_direct" as const,
-        sourceDocument: "test-fixture",
-        sourceDocumentHash: hash("test-doc"),
-        sourceLine: index + 1,
-        evidence: "Test fixture score record.",
-        baseScore: null,
-        adjustment: null,
-      },
-    };
-  });
-
-  const read = {
-    schemaVersion: "PreparedCardScoreRead@1" as const,
-    snapshotId: hash("test-score-snapshot"),
-    manifest: manifestFile,
-    cardDatabaseHash,
-    requestHash: hash(uniqueOracles),
-    recordsHash: hash(records),
-    records,
-    modelCalls: 0 as const,
-    externalRequests: 0 as const,
-  };
-
-  const result = summarizeCardScores(read, scoreDeckInput(snapshot), initialCardScoreWeightPolicy);
-  return createBasicCardScores(
-    snapshot,
-    cardDatabase,
-    {
-      manifest: manifestFile,
-      cardDatabase: { path: cardDatabase.path, sha256: cardDatabase.sha256 },
-    },
-    result,
-  );
 }
 
 export function createModule3Fixture(options?: {
@@ -455,13 +383,6 @@ export function createModule3Fixture(options?: {
     })),
   };
 
-  const cardScores = opts.includeCardScores
-    ? buildValidCardScores(
-        snapshot,
-        Object.fromEntries(allCards.map((c) => [c.oracleId, opts.cardScoreValue])),
-      )
-    : undefined;
-
   const basic: BasicAnalysisHandoffV7 = basicAnalysisHandoffV7Schema.parse({
     schemaVersion: "BasicAnalysisHandoff@7",
     visibility: "internal",
@@ -610,7 +531,6 @@ export function createModule3Fixture(options?: {
           },
         ]
       : [],
-    ...(cardScores ? { cardScores } : {}),
   });
 
   const factByOracle = new Map(cardFacts.map((f) => [f.oracleId, f]));
@@ -998,16 +918,6 @@ export function createModule3Fixture(options?: {
     candidateLoops,
   };
 
-  const cardScoreLinks = cardScores
-    ? linkAdvancedCardScoresV2(basic, {
-        initialPlan,
-        retrieval,
-        assessments: comboAssessments,
-        routes: comboRoutes,
-        mechanisms,
-      })
-    : undefined;
-
   const advanced: AdvancedAnalysisHandoffV4 = advancedAnalysisHandoffV4Schema.parse({
     schemaVersion: "AdvancedAnalysisHandoff@4",
     visibility: "internal",
@@ -1024,8 +934,6 @@ export function createModule3Fixture(options?: {
       },
     },
     mechanisms,
-    ...(cardScores ? { cardScores } : {}),
-    ...(cardScoreLinks ? { cardScoreLinks } : {}),
   });
 
   return { basic, advanced };

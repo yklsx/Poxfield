@@ -10,7 +10,6 @@ import { capabilityProjectionV2Version } from "@/modules/data-foundation/semanti
 import { constructionEvidenceV3Schema } from "../construction-v2";
 import { staticCharacteristicsV2Schema } from "../static/static-characteristics-v2";
 import { manaAnalysisV2Schema } from "../mana-v2";
-import { basicCardScoresSchema } from "../card-scores";
 import { type BasicAnalysisHandoff, type IntrinsicCapabilitySet } from "../contracts";
 import {
   basicFineRoleEntryV3Schema,
@@ -188,7 +187,6 @@ export const basicAnalysisHandoffV7Schema = z.strictObject({
       candidateOracleIds: z.array(z.string().min(1)).nullable(),
     }),
   ),
-  cardScores: basicCardScoresSchema.optional(),
 });
 
 export type BasicAnalysisHandoffV7 = z.infer<typeof basicAnalysisHandoffV7Schema>;

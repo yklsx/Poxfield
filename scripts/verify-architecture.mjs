@@ -71,7 +71,6 @@ const VERSIONED_MODULE_WHITELIST = new Set([
   'src/modules/deck-analysis/03-review-and-evaluation/evaluation/bracket-policy-v2.ts',
   'src/modules/deck-analysis/03-review-and-evaluation/evaluation/evidence-confidence-v2.ts',
   'src/modules/deck-analysis/03-review-and-evaluation/evaluation/feature-aggregate-v2.ts',
-  'src/modules/deck-analysis/03-review-and-evaluation/evaluation/power-estimate-v2.ts',
   'src/modules/deck-analysis/03-review-and-evaluation/evaluation/structural-interval-v2.ts',
   'src/modules/deck-analysis/03-review-and-evaluation/reusable-workflow-v1.ts',
   'src/modules/deck-analysis/03-review-and-evaluation/workflow-v2.ts',

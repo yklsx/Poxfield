@@ -44,7 +44,6 @@ import {
   validateCommanderDeckWithEvidenceV2,
 } from "./construction-v2";
 import { analyzeManaV2, D12_MANA_V2_MANIFEST, manaAnalysisV2Schema } from "./mana-v2";
-import { basicCardScoresSchema } from "./card-scores";
 import type { IntrinsicCapabilitySet } from "./contracts";
 import {
   assembleBasicAnalysisHandoffV2,
@@ -69,7 +68,6 @@ export const BASIC_WORKFLOW_V2: WorkflowDefinition = {
     semanticDependenciesBySource: "BasicSemanticDependencies@1",
     manaModel: "ManaModel@1",
     manaPolicyVersion: "ManaPolicyVersion@1",
-    cardScores: "BasicCardScores@1|null",
   },
   nodes: [
     { nodeId: "I-03", version: I03_DECK_VALIDATE_V2_MANIFEST.version },
@@ -517,7 +515,6 @@ function createBasicRegistry(
     intrinsicCapabilities: z.custom<IntrinsicCapabilitySet>(),
     basicStage: z.custom<BasicExtractedStageV2>(),
     manaAnalysis: manaAnalysisV2Schema,
-    cardScores: basicCardScoresSchema.nullish(),
   });
   registry.register(
     defineDeterministicNode({
@@ -553,7 +550,7 @@ function createBasicRegistry(
         kind: "deterministic",
         responsibility: withRoleEvidence
           ? "Bind role evidence, validate source alignment and assemble BasicAnalysisHandoff@9."
-          : "Gate construction validity, verify cross-stage snapshot alignment, validate optional BasicCardScores@1, and assemble internal BasicAnalysisHandoff@8.",
+          : "Gate construction validity, verify cross-stage snapshot alignment, and assemble internal BasicAnalysisHandoff@8.",
         inputSchema:
           "DeckValidationResult@1 + ConstructionEvidenceV3@1 + CardFactProfile[]@1 + " +
           stageVersion +
@@ -632,7 +629,6 @@ function createBasicRegistry(
         intrinsicCapabilities: "IntrinsicCapabilitySet@1",
         basicStage: stageVersion,
         manaAnalysis: "ManaAnalysisV2@2",
-        cardScores: "BasicCardScores@1|null",
       },
       writes: { basicHandoff: handoffVersion },
       execute: (raw) => {

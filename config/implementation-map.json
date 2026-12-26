@@ -2331,12 +2331,6 @@
       "placement": "module-owned"
     },
     {
-      "path": "src/modules/deck-analysis/03-review-and-evaluation/evaluation/power-estimate-v2.ts",
-      "moduleId": "review",
-      "role": "implementation",
-      "placement": "module-owned"
-    },
-    {
       "path": "src/modules/deck-analysis/03-review-and-evaluation/evaluation/structural-power/combo-clock.ts",
       "moduleId": "review",
       "role": "implementation",

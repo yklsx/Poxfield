@@ -123,33 +123,6 @@ export const structuralIntervalPolicyV1Schema = z
   );
 export type StructuralIntervalPolicyV1 = z.infer<typeof structuralIntervalPolicyV1Schema>;
 
-export const heuristicPowerPolicyV2Schema = z.strictObject({
-  schemaVersion: z.literal("HeuristicPowerPolicy@2"),
-  version: text,
-  calibrationStatus: z.literal("uncalibrated"),
-  dimensionWeights: z
-    .strictObject({
-      speed: unitInterval,
-      consistency: unitInterval,
-      interaction: unitInterval,
-      resilience: unitInterval,
-      winConditionQuality: unitInterval,
-      resourcePressure: unitInterval,
-    })
-    .refine(
-      (weights) => Math.abs(Object.values(weights).reduce((sum, w) => sum + w, 0) - 1) <= 1e-6,
-      "Dimension weights must sum to 1.",
-    ),
-  cardScoreBaselineWeight: z.number().finite().min(0).max(0.5),
-  baseHalfWidth: z.number().finite().positive().max(3),
-  missingCardScoresHalfWidthPenalty: z.number().finite().nonnegative().max(2),
-  unresolvedClaimHalfWidthPenalty: z.number().finite().nonnegative().max(2),
-  lowConfidenceHalfWidthPenalty: z.number().finite().nonnegative().max(2),
-  maxHalfWidth: z.number().finite().positive().max(4),
-  structuralInterval: structuralIntervalPolicyV1Schema.optional(),
-});
-export type HeuristicPowerPolicyV2 = z.infer<typeof heuristicPowerPolicyV2Schema>;
-
 export const hillCurveSchema = z.strictObject({
   k50: z.number().finite().positive(),
   gamma: z.number().finite().min(0.5).max(4),
@@ -202,11 +175,8 @@ export const heuristicPowerPolicyV3Schema = z.strictObject({
 });
 export type HeuristicPowerPolicyV3 = z.infer<typeof heuristicPowerPolicyV3Schema>;
 
-export const heuristicPowerPolicyAnySchema = z.discriminatedUnion("schemaVersion", [
-  heuristicPowerPolicyV2Schema,
-  heuristicPowerPolicyV3Schema,
-]);
-export type HeuristicPowerPolicyAny = z.infer<typeof heuristicPowerPolicyAnySchema>;
+export const heuristicPowerPolicyAnySchema = heuristicPowerPolicyV3Schema;
+export type HeuristicPowerPolicyAny = HeuristicPowerPolicyV3;
 
 export const bracketRulePolicyV2Schema = z.strictObject({
   schemaVersion: z.literal("BracketRulePolicy@2"),

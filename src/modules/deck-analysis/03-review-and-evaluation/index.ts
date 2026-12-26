@@ -5,7 +5,6 @@ export * from "./audit/final-ledger-v2";
 export * from "./feasibility/joint-feasibility";
 export * from "./evaluation/feature-aggregate-v2";
 export * from "./evaluation/structural-interval-v2";
-export * from "./evaluation/power-estimate-v2";
 export * from "./evaluation/structural-power";
 export * from "./evaluation/bracket-policy-v2";
 export * from "./evaluation/evidence-confidence-v2";

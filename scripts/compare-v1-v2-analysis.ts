@@ -94,7 +94,6 @@ function summarizeCase(cfg: CaseFiles) {
       staticCharacteristics: {
         battlefieldContinuousGrants?: unknown[];
       };
-      cardScores?: BasicAnalysisHandoffV7["cardScores"];
     };
     selection: {
       commanderPolicy: CommanderPolicy;
@@ -148,7 +147,6 @@ function summarizeCase(cfg: CaseFiles) {
     intrinsicCapabilities: basicEvidence.handoff.intrinsicCapabilities,
     semanticDependenciesBySource,
     manaModel: "producer-aware",
-    cardScores: basicEvidence.handoff.cardScores,
   });
 
   const mechV2 = buildMechanismsV2(basicV2);

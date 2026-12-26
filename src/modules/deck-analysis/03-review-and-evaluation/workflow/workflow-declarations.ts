@@ -30,7 +30,7 @@ import { A31_REVIEW_V3_VERSION } from "../audit/review-audit";
 import { A32_LEDGER_V4_VERSION } from "../audit/final-ledger-v2";
 import { D14_FEASIBILITY_V1_VERSION } from "../feasibility/joint-feasibility";
 import { R40_FEATURE_V2_VERSION } from "../evaluation/feature-aggregate-v2";
-import { R41_POWER_V2_VERSION } from "../evaluation/power-estimate-v2";
+import { R41_POWER_V3_VERSION } from "../evaluation/structural-power/power-estimate";
 import { R42_BRACKET_V2_VERSION } from "../evaluation/bracket-policy-v2";
 import {
   R43_CONFIDENCE_V2_VERSION,
@@ -80,7 +80,7 @@ export const REVIEW_WORKFLOW_V2: WorkflowDefinition = {
     { nodeId: "A-32", version: A32_LEDGER_V4_VERSION },
     { nodeId: "D-14", version: D14_FEASIBILITY_V1_VERSION },
     { nodeId: "R-40", version: R40_FEATURE_V2_VERSION },
-    { nodeId: "R-41", version: R41_POWER_V2_VERSION },
+    { nodeId: "R-41", version: R41_POWER_V3_VERSION },
     { nodeId: "R-42", version: R42_BRACKET_V2_VERSION },
     { nodeId: "R-43", version: R43_CONFIDENCE_V2_VERSION },
     { nodeId: "M3-HANDOFF", version: M3_HANDOFF_V1_VERSION },

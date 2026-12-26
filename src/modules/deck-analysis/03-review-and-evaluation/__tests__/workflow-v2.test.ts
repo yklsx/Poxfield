@@ -49,8 +49,8 @@ describe("Module 3: REVIEW_WORKFLOW_V2 declarative LangGraph execution", () => {
     );
   });
 
-  it("fails fast on basicHandoffHash mismatch or cardScores mismatch between Module 1 and Module 2", async () => {
-    const { basic, advanced } = createModule3Fixture({ includeCardScores: true });
+  it("fails fast on basicHandoffHash mismatch or invalid deck construction between Module 1 and Module 2", async () => {
+    const { basic, advanced } = createModule3Fixture();
     const reviewPackage = buildValidReviewPackage(basic, advanced);
 
     // Tamper basicHandoffHash on Module 2 handoff.
@@ -65,28 +65,6 @@ describe("Module 3: REVIEW_WORKFLOW_V2 declarative LangGraph execution", () => {
         reviewPackage,
       }),
     ).rejects.toThrow(/basicHandoffHash mismatch/i);
-
-    // Strip cardScores from Module 2 while keeping on Module 1.
-    const mismatchScoreAdvanced = structuredClone(advanced);
-    delete mismatchScoreAdvanced.cardScores;
-    await expect(
-      runReviewEvaluationWorkflowV2({
-        basic,
-        advanced: mismatchScoreAdvanced,
-        reviewPackage,
-      }),
-    ).rejects.toThrow(/cardScores presence mismatch/i);
-
-    // Strip cardScoreLinks while keeping cardScores on both Module 1 and Module 2.
-    const missingLinksAdvanced = structuredClone(advanced);
-    delete missingLinksAdvanced.cardScoreLinks;
-    await expect(
-      runReviewEvaluationWorkflowV2({
-        basic,
-        advanced: missingLinksAdvanced,
-        reviewPackage,
-      }),
-    ).rejects.toThrow(/missing advanced\.cardScoreLinks/i);
 
     // Reject invalid deck construction handoff at M3-INPUT.
     const invalidBasic = {

@@ -5,7 +5,7 @@ import {
   BRACKET_RULE_POLICY_V2,
   EVIDENCE_CONFIDENCE_POLICY_V2,
   FEASIBILITY_POLICY_V1,
-  HEURISTIC_POWER_POLICY_V2,
+  HEURISTIC_POWER_POLICY_V3,
   createDefaultModule3PolicyBundle,
 } from "../policies";
 import { validateOnlineReviewV2 } from "../audit/review-audit";
@@ -13,10 +13,9 @@ import { buildFinalLedgerV2 } from "../audit/final-ledger-v2";
 import { analyzeJointFeasibility } from "../feasibility/joint-feasibility";
 import { aggregateDeckFeaturesV2 } from "../evaluation/feature-aggregate-v2";
 import {
-  computePointEstimateV2,
-  estimatePowerV2,
-  R41_POWER_V2_VERSION,
-} from "../evaluation/power-estimate-v2";
+  evaluatePowerV3,
+  R41_POWER_V3_VERSION,
+} from "../evaluation/structural-power/power-estimate";
 import { assessBracketV2 } from "../evaluation/bracket-policy-v2";
 import { assessEvidenceConfidenceV2 } from "../evaluation/evidence-confidence-v2";
 import { assertPlayerSafeProjection, buildReviewEvaluationHandoff } from "../handoff";
@@ -85,28 +84,25 @@ describe("Module 3: R-41@2.4.0 structural performance interval & gap-aware range
     ).toEqual(["ceil", "snow", "burst"]);
   });
 
-  it("preserves pointEstimate bit-for-bit between legacy symmetric mode and R-41@2.4.0 structural mode", () => {
-    const { basic, advanced } = createModule3Fixture({
-      includeCombo: true,
-      includeCardScores: true,
-    });
+  it("produces pure-structural V3 pointEstimate with valid asymmetric structural performance envelope", () => {
+    const { basic, advanced } = createModule3Fixture({ includeCombo: true });
     const reviewPkg = buildValidReviewPackage(basic, advanced);
     const reviewResult = validateOnlineReviewV2(basic, advanced, reviewPkg);
     const ledger = buildFinalLedgerV2(advanced, reviewResult);
     const feasibility = analyzeJointFeasibility(basic, advanced, ledger, FEASIBILITY_POLICY_V1);
     const fv = aggregateDeckFeaturesV2(basic, advanced, ledger, feasibility, ATTRIBUTION_POLICY_V1);
 
-    const legacy = estimatePowerV2(fv, ledger, HEURISTIC_POWER_POLICY_V2);
-    const structural = estimatePowerV2(fv, ledger, HEURISTIC_POWER_POLICY_V2, {
+    const structural = evaluatePowerV3({
       basic,
       advanced,
+      ledger,
       feasibility,
-    });
-    const pointOnly = computePointEstimateV2(fv, HEURISTIC_POWER_POLICY_V2);
+      featureVector: fv,
+      policy: HEURISTIC_POWER_POLICY_V3,
+    }).powerEstimate;
 
-    expect(structural.nodeVersion).toBe(R41_POWER_V2_VERSION);
-    expect(structural.pointEstimate).toBe(legacy.pointEstimate);
-    expect(structural.pointEstimate).toBe(pointOnly.pointEstimate);
+    expect(structural.nodeVersion).toBe(R41_POWER_V3_VERSION);
+    expect(structural.mode).toBe("pure-structural");
     expect(structural.interval.intervalKind).toBe("structural-asymmetric");
     expect(structural.rangeDrivers?.framing).toBe("structural-performance-envelope");
     expect(structural.internalBreakdown.structuralInterval?.policyVersion).toBe(
@@ -116,7 +112,7 @@ describe("Module 3: R-41@2.4.0 structural performance interval & gap-aware range
     expect(structural.interval.high).toBeGreaterThanOrEqual(structural.pointEstimate);
   });
 
-  it("fails fast if structuralContext is supplied without policy.structuralInterval or with invalid score bounds", () => {
+  it("fails fast if computeStructuralIntervalV2 receives invalid score bounds", () => {
     const { basic, advanced } = createModule3Fixture();
     const reviewResult = validateOnlineReviewV2(
       basic,
@@ -126,11 +122,6 @@ describe("Module 3: R-41@2.4.0 structural performance interval & gap-aware range
     const ledger = buildFinalLedgerV2(advanced, reviewResult);
     const feasibility = analyzeJointFeasibility(basic, advanced, ledger, FEASIBILITY_POLICY_V1);
     const fv = aggregateDeckFeaturesV2(basic, advanced, ledger, feasibility, ATTRIBUTION_POLICY_V1);
-
-    const policyWithoutStructural = { ...HEURISTIC_POWER_POLICY_V2, structuralInterval: undefined };
-    expect(() =>
-      estimatePowerV2(fv, ledger, policyWithoutStructural, { basic, advanced, feasibility }),
-    ).toThrow(/requires policy\.structuralInterval/);
 
     expect(() =>
       computeStructuralIntervalV2({
@@ -240,11 +231,14 @@ describe("Module 3: R-41@2.4.0 structural performance interval & gap-aware range
       },
     };
 
-    const power = estimatePowerV2(fv, ledger, HEURISTIC_POWER_POLICY_V2, {
+    const power = evaluatePowerV3({
       basic: basicWithProducers,
       advanced: fx.advanced,
+      ledger,
       feasibility,
-    });
+      featureVector: fv,
+      policy: HEURISTIC_POWER_POLICY_V3,
+    }).powerEstimate;
     // Only the genuine 0-MV fast mana piece is counted; Mana Drain & Culling Ritual are excluded.
     expect(power.internalBreakdown.structuralInterval?.explosiveFastManaCount).toBe(1);
 
@@ -288,16 +282,22 @@ describe("Module 3: R-41@2.4.0 structural performance interval & gap-aware range
       },
     };
 
-    const lowGatePower = estimatePowerV2(fv, gyLedger, HEURISTIC_POWER_POLICY_V2, {
+    const lowGatePower = evaluatePowerV3({
       basic: basicWithProducers,
       advanced: noGyMechAdvanced,
+      ledger: gyLedger,
       feasibility,
-    });
-    const highGatePower = estimatePowerV2(fv, gyLedger, HEURISTIC_POWER_POLICY_V2, {
+      featureVector: fv,
+      policy: HEURISTIC_POWER_POLICY_V3,
+    }).powerEstimate;
+    const highGatePower = evaluatePowerV3({
       basic: basicWithProducers,
       advanced: richGyMechAdvanced,
+      ledger: gyLedger,
       feasibility,
-    });
+      featureVector: fv,
+      policy: HEURISTIC_POWER_POLICY_V3,
+    }).powerEstimate;
     expect(lowGatePower.internalBreakdown.structuralInterval!.gyMechanismGate).toBeLessThan(0.3);
     expect(highGatePower.internalBreakdown.structuralInterval!.gyMechanismGate).toBe(1);
     expect(
@@ -335,11 +335,14 @@ describe("Module 3: R-41@2.4.0 structural performance interval & gap-aware range
       jointFeasibility,
       ATTRIBUTION_POLICY_V1,
     );
-    const powerEstimate = estimatePowerV2(featureVector, finalLedger, HEURISTIC_POWER_POLICY_V2, {
+    const powerEstimate = evaluatePowerV3({
       basic,
       advanced,
+      ledger: finalLedger,
       feasibility: jointFeasibility,
-    });
+      featureVector,
+      policy: HEURISTIC_POWER_POLICY_V3,
+    }).powerEstimate;
     const bracketAssessment = assessBracketV2(
       basic,
       finalLedger,

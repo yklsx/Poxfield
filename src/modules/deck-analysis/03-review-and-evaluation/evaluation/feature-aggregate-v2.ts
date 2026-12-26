@@ -1421,33 +1421,14 @@ export function aggregateDeckFeaturesV2(
       ? clamp01(basic.capabilityFeatures.unprojectedCount / totalExpressions)
       : 0;
 
-  // Strictly internal card score baseline (never exposed in public summary).
-  let internalCardScoreBaseline: DeckFeatureVectorV2["internalCardScoreBaseline"] = {
+  // Pure-structural V3 retired static per-card scores; baseline remains absent.
+  const internalCardScoreBaseline: DeckFeatureVectorV2["internalCardScoreBaseline"] = {
     visibility: "internal",
     available: false,
     scorePackageHash: null,
     weightedAverage10: null,
     normalized01: null,
   };
-
-  if (basic.cardScores) {
-    const { categories, weightedTotal } = basic.cardScores.result;
-    const totalWeightUnits =
-      categories.land.count * categories.land.weight +
-      categories.nonland.count * categories.nonland.weight +
-      categories.commander.count * categories.commander.weight;
-    const weightedAverage10 =
-      totalWeightUnits > 0 ? Math.max(1, Math.min(10, weightedTotal / totalWeightUnits)) : 5;
-    internalCardScoreBaseline = {
-      visibility: "internal",
-      available: true,
-      scorePackageHash: hash(basic.cardScores),
-      weightedAverage10: round4(weightedAverage10),
-      // Real 100-card Commander decks physically span ~[2.4, 7.1] on weighted single-card averages
-      // (jank ~2.5, precons ~3.6, focused casual ~4.5–5.0, cEDH ~6.4–7.1); align directly to [0, 1].
-      normalized01: round4(clamp01((weightedAverage10 - 2.4) / 4.7)),
-    };
-  }
 
   return deckFeatureVectorV2Schema.parse({
     schemaVersion: "DeckFeatureVector@2",

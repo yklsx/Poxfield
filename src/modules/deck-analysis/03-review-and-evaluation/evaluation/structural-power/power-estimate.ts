@@ -1,3 +1,4 @@
+import type { NodeManifest } from "@/lib/workflow/contracts";
 import { type RoleAwareBasicHandoff as BasicAnalysisHandoffV7 } from "../../../01-basic-analysis/basic-v2";
 import { type AdvancedAnalysisHandoffV4 } from "../../../02-advanced-analysis/workflow-v2";
 import {
@@ -19,6 +20,22 @@ import {
 } from "./power-policy";
 
 export const R41_POWER_V3_VERSION = "3.0.0" as const;
+
+export const R41_POWER_V3_MANIFEST: NodeManifest = {
+  nodeId: "R-41",
+  version: R41_POWER_V3_VERSION,
+  kind: "deterministic",
+  responsibility:
+    "Compute pure-structural six-dimension heuristic power score and asymmetric structural performance interval (uncalibrated, zero static per-card score dependency).",
+  inputSchema:
+    "BasicAnalysisHandoff@7|9 + AdvancedAnalysisHandoff@5|6 + DeckFeatureVector@2 + FinalLedgerV2@1 + JointFeasibilityReport@1 + HeuristicPowerPolicy@3",
+  outputSchema: "PowerEstimateV2@1",
+  dependencies: ["M3-INPUT", "A-32", "D-14", "R-40"],
+  cachePolicy: "feature-vector-hash + ledger-hash + power-policy-version + node-version",
+  timeoutMs: 5_000,
+  failurePolicy: "abort-workflow",
+  owner: "review-and-evaluation",
+};
 
 function clamp01(v: number): number {
   if (!Number.isFinite(v)) return 0;

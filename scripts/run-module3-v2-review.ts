@@ -16,7 +16,6 @@ import {
 import type { ComboOutlet } from "@/modules/deck-analysis/02-advanced-analysis/combos/fixed-combos";
 import {
   advancedAnalysisHandoffV4Schema,
-  linkAdvancedCardScoresV2,
   type AdvancedAnalysisHandoffV4,
 } from "@/modules/deck-analysis/02-advanced-analysis/workflow-v2";
 import {
@@ -95,7 +94,6 @@ function loadFrozenCaseAsV2(caseId: CaseConfig["caseId"]): {
     handoff: {
       snapshot: ResolvedDeckSnapshot;
       intrinsicCapabilities: IntrinsicCapabilitySet;
-      cardScores?: BasicAnalysisHandoffV7["cardScores"];
     };
     selection: {
       commanderPolicy: CommanderPolicy;
@@ -156,7 +154,6 @@ function loadFrozenCaseAsV2(caseId: CaseConfig["caseId"]): {
     intrinsicCapabilities: basicEvidence.handoff.intrinsicCapabilities,
     semanticDependenciesBySource,
     manaModel: "producer-aware",
-    cardScores: basicEvidence.handoff.cardScores,
   });
 
   const mechanisms = buildMechanismsV2(basic);
@@ -230,16 +227,6 @@ function loadFrozenCaseAsV2(caseId: CaseConfig["caseId"]): {
     gapSeverity,
   }));
 
-  const cardScoreLinks = basic.cardScores
-    ? linkAdvancedCardScoresV2(basic, {
-        initialPlan,
-        retrieval,
-        assessments,
-        routes: routeGroups.routes,
-        mechanisms,
-      })
-    : undefined;
-
   const advanced = advancedAnalysisHandoffV4Schema.parse({
     schemaVersion: "AdvancedAnalysisHandoff@4",
     visibility: "internal",
@@ -252,8 +239,6 @@ function loadFrozenCaseAsV2(caseId: CaseConfig["caseId"]): {
       routeGroups,
     },
     mechanisms,
-    ...(basic.cardScores ? { cardScores: basic.cardScores } : {}),
-    ...(cardScoreLinks ? { cardScoreLinks } : {}),
   });
 
   return { basic, advanced };

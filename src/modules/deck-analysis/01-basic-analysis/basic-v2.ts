@@ -18,8 +18,7 @@ import {
   type CommanderValidationV2Options,
 } from "./construction-v2";
 import { analyzeManaV2, manaAnalysisV2Schema } from "./mana-v2";
-import { basicCardScoresSchema, validateBasicCardScores } from "./card-scores";
-import { type BasicAnalysisHandoff, type IntrinsicCapabilitySet } from "./contracts";
+import { type IntrinsicCapabilitySet } from "./contracts";
 import {
   basicAnalysisHandoffV7Schema,
   type BasicAnalysisHandoffV7,
@@ -210,7 +209,6 @@ function assembleBasicFields(input: {
   intrinsicCapabilities: IntrinsicCapabilitySet;
   basicStage: BasicExtractedStageV2;
   manaAnalysis: z.infer<typeof manaAnalysisV2Schema>;
-  cardScores?: z.infer<typeof basicCardScoresSchema> | null;
   allowInvalidDeckForDiagnostics?: boolean;
 }) {
   const snapshot = resolvedDeckSnapshotSchema.parse(input.snapshot);
@@ -324,11 +322,6 @@ function assembleBasicFields(input: {
     }
   }
 
-  // 5. Optional internal BasicCardScores@1 strict validation.
-  const validatedScores = input.cardScores
-    ? validateBasicCardScores(snapshot, input.cardScores)
-    : undefined;
-
   return {
     schemaVersion: "BasicAnalysisHandoff@8",
     visibility: "internal",
@@ -341,7 +334,6 @@ function assembleBasicFields(input: {
     capabilityFeatures: input.basicStage.capabilityFeatures,
     manaAnalysis: input.manaAnalysis,
     staticSearchPools: input.basicStage.staticSearchPools,
-    ...(validatedScores ? { cardScores: validatedScores } : {}),
   };
 }
 
@@ -367,9 +359,6 @@ export function buildBasicAnalysisV2(input: {
   allowInvalidDeckForDiagnostics?: boolean;
   manaModel?: "land-only" | "producer-aware";
   manaPolicyVersion?: string;
-  cardScores?: BasicAnalysisHandoff["snapshot"] extends never
-    ? never
-    : z.infer<typeof basicCardScoresSchema> | null;
 }): BasicAnalysisHandoffV7 {
   const { validation, constructionEvidence } = validateCommanderDeckWithEvidenceV2(
     input.draft,
@@ -408,7 +397,6 @@ export function buildBasicAnalysisV2(input: {
     intrinsicCapabilities: input.intrinsicCapabilities,
     basicStage: stage,
     manaAnalysis,
-    cardScores: input.cardScores,
     allowInvalidDeckForDiagnostics: input.allowInvalidDeckForDiagnostics,
   });
 }

@@ -11,8 +11,12 @@ import { analyzeManaV2 } from "../../01-basic-analysis/mana-v2";
  * not change its source artifact or authorize reuse of its semantic audit. */
 export function rebuildRoleAwareFixture(raw: unknown) {
   // Validate the original structural body before rebuilding the changed
-  // deterministic projection. The final handoff gets full current validation.
-  const original = z.strictObject(basicAnalysisHandoffV9Schema.shape).parse(raw);
+  // deterministic projection. Strip retired legacy `cardScores` from frozen fixture JSONs.
+  const stripped =
+    raw !== null && typeof raw === "object" && "cardScores" in raw
+      ? Object.fromEntries(Object.entries(raw as Record<string, unknown>).filter(([k]) => k !== "cardScores"))
+      : raw;
+  const original = z.strictObject(basicAnalysisHandoffV9Schema.shape).parse(stripped);
   const dependencies: Record<string, { rulesSha256: string }> = {};
   for (const row of original.staticCharacteristics.intrinsic.cards)
     for (const proof of row.proofs) {

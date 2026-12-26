@@ -8,7 +8,6 @@ import {
   staticCharacteristicsSchema,
 } from "./static/static-characteristics";
 import { basicCapabilityFeaturesSchema } from "./capability-features";
-import { basicCardScoresSchema, validateBasicCardScores } from "./card-scores";
 import {
   cardFactProfileSchema,
   commanderBracketPolicySnapshotSchema,
@@ -63,11 +62,6 @@ export const generalCaseSelectionSchema = z.strictObject({
 export const projectedCaseSelectionSchema = generalCaseSelectionSchema.extend({
   schemaVersion: z.literal("BasicAnalysisCaseSelection@3"),
   capabilityProjection: fileSelection,
-});
-export const scoredCaseSelectionSchema = projectedCaseSelectionSchema.extend({
-  schemaVersion: z.literal("BasicAnalysisCaseSelection@4"),
-  cardScoreSelection: fileSelection,
-  cardScorePolicy: fileSelection,
 });
 export const developmentOwnerDecisionSchema = z
   .object({
@@ -385,32 +379,6 @@ export const basicAnalysisHandoffV5Schema = projectedHandoffFields
         handoff.semanticSelection.receiptHash,
     "Capability features differ from the bound deck or semantic selection.",
   );
-export const basicAnalysisHandoffV6Schema = projectedHandoffFields
-  .extend({
-    schemaVersion: z.literal("BasicAnalysisHandoff@6"),
-    capabilityFeatures: basicCapabilityFeaturesSchema,
-    cardScores: basicCardScoresSchema,
-  })
-  .superRefine((handoff, context) => {
-    const { cardScores, ...base } = handoff;
-    // Validate the unchanged fields with their existing rules; this is not an artifact downgrade or a replay input.
-    const checked = basicAnalysisHandoffV5Schema.safeParse({
-      ...base,
-      schemaVersion: "BasicAnalysisHandoff@5",
-    });
-    if (!checked.success)
-      for (const issue of checked.error.issues)
-        context.addIssue({ code: "custom", path: issue.path, message: issue.message });
-    try {
-      validateBasicCardScores(handoff.snapshot, cardScores);
-    } catch (error) {
-      context.addIssue({
-        code: "custom",
-        path: ["cardScores"],
-        message: error instanceof Error ? error.message : String(error),
-      });
-    }
-  });
 export const basicAnalysisHandoffInputSchema = z.discriminatedUnion("schemaVersion", [
   basicAnalysisHandoffV2Schema,
   basicAnalysisHandoffV3Schema,
