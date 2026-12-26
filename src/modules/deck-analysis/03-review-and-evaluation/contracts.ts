@@ -150,6 +150,64 @@ export const heuristicPowerPolicyV2Schema = z.strictObject({
 });
 export type HeuristicPowerPolicyV2 = z.infer<typeof heuristicPowerPolicyV2Schema>;
 
+export const hillCurveSchema = z.strictObject({
+  k50: z.number().finite().positive(),
+  gamma: z.number().finite().min(0.5).max(4),
+});
+export type HillCurveParams = z.infer<typeof hillCurveSchema>;
+
+export const heuristicPowerPolicyV3Schema = z.strictObject({
+  schemaVersion: z.literal("HeuristicPowerPolicy@3"),
+  version: text,
+  calibrationStatus: z.literal("uncalibrated"),
+  /** Pure structural evaluation: zero static per-card score baseline coupling. */
+  cardScoreBaselineWeight: z.literal(0),
+  dimensionWeights: z
+    .strictObject({
+      speed: unitInterval,
+      consistency: unitInterval,
+      interaction: unitInterval,
+      resilience: unitInterval,
+      winConditionQuality: unitInterval,
+      resourcePressure: unitInterval,
+    })
+    .refine(
+      (weights) => Math.abs(Object.values(weights).reduce((sum, w) => sum + w, 0) - 1) <= 1e-6,
+      "V3 dimensionWeights must sum to 1.",
+    ),
+  aggregation: z.strictObject({
+    arithmeticWeight: unitInterval,
+    powerMeanWeight: unitInterval,
+    archetypeCouplingWeight: unitInterval,
+    powerMeanP: z.number().finite().min(1).max(3),
+    controlCouplingScale: z.number().finite().min(0.5).max(1),
+    contrastAlpha: z.number().finite().min(1).max(1.8),
+    contrastGamma: z.number().finite().min(0.6).max(1.4),
+  }),
+  curves: z.strictObject({
+    fastManaBurst: hillCurveSchema,
+    sustainedRamp: hillCurveSchema,
+    interactionVolume: hillCurveSchema,
+    freeOneMvInteraction: hillCurveSchema,
+    counterspellStack: hillCurveSchema,
+    stackProtection: hillCurveSchema,
+    permanentProtection: hillCurveSchema,
+    trueRecovery: hillCurveSchema,
+    trueTutor: hillCurveSchema,
+    netDraw: hillCurveSchema,
+    repeatableDraw: hillCurveSchema,
+    filtering: hillCurveSchema,
+  }),
+  structuralInterval: structuralIntervalPolicyV1Schema,
+});
+export type HeuristicPowerPolicyV3 = z.infer<typeof heuristicPowerPolicyV3Schema>;
+
+export const heuristicPowerPolicyAnySchema = z.discriminatedUnion("schemaVersion", [
+  heuristicPowerPolicyV2Schema,
+  heuristicPowerPolicyV3Schema,
+]);
+export type HeuristicPowerPolicyAny = z.infer<typeof heuristicPowerPolicyAnySchema>;
+
 export const bracketRulePolicyV2Schema = z.strictObject({
   schemaVersion: z.literal("BracketRulePolicy@2"),
   version: text,
@@ -228,7 +286,7 @@ export const module3PolicyBundleSchema = z
     schemaVersion: z.literal("Module3PolicyBundle@1"),
     feasibility: feasibilityPolicySchema,
     attribution: attributionPolicySchema,
-    power: heuristicPowerPolicyV2Schema,
+    power: heuristicPowerPolicyAnySchema,
     bracket: bracketRulePolicyV2Schema,
     bracketSnapshot: commanderBracketPolicySnapshotSchema,
     confidence: evidenceConfidencePolicyV2Schema,
@@ -2359,10 +2417,11 @@ export const powerEstimateV2Schema = z.strictObject({
     "2.11.0",
     "2.12.0",
     "2.13.0",
+    "3.0.0",
   ]),
   policyVersion: text,
   calibrationStatus: z.literal("uncalibrated"),
-  mode: z.enum(["structural-with-card-baseline", "structural-only-degraded"]),
+  mode: z.enum(["structural-with-card-baseline", "structural-only-degraded", "pure-structural"]),
   pointEstimate: score10,
   interval: z
     .strictObject({
@@ -2839,6 +2898,7 @@ export const reviewEvaluationPublicSummarySchema = z.strictObject({
       "2.11.0",
       "2.12.0",
       "2.13.0",
+      "3.0.0",
     ]),
     bracketNodeVersion: z.enum(["2.1.0", "2.2.0", "2.3.0", "2.4.0", "2.5.0"]),
     confidenceNodeVersion: z.enum([

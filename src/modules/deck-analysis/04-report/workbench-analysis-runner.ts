@@ -276,8 +276,9 @@ export async function executeUnifiedWorkbenchAnalysis(
     apiSchemaSha256: SPELLBOOK_METADATA_CAPTURE_CONTRACT.apiSchemaSha256,
     userAgent: "pox-commander-analysis/0.1 (local-workbench)",
     timeoutMs: 30_000,
-    maximumResponseBytes: 8_388_608,
+    maximumResponseBytes: 16_777_216,
     maximumIncludedRecords: 512,
+    maximumPages: 8,
   });
   const captured = await sbClient.capture(createD13DeckIdentity(snapshot));
   const mechanisms = buildMechanismsV2(basic, {

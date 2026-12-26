@@ -68,6 +68,7 @@ import {
   aggregateDeckFeaturesV2,
 } from "../evaluation/feature-aggregate-v2";
 import { R41_POWER_V2_MANIFEST, estimatePowerV2 } from "../evaluation/power-estimate-v2";
+import { evaluatePowerV3 } from "../evaluation/structural-power/power-estimate";
 import { R42_BRACKET_V2_MANIFEST, assessBracketV2 } from "../evaluation/bracket-policy-v2";
 import {
   R43_CONFIDENCE_V2_MANIFEST,
@@ -331,6 +332,17 @@ export function createReviewWorkflowV45Registry(options?: {
       writes: { powerEstimate: "PowerEstimateV2@1" },
       execute: (raw) => {
         const { alignedInput, finalLedger, jointFeasibility, featureVector } = r41In.parse(raw);
+        if (alignedInput.policies.power.schemaVersion === "HeuristicPowerPolicy@3") {
+          const v3 = evaluatePowerV3({
+            basic: alignedInput.basic,
+            advanced: alignedInput.advanced,
+            ledger: finalLedger,
+            feasibility: jointFeasibility,
+            featureVector,
+            policy: alignedInput.policies.power,
+          });
+          return { powerEstimate: v3.powerEstimate };
+        }
         const est = estimatePowerV2(featureVector, finalLedger, alignedInput.policies.power, {
           basic: alignedInput.basic,
           advanced: alignedInput.advanced,

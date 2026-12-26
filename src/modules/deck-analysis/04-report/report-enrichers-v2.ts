@@ -5,7 +5,7 @@ import { getCurveDisplayCost, isAlwaysTappedLandCard } from "../01-basic-analysi
 import type { AdvancedAnalysisHandoffV4 } from "../02-advanced-analysis/workflow-v2";
 import type { ReviewEvaluationHandoff } from "../03-review-and-evaluation/contracts";
 import { isFreeAlternativeCostCard } from "../03-review-and-evaluation/evaluation/feature-aggregate-v2";
-import { expectedManaAtTurn } from "../03-review-and-evaluation/feasibility/joint-feasibility";
+import { computeManaHorizonV2 } from "../03-review-and-evaluation/evaluation/structural-power";
 import {
   archetypeProfileSchema,
   cardDirectoryEntrySchema,
@@ -724,7 +724,9 @@ export function buildOpeningHandProfile(params: {
     },
   ];
 
-  // Expected available mana timeline Turns 1..6 aligned with Commander Turn-1 draw (7 + turn cards seen, matching Land Drop Prob).
+  // Expected available mana timeline Turns 1..6 using ManaHorizonPolicy@2 (separating turn number from available mana
+  // by accounting for chained ramp, 0-MV rocks, rituals, fast-mana lands, and draw/selection velocity).
+  const manaHorizon = computeManaHorizonV2(basic);
   const expectedManaTimeline = [1, 2, 3, 4, 5, 6].map((turn) => {
     const draws = Math.min(librarySize, 7 + turn);
     let expectedLands = 0;
@@ -732,7 +734,8 @@ export function buildOpeningHandProfile(params: {
       expectedLands += hypergeometricAtLeast(librarySize, totalLands, draws, k);
     }
     const effectiveLands = expectedLands * (1 - 0.3 * tappedShare);
-    const expectedTotalMana = expectedManaAtTurn(basic, turn, 8);
+    const snap = manaHorizon.turns[turn - 1];
+    const expectedTotalMana = snap ? snap.expectedMana : effectiveLands;
     const fastManaBonus = Math.max(0, expectedTotalMana - effectiveLands);
     return {
       turn,

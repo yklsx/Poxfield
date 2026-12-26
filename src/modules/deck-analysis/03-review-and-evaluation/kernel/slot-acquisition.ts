@@ -53,10 +53,22 @@ function createSlotReachability(slotCount: number) {
     transitionCache.set(key, result);
     return result;
   }
+  const viableCache = new Map<number, bigint>();
+  function viableMask(remainingMask: number): bigint {
+    const cached = viableCache.get(remainingMask);
+    if (cached !== undefined) return cached;
+    let mask = BigInt(0);
+    for (let occupied = 0; occupied <= fullMask; occupied++) {
+      if ((occupied | remainingMask) === fullMask) mask |= bits[occupied];
+    }
+    viableCache.set(remainingMask, mask);
+    return mask;
+  }
   return {
     empty: bits[0],
     full,
     allocate,
+    viableMask,
     complete: (value: bigint) => (value & full) !== BigInt(0),
   };
 }
@@ -336,13 +348,29 @@ export function calculateSlotAccessEvents(input: {
   let visitedStates = 1,
     transitions = 0,
     processed = 0;
-  // Targeted source groups first lets successful union states collapse early.
+  // Targeted source groups first lets successful union states collapse early
+  // and provably impossible events prune to 0n as soon as bottleneck slots pass.
   const groups = [...grouped.values()].sort(
     (a, b) =>
       b.masks.filter(Boolean).length - a.masks.filter(Boolean).length ||
       a.masks.join(",").localeCompare(b.masks.join(",")),
   );
-  for (const group of groups) {
+  // Precompute exact future slot coverage per group so dead subsets/events collapse
+  // without changing the exact probability.
+  const suffixMasks: number[][] = Array.from({ length: groups.length }, () =>
+    events.map(() => 0),
+  );
+  for (let g = groups.length - 2; g >= 0; g--) {
+    for (let i = 0; i < events.length; i++) {
+      suffixMasks[g][i] = suffixMasks[g + 1][i] | groups[g + 1].masks[i];
+    }
+  }
+  const viableAfterGroup: bigint[][] = suffixMasks.map((rem) =>
+    rem.map((mask, index) => machines[index].viableMask(mask)),
+  );
+  for (let g = 0; g < groups.length; g++) {
+    const group = groups[g];
+    const viableBits = viableAfterGroup[g];
     processed += group.copies;
     const remaining = librarySize - processed;
     const next = new Map<string, State>();
@@ -351,12 +379,22 @@ export function calculateSlotAccessEvents(input: {
       for (let count = minimum; count <= Math.min(group.copies, draws - state.drawn); count++) {
         if (++transitions > maximumTransitions)
           throw new Error("Access event transition budget exceeded");
-        const reachable = state.success
+        let reachable = state.success
           ? []
           : state.reachable.map((value, index) =>
-              machines[index].allocate(value, group.masks[index], count),
+              value === BigInt(0)
+                ? BigInt(0)
+                : machines[index].allocate(value, group.masks[index], count),
             );
         const success = state.success || complete(reachable);
+        if (!success) {
+          reachable = reachable.map((value, index) => value & viableBits[index]);
+          const dead =
+            combination === "any"
+              ? reachable.every((value) => value === BigInt(0))
+              : reachable.some((value) => value === BigInt(0));
+          if (dead) continue;
+        }
         const drawn = state.drawn + count;
         const key = drawn + ":" + (success ? "success" : reachable.join(","));
         const ways = state.ways * choose(group.copies, count);

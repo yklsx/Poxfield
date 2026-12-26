@@ -12,6 +12,11 @@ import type {
 } from "../02-advanced-analysis/workflow-v2";
 import type { ReviewEvaluationHandoff } from "../03-review-and-evaluation/contracts";
 import { detectDecisiveNonComboClosers } from "../03-review-and-evaluation/evaluation/feature-aggregate-v2";
+import {
+  computeManaHorizonV2,
+  evaluateManaGatedComboClocksV3,
+  extractCleanedRoleSignals,
+} from "../03-review-and-evaluation/evaluation/structural-power";
 import { assertPlayerSafeProjection } from "../03-review-and-evaluation/handoff";
 import {
   enrichedGamePlanPhaseSchema,
@@ -597,12 +602,37 @@ export function composePlayerReportV2(params: {
     adjustmentLevers,
   };
 
+  const manaHorizon = computeManaHorizonV2(basic);
+  const v3Roles = extractCleanedRoleSignals(basic, manaHorizon);
+  const v3Clocks = evaluateManaGatedComboClocksV3({
+    basic,
+    advanced: advanced as AdvancedAnalysisHandoffV4,
+    ledger: internal.finalLedger,
+    baseFeasibility: internal.jointFeasibility,
+    horizon: manaHorizon,
+    roles: v3Roles,
+  });
+  const manaHorizonContext = {
+    effectiveCurveMv: manaHorizon.effectiveCurveMv,
+    expectedManaT2: manaHorizon.turns[1]?.expectedMana ?? 2,
+    expectedManaT3: manaHorizon.turns[2]?.expectedMana ?? 3,
+    expectedManaT4: manaHorizon.turns[3]?.expectedMana ?? 4,
+    expectedManaT5: manaHorizon.turns[4]?.expectedMana ?? 5,
+    earliestTurnFor5Mana: v3Clocks.earliestTurnFor5Mana,
+    typicalTurnFor4Mana: v3Clocks.typicalTurnFor4Mana,
+    typicalTurnFor6Mana: v3Clocks.typicalTurnFor6Mana,
+    manaGatedEarliestWinTurn: v3Clocks.earliestAnyWinTurn,
+    manaGatedTypicalWinTurn: v3Clocks.typicalAnyWinTurn,
+    distinctWinFamilyCount: v3Clocks.distinctWinFamilyCount,
+  };
+
   const dimensionExplanations = buildDimensionExplanations(
     reviewHandoff,
     manaBaseAnalysis,
     functionalRoles,
     confirmedCombos.length,
     basic.schemaVersion === "BasicAnalysisHandoff@9",
+    manaHorizonContext,
   );
 
   const powerAssessment: PlayerAnalysisReportV2["assessments"]["power"] = {
@@ -669,6 +699,7 @@ export function composePlayerReportV2(params: {
     power: powerAssessment,
     diagnostics,
     maxWatchouts: policy.maxRule0Watchouts,
+    manaHorizonContext,
   });
 
   // Player-readable tuning highlights preview (strictly structural — zero card scores).

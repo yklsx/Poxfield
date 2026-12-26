@@ -814,7 +814,28 @@ export function extractBasicStageFromForgeIR(
           }
 
           // 9. Interaction: Counterspell / Removal / Board Wipe / GY Hate / Stax / Protection / Theft
+          const isSelfSourceSelector = (sel: ForgeLoweredOperation["selector"]): boolean =>
+            Boolean(
+              sel?.anyOf.length &&
+                sel.anyOf.every((b) =>
+                  b.allOf.some((p) => p.kind === "source-relation" && p.value === "source"),
+                ),
+            );
+
           if (op.op === "interaction-counterspell") {
+            // Skip resolving spells that exile/return/shuffle themselves from stack (e.g. "Exile Bygone Marvels.")
+            const isSelfStackCleanup =
+              op.forgeVerb === "ChangeZone" &&
+              !op.isMassEffect &&
+              (isSelfSourceSelector(op.selector) ||
+                (!op.targetSelector &&
+                  op.affectedPlayer === "you" &&
+                  !/\b(?:target|other|each|all|another|any\s+number\s+of)\s+spell/i.test(
+                    `${op.statement} ${ab.description ?? ""}`,
+                  )));
+            if (isSelfStackCleanup) {
+              continue;
+            }
             pushRole({
               fact,
               capCard,
@@ -829,10 +850,58 @@ export function extractBasicStageFromForgeIR(
             });
             continue;
           }
+          if (op.op === "interaction-sacrifice-removal") {
+            // Skip self-only sacrifice downsides / engines (e.g. Underworld Breach end-step sac, Uro, Carrion Feeder)
+            if (isSelfSourceSelector(op.selector)) {
+              continue;
+            }
+            if (op.affectedPlayer === "you" && !op.isMassEffect) {
+              continue;
+            }
+            // Forge internally emits SacrificeAll + IsRemembered/DelayTriggerRememberedLKI for single remembered-object
+            // cleanup/swaps (e.g. Animate Dead, Necromancy, Goblin Welder) — NEVER a board wipe.
+            const isRememberedCleanup =
+              (op.selector?.raw ?? "").includes("Remembered") ||
+              (op.targetSelector?.raw ?? "").includes("Remembered");
+            const faceOracle = fact.faces.find((f) => f.faceIndex === face.faceIndex)?.oracleText ?? "";
+            const abText = ab.description || op.statement || faceOracle;
+            if (
+              isRememberedCleanup &&
+              /\b(?:when|if)\b[^.\n]*\bleaves?\s+the\s+battlefield[^.\n]*\bsacrifices?\s+it\b/i.test(
+                faceOracle,
+              )
+            ) {
+              continue;
+            }
+            // Skip self-named sacrifice downsides lacking any opponent/player target (e.g. City of Traitors)
+            if (
+              !op.isMassEffect &&
+              !op.selector &&
+              !op.targetSelector &&
+              !/\b(?:opponent|each\s+player|target\s+player|defending\s+player|their\s+controller|its\s+controller)\b[^.\n]*\bsacrifices?\b/i.test(
+                abText,
+              )
+            ) {
+              continue;
+            }
+            const effectiveMass = op.isMassEffect && !isRememberedCleanup;
+            pushRole({
+              fact,
+              capCard,
+              preferredAbIdx: abIdx,
+              faceIndex: face.faceIndex,
+              role: "interaction",
+              subRole: effectiveMass ? "board-wipe" : "single-removal",
+              operation: "sacrifice",
+              subject: effectiveMass ? "any" : "opponent",
+              pattern,
+              repeatable,
+            });
+            continue;
+          }
           if (
             op.op === "interaction-destroy-removal" ||
             op.op === "interaction-exile-removal" ||
-            op.op === "interaction-sacrifice-removal" ||
             op.op === "interaction-damage" ||
             op.op === "interaction-bounce" ||
             op.op === "interaction-tap-stun"
@@ -841,13 +910,20 @@ export function extractBasicStageFromForgeIR(
             if (op.op === "interaction-damage" && op.affectedPlayer === "you") {
               continue;
             }
-            // Skip self-only sacrifice downsides / engines (e.g. Uro escape sac, Carrion Feeder)
-            if (
-              op.op === "interaction-sacrifice-removal" &&
-              op.affectedPlayer === "you" &&
-              !op.isMassEffect
-            ) {
-              continue;
+            // Skip self-imprint from own hand/library/graveyard (e.g. Chrome Mox) or self-only exile/bounce
+            if (op.op === "interaction-exile-removal" || op.op === "interaction-bounce") {
+              if (isSelfSourceSelector(op.selector) && !op.targetSelector) {
+                continue;
+              }
+              if (
+                !op.isMassEffect &&
+                op.affectedPlayer === "you" &&
+                (op.originZone === "hand" ||
+                  op.originZone === "library" ||
+                  op.originZone === "graveyard")
+              ) {
+                continue;
+              }
             }
             pushRole({
               fact,
@@ -861,9 +937,7 @@ export function extractBasicStageFromForgeIR(
                   ? "destroy"
                   : op.op === "interaction-damage"
                     ? "deal-damage"
-                    : op.op === "interaction-sacrifice-removal"
-                      ? "sacrifice"
-                      : "move-zone",
+                    : "move-zone",
               subject: op.isMassEffect ? "any" : "opponent",
               pattern,
               repeatable,
@@ -876,12 +950,7 @@ export function extractBasicStageFromForgeIR(
             op.toughnessDelta &&
             op.toughnessDelta.trim().startsWith("-")
           ) {
-            const isSelfOnly = Boolean(
-              op.selector?.anyOf.every((b) =>
-                b.allOf.some((p) => p.kind === "source-relation" && p.value === "source"),
-              ),
-            );
-            if (!isSelfOnly) {
+            if (!isSelfSourceSelector(op.selector)) {
               pushRole({
                 fact,
                 capCard,
@@ -913,6 +982,14 @@ export function extractBasicStageFromForgeIR(
             continue;
           }
           if (op.op === "stax-restriction") {
+            // Offensive combat evasion ("can't be blocked" / Forge S:CantBlockBy, e.g. Herald of Secret Streams,
+            // Midnight Pathlighter) is combat evasion, NOT a defensive stax/lock piece.
+            if (
+              op.forgeVerb === "S:CantBlockBy" ||
+              /\bcan(?:not|['’]t)\s+be\s+blocked\b/i.test(`${op.statement} ${ab.description ?? ""}`)
+            ) {
+              continue;
+            }
             const isUncounterable = op.forgeVerb === "S:CantBeCountered";
             pushRole({
               fact,

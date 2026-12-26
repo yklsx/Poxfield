@@ -556,7 +556,25 @@ export function projectInteractionModes(
       const proof = evidence(fact, ability),
         cost = activation(declaration);
       const additionalCosts: InteractionMode["additionalCosts"] = [];
-      const overloads: Array<{ mana: number; evidenceIds: string[]; ruleNumbers: string[] }> = [];
+      const overloads: Array<{ mana: number | null; evidenceIds: string[]; ruleNumbers: string[] }> = [];
+      const parseOverloadCost = (statement: string): { mana: number | null } | null => {
+        const braced = /\bOverload(?:\s*[-—:]\s*|\s+)((?:\{[^}]+\})+)/i.exec(statement)?.[1];
+        if (braced) {
+          if (/\{[XYZ]\}/i.test(braced)) return { mana: null };
+          return { mana: computeManaCostMv(braced) };
+        }
+        const forgeRaw = /\bOverload\s*:\s*([0-9WUBRGCXYZS/P]+(?:\s+[0-9WUBRGCXYZS/P]+)*)/i.exec(
+          statement,
+        )?.[1];
+        if (forgeRaw) {
+          const tokens = forgeRaw.trim().split(/\s+/).filter(Boolean);
+          if (tokens.length === 0) return null;
+          if (tokens.some((token) => /^[XYZ]$/i.test(token))) return { mana: null };
+          const normalized = tokens.map((token) => `{${token.toUpperCase()}}`).join("");
+          return { mana: computeManaCostMv(normalized) };
+        }
+        return null;
+      };
       for (const [ci, candidate] of card.profile.abilities.entries()) {
         if (candidate.origin.faceIndex !== face.faceIndex || !("instructions" in candidate))
           continue;
@@ -569,11 +587,10 @@ export function projectInteractionModes(
               evidenceIds: evidence(fact, candidate),
             });
           if (!("keyword" in instruction) || String(instruction.keyword) !== "overload") return;
-          const expression = /\bOverload\s+((?:\{[^}]+\})+)/i.exec(instruction.statement)?.[1];
-          if (!expression || /\{[XYZS]\}/.test(expression))
-            throw new Error("Unsupported bound overload cost");
+          const parsedOverload = parseOverloadCost(instruction.statement);
+          if (!parsedOverload) throw new Error("Unsupported bound overload cost");
           overloads.push({
-            mana: computeManaCostMv(expression),
+            mana: parsedOverload.mana,
             evidenceIds: evidence(fact, candidate),
             ruleNumbers: candidate.ruleNumbers,
           });

@@ -16,6 +16,9 @@ import {
   type HeuristicPowerPolicyV2,
   type Module3PolicyBundle,
 } from "./contracts";
+import { HEURISTIC_POWER_POLICY_V3 } from "./evaluation/structural-power/power-policy";
+
+export { HEURISTIC_POWER_POLICY_V3 };
 
 function deepFreeze<T>(value: T): T {
   if (value !== null && typeof value === "object") {
@@ -218,7 +221,9 @@ export const EVIDENCE_CONFIDENCE_ROLE_AWARE_POLICY: EvidenceConfidencePolicyV2 =
   }),
 );
 
-export function createDefaultModule3PolicyBundle(roleAware = false): Module3PolicyBundle {
+export function createDefaultModule3PolicyBundle(
+  roleAware = false,
+): Module3PolicyBundle & { power: HeuristicPowerPolicyV2 } {
   return module3PolicyBundleSchema.parse({
     schemaVersion: "Module3PolicyBundle@1",
     feasibility: FEASIBILITY_POLICY_V1,
@@ -227,7 +232,7 @@ export function createDefaultModule3PolicyBundle(roleAware = false): Module3Poli
     bracket: BRACKET_RULE_POLICY_V2,
     bracketSnapshot: structuredClone(COMMANDER_BRACKET_POLICY_SNAPSHOT),
     confidence: roleAware ? EVIDENCE_CONFIDENCE_ROLE_AWARE_POLICY : EVIDENCE_CONFIDENCE_POLICY_V2,
-  });
+  }) as Module3PolicyBundle & { power: HeuristicPowerPolicyV2 };
 }
 
 export function createModule3PolicyBundle20261214(roleAware = true): Module3PolicyBundle {
@@ -235,7 +240,7 @@ export function createModule3PolicyBundle20261214(roleAware = true): Module3Poli
     schemaVersion: "Module3PolicyBundle@1",
     feasibility: FEASIBILITY_POLICY_V1,
     attribution: ATTRIBUTION_POLICY_V1,
-    power: HEURISTIC_POWER_POLICY_V2,
+    power: HEURISTIC_POWER_POLICY_V3,
     bracket: BRACKET_RULE_POLICY_2026_12_14,
     bracketSnapshot: structuredClone(COMMANDER_BRACKET_POLICY_SNAPSHOT_2026_12_14),
     confidence: roleAware ? EVIDENCE_CONFIDENCE_ROLE_AWARE_POLICY : EVIDENCE_CONFIDENCE_POLICY_V2,

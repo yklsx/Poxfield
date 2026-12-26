@@ -15,11 +15,12 @@ import {
   type EvidenceConfidenceAssessmentV2,
   type EvidenceConfidencePolicyV2,
   type FinalLedgerV2,
-  type HeuristicPowerPolicyV2,
+  type HeuristicPowerPolicyAny,
   type JointFeasibilityReport,
   type PowerEstimateV2,
 } from "../contracts";
 import { computePointEstimateV2 } from "./power-estimate-v2";
+import { aggregateDimensionsToPowerV3 } from "./structural-power/power-estimate";
 
 export const R43_CONFIDENCE_V2_VERSION = "2.3.0";
 export const R43_ROLE_AWARE_VERSION = "2.4.0";
@@ -164,7 +165,7 @@ export function assessEvidenceConfidenceV2(params: {
   feasibility: JointFeasibilityReport;
   powerEstimate: PowerEstimateV2;
   confidencePolicy: EvidenceConfidencePolicyV2;
-  powerPolicy: HeuristicPowerPolicyV2;
+  powerPolicy: HeuristicPowerPolicyAny;
 }): EvidenceConfidenceAssessmentV2 {
   const { featureVector, ledger, feasibility, powerEstimate, confidencePolicy, powerPolicy } =
     params;
@@ -227,7 +228,14 @@ export function assessEvidenceConfidenceV2(params: {
     : intrinsicProjectionCoverage;
   // Strictly measures system blind spots (unsupported search pools), NOT confirmed deck weaknesses (infeasible combos/paths).
   const feasibilitySupport = clamp01(1 - feasibility.unsupportedMechanismRatio);
-  const cardScoreAvailability = featureVector.internalCardScoreBaseline.available ? 1 : 0.35;
+  const isPureStructuralV3 =
+    powerPolicy.schemaVersion === "HeuristicPowerPolicy@3" ||
+    powerEstimate.mode === "pure-structural";
+  const cardScoreAvailability = isPureStructuralV3
+    ? 1
+    : featureVector.internalCardScoreBaseline.available
+      ? 1
+      : 0.35;
 
   // Uncertainty-scaled correlated group perturbation: larger blind spots across projection, review, and feasibility
   // produce proportionally wider correlated stress tests.
@@ -247,48 +255,84 @@ export function assessEvidenceConfidenceV2(params: {
   const perturbationDeltas: EvidenceConfidenceAssessmentV2["perturbationDeltas"] = [];
   let maxPowerShift = 0;
 
-  const perturbationGroups = ["2.40.0", "2.41.0", "2.42.0"].includes(featureVector.nodeVersion)
-    ? [
-        ...CORRELATED_PERTURBATION_GROUPS,
-        {
-          groupKey: "group:offhand-resource-and-owned-filtering",
-          keys: [
-            "combinedResourceAvailabilityScore",
-            "combinedResourcePressureScore",
-            "ownedResourceAvailabilityScore",
-          ] as const,
-        },
-      ]
-    : featureVector.resourceAccessReference
+  if (powerPolicy.schemaVersion === "HeuristicPowerPolicy@3") {
+    // Perturb correlated V3 six-dimension groups through V3's own nonlinear aggregator so stability
+    // reflects V3 sensitivity rather than comparing V3 against legacy V2.
+    const v3DimGroups: ReadonlyArray<{
+      groupKey: string;
+      dims: ReadonlyArray<keyof PowerEstimateV2["dimensions"]>;
+    }> = [
+      { groupKey: "group:mana-and-velocity", dims: ["speed", "consistency"] },
+      { groupKey: "group:interaction-and-resilience", dims: ["interaction", "resilience"] },
+      { groupKey: "group:wincon-and-synergy", dims: ["winConditionQuality", "resourcePressure"] },
+    ];
+    const dimDelta = effectiveStep * 10;
+    for (const group of v3DimGroups) {
+      const upDims = { ...powerEstimate.dimensions };
+      const downDims = { ...powerEstimate.dimensions };
+      for (const dk of group.dims) {
+        upDims[dk] = Math.min(10, upDims[dk] + dimDelta);
+        downDims[dk] = Math.max(0, downDims[dk] - dimDelta);
+      }
+      const upPower = aggregateDimensionsToPowerV3(upDims, powerPolicy).pointEstimate;
+      const downPower = aggregateDimensionsToPowerV3(downDims, powerPolicy).pointEstimate;
+      const deltaUp = Math.round((upPower - powerEstimate.pointEstimate) * 1000) / 1000;
+      const deltaDown = Math.round((downPower - powerEstimate.pointEstimate) * 1000) / 1000;
+      const maxAbsoluteShift = Math.max(Math.abs(deltaUp), Math.abs(deltaDown));
+      if (maxAbsoluteShift > maxPowerShift) {
+        maxPowerShift = maxAbsoluteShift;
+      }
+      perturbationDeltas.push({
+        featureKey: group.groupKey,
+        deltaUp,
+        deltaDown,
+        maxAbsoluteShift: Math.round(maxAbsoluteShift * 1000) / 1000,
+      });
+    }
+  } else {
+    const perturbationGroups = ["2.40.0", "2.41.0", "2.42.0"].includes(featureVector.nodeVersion)
       ? [
           ...CORRELATED_PERTURBATION_GROUPS,
           {
-            groupKey: "group:offhand-resource",
-            keys: ["combinedResourceAvailabilityScore", "combinedResourcePressureScore"] as const,
+            groupKey: "group:offhand-resource-and-owned-filtering",
+            keys: [
+              "combinedResourceAvailabilityScore",
+              "combinedResourcePressureScore",
+              "ownedResourceAvailabilityScore",
+            ] as const,
           },
         ]
-      : CORRELATED_PERTURBATION_GROUPS;
-  for (const group of perturbationGroups) {
-    const upPower = computePointEstimateV2(
-      perturbFeatureGroup(featureVector, group.keys, effectiveStep),
-      powerPolicy,
-    ).pointEstimate;
-    const downPower = computePointEstimateV2(
-      perturbFeatureGroup(featureVector, group.keys, -effectiveStep),
-      powerPolicy,
-    ).pointEstimate;
-    const deltaUp = Math.round((upPower - powerEstimate.pointEstimate) * 1000) / 1000;
-    const deltaDown = Math.round((downPower - powerEstimate.pointEstimate) * 1000) / 1000;
-    const maxAbsoluteShift = Math.max(Math.abs(deltaUp), Math.abs(deltaDown));
-    if (maxAbsoluteShift > maxPowerShift) {
-      maxPowerShift = maxAbsoluteShift;
+      : featureVector.resourceAccessReference
+        ? [
+            ...CORRELATED_PERTURBATION_GROUPS,
+            {
+              groupKey: "group:offhand-resource",
+              keys: ["combinedResourceAvailabilityScore", "combinedResourcePressureScore"] as const,
+            },
+          ]
+        : CORRELATED_PERTURBATION_GROUPS;
+    for (const group of perturbationGroups) {
+      const upPower = computePointEstimateV2(
+        perturbFeatureGroup(featureVector, group.keys, effectiveStep),
+        powerPolicy,
+      ).pointEstimate;
+      const downPower = computePointEstimateV2(
+        perturbFeatureGroup(featureVector, group.keys, -effectiveStep),
+        powerPolicy,
+      ).pointEstimate;
+      const deltaUp = Math.round((upPower - powerEstimate.pointEstimate) * 1000) / 1000;
+      const deltaDown = Math.round((downPower - powerEstimate.pointEstimate) * 1000) / 1000;
+      const maxAbsoluteShift = Math.max(Math.abs(deltaUp), Math.abs(deltaDown));
+      if (maxAbsoluteShift > maxPowerShift) {
+        maxPowerShift = maxAbsoluteShift;
+      }
+      perturbationDeltas.push({
+        featureKey: group.groupKey,
+        deltaUp,
+        deltaDown,
+        maxAbsoluteShift: Math.round(maxAbsoluteShift * 1000) / 1000,
+      });
     }
-    perturbationDeltas.push({
-      featureKey: group.groupKey,
-      deltaUp,
-      deltaDown,
-      maxAbsoluteShift: Math.round(maxAbsoluteShift * 1000) / 1000,
-    });
   }
 
   const perturbationStability = clamp01(1 - maxPowerShift / confidencePolicy.maxExpectedDrift);
@@ -317,7 +361,7 @@ export function assessEvidenceConfidenceV2(params: {
     limitations.push(
       "Some card-role contributions use provisional references from printed text; this does not confirm game-state conditions or actual trigger frequency.",
     );
-  if (!featureVector.internalCardScoreBaseline.available) {
+  if (!isPureStructuralV3 && !featureVector.internalCardScoreBaseline.available) {
     limitations.push(
       "Internal card-score baseline was absent; power estimate used structural-only degraded mode (reflected in evidence confidence).",
     );

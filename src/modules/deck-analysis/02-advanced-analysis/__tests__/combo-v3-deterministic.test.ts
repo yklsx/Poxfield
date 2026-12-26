@@ -9,6 +9,8 @@ import {
   validateComboFeatureScoreCatalogIntegrity,
 } from "../combos/combo-feature-scoring";
 import {
+  SPELLBOOK_METADATA_CAPTURE_CONTRACT,
+  createSpellbookV2HttpSource,
   extractSpellbookVariantMetadataRecord,
   freezeSpellbookVariantMetadataSnapshot,
   validateSpellbookMetadataSnapshotIntegrity,
@@ -927,5 +929,98 @@ describe("Module 3: Slim A-31, D-14 deployment cost & helper payoff discovery, R
     expect(() => assertMarkdownPrivacySafe("Catalog ComboFeatureScoreCatalog@1 used.")).toThrow(
       /Markdown hygiene violation/i,
     );
+  });
+
+  it("supports bounded same-origin Spellbook pagination, deduplicates included records, and rejects foreign next URLs or page budget overflow", async () => {
+    const makeVariant = (id: string, cardA: string, cardB: string) => ({
+      id,
+      status: "OK",
+      uses: [
+        { card: { name: cardA, oracleId: "00000000-0000-0000-0000-000000000001" }, zoneLocations: ["B"], quantity: 1 },
+        { card: { name: cardB, oracleId: "00000000-0000-0000-0000-000000000002" }, zoneLocations: ["B"], quantity: 1 },
+      ],
+      requires: [],
+      produces: [{ feature: { id: 1, name: "Infinite mana", status: "S", uncountable: false }, quantity: 1 }],
+      description: "Combine A and B.",
+      bracketTag: "S",
+      manaValueNeeded: 4,
+    });
+    const makePage = (next: string | null, previous: string | null, included: unknown[]) =>
+      new Response(
+        JSON.stringify({
+          count: 600,
+          next,
+          previous,
+          results: {
+            identity: "G",
+            included,
+            includedByChangingCommanders: [],
+            almostIncluded: [],
+            almostIncludedByAddingColors: [],
+            almostIncludedByChangingCommanders: [],
+            almostIncludedByAddingColorsAndChangingCommanders: [],
+          },
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      );
+
+    const deckIdentity = {
+      schemaVersion: "D13DeckIdentityInput@1" as const,
+      snapshotHash: FAKE_SHA,
+      cards: [
+        { oracleId: "00000000-0000-0000-0000-000000000001", name: "Card A", quantity: 1, zone: "command" as const },
+        { oracleId: "00000000-0000-0000-0000-000000000002", name: "Card B", quantity: 1, zone: "main" as const },
+      ],
+    };
+
+    const nextUrl = `${SPELLBOOK_METADATA_CAPTURE_CONTRACT.endpoint}?limit=512&count=true&offset=512`;
+    let calls = 0;
+    const client = createSpellbookV2HttpSource({
+      apiContractVersion: SPELLBOOK_METADATA_CAPTURE_CONTRACT.apiContractVersion,
+      apiSchemaSha256: SPELLBOOK_METADATA_CAPTURE_CONTRACT.apiSchemaSha256,
+      userAgent: "pox-test/1.0",
+      timeoutMs: 5000,
+      maximumResponseBytes: 1_000_000,
+      maximumIncludedRecords: 512,
+      maximumPages: 4,
+      fetch: async () => {
+        calls += 1;
+        if (calls === 1) return makePage(nextUrl, null, [makeVariant("v-1", "Card A", "Card B")]);
+        return makePage(null, SPELLBOOK_METADATA_CAPTURE_CONTRACT.endpoint, [
+          makeVariant("v-1", "Card A", "Card B"),
+          makeVariant("v-2", "Card A", "Card B"),
+        ]);
+      },
+    });
+    const captured = await client.capture(deckIdentity);
+    expect(calls).toBe(2);
+    expect(captured.snapshot.procedures.map((p) => p.recordId)).toEqual(["v-1", "v-2"]);
+    expect(Object.keys(captured.metadata.recordsBySourceId).sort()).toEqual(["v-1", "v-2"]);
+
+    // Foreign origin next URL must be rejected
+    const evilClient = createSpellbookV2HttpSource({
+      apiContractVersion: SPELLBOOK_METADATA_CAPTURE_CONTRACT.apiContractVersion,
+      apiSchemaSha256: SPELLBOOK_METADATA_CAPTURE_CONTRACT.apiSchemaSha256,
+      userAgent: "pox-test/1.0",
+      timeoutMs: 5000,
+      maximumResponseBytes: 1_000_000,
+      maximumIncludedRecords: 512,
+      maximumPages: 4,
+      fetch: async () => makePage("https://evil.example.com/find-my-combos/?offset=512", null, []),
+    });
+    await expect(evilClient.capture(deckIdentity)).rejects.toThrow(/leaves the pinned endpoint/i);
+
+    // Exceeding maximumPages must fail fast with SOURCE_PAGINATION_INCOMPLETE
+    const overflowClient = createSpellbookV2HttpSource({
+      apiContractVersion: SPELLBOOK_METADATA_CAPTURE_CONTRACT.apiContractVersion,
+      apiSchemaSha256: SPELLBOOK_METADATA_CAPTURE_CONTRACT.apiSchemaSha256,
+      userAgent: "pox-test/1.0",
+      timeoutMs: 5000,
+      maximumResponseBytes: 1_000_000,
+      maximumIncludedRecords: 512,
+      maximumPages: 1,
+      fetch: async () => makePage(nextUrl, null, [makeVariant("v-1", "Card A", "Card B")]),
+    });
+    await expect(overflowClient.capture(deckIdentity)).rejects.toThrow(/maximumPages budget/i);
   });
 });

@@ -140,7 +140,7 @@ export const FORBIDDEN_PLAYER_MARKDOWN_PATTERNS: ReadonlyArray<{ label: string; 
   },
   {
     label: "raw internal schema identifier",
-    rx: /\b(?:BasicAnalysisHandoff|AdvancedAnalysisHandoff|ReviewEvaluationHandoff|FinalLedgerV2|DeckFeatureVector|JointFeasibilityReport|SynergyBaseScorePolicy|ComboFeatureScorePolicy|ComboFeatureScoreCatalog|RuleAlignedIntrinsicProfile|BasicRolePolicy|ArchetypeClassification|ManaAnalysisV2|ContributionAttribution|S25EngineDiscoveryResult|DiscoveredEnginePackage|DiscoveredEngineAttribution|DiscoveredEngineFeasibility|A31BatchAuditSummary|A31BatchPlan|S25BindingRecord)@\d+\b/,
+    rx: /\b(?:BasicAnalysisHandoff|AdvancedAnalysisHandoff|ReviewEvaluationHandoff|FinalLedgerV2|DeckFeatureVector|JointFeasibilityReport|SynergyBaseScorePolicy|ComboFeatureScorePolicy|ComboFeatureScoreCatalog|RuleAlignedIntrinsicProfile|BasicRolePolicy|ArchetypeClassification|ManaAnalysisV2|ContributionAttribution|S25EngineDiscoveryResult|DiscoveredEnginePackage|DiscoveredEngineAttribution|DiscoveredEngineFeasibility|A31BatchAuditSummary|A31BatchPlan|S25BindingRecord|HeuristicPowerPolicy|ManaHorizonPolicy|ManaGatedComboClockPolicy|RoleSignalCleanupPolicy)@\d+\b/,
   },
   { label: "retired Board-State Context heading", rx: /^###\s+Board-State\s+Context\b/m },
   {

@@ -2337,6 +2337,48 @@
       "placement": "module-owned"
     },
     {
+      "path": "src/modules/deck-analysis/03-review-and-evaluation/evaluation/structural-power/combo-clock.ts",
+      "moduleId": "review",
+      "role": "implementation",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/deck-analysis/03-review-and-evaluation/evaluation/structural-power/index.ts",
+      "moduleId": "review",
+      "role": "implementation",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/deck-analysis/03-review-and-evaluation/evaluation/structural-power/mana-horizon.ts",
+      "moduleId": "review",
+      "role": "implementation",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/deck-analysis/03-review-and-evaluation/evaluation/structural-power/power-estimate.ts",
+      "moduleId": "review",
+      "role": "implementation",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/deck-analysis/03-review-and-evaluation/evaluation/structural-power/power-policy.ts",
+      "moduleId": "review",
+      "role": "implementation",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/deck-analysis/03-review-and-evaluation/evaluation/structural-power/role-signal-cleanup.ts",
+      "moduleId": "review",
+      "role": "implementation",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/deck-analysis/03-review-and-evaluation/__tests__/structural-power.test.ts",
+      "moduleId": "review",
+      "role": "test",
+      "placement": "module-owned"
+    },
+    {
       "path": "src/modules/deck-analysis/03-review-and-evaluation/feasibility/readiness-value-consumption.ts",
       "moduleId": "review",
       "role": "implementation",

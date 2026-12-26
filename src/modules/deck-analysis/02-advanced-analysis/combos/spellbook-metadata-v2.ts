@@ -67,6 +67,7 @@ const configurationSchema = z
     timeoutMs: z.number().int().min(1).max(120_000),
     maximumResponseBytes: z.number().int().min(1024).max(16_777_216),
     maximumIncludedRecords: z.number().int().min(1).max(512),
+    maximumPages: z.number().int().min(1).max(16).optional(),
   })
   .strict();
 
@@ -288,73 +289,141 @@ export function createSpellbookV2HttpSource(
         bodySha256: createHash("sha256").update(requestBody).digest("hex"),
       });
 
-      let response: Response;
-      try {
-        response = await fetcher(url, {
-          method: "POST",
-          redirect: "error",
-          cache: "no-store",
-          headers: {
-            Accept: "application/json",
-            "Content-Type": "application/json",
-            "User-Agent": configuration.userAgent,
-          },
-          body: requestBody,
-          signal: AbortSignal.timeout(configuration.timeoutMs),
-        });
-      } catch {
-        throw new SpellbookProcedureHttpError(
-          "SOURCE_UNAVAILABLE",
-          "Commander Spellbook request failed; no retry or replacement source was used.",
-        );
+      const maximumPages = configuration.maximumPages ?? 8;
+      const seenUrls = new Set<string>();
+      let currentUrl: string | null = url;
+      let remainingByteBudget = configuration.maximumResponseBytes;
+
+      const pageHashes: string[] = [];
+      const seenIncludedIds = new Set<string>();
+      const collectedIncluded: Array<{
+        record: Record<string, unknown>;
+        pageIndex: number;
+        indexInPage: number;
+        pageHash: string;
+      }> = [];
+
+      for (let pageIndex = 0; pageIndex < maximumPages && currentUrl !== null; pageIndex += 1) {
+        if (seenUrls.has(currentUrl)) {
+          throw new SpellbookProcedureHttpError(
+            "SOURCE_CONTRACT_INVALID",
+            "Commander Spellbook pagination returned a repeated page URL.",
+          );
+        }
+        seenUrls.add(currentUrl);
+
+        let response: Response;
+        try {
+          response = await fetcher(currentUrl, {
+            method: "POST",
+            redirect: "error",
+            cache: "no-store",
+            headers: {
+              Accept: "application/json",
+              "Content-Type": "application/json",
+              "User-Agent": configuration.userAgent,
+            },
+            body: requestBody,
+            signal: AbortSignal.timeout(configuration.timeoutMs),
+          });
+        } catch {
+          throw new SpellbookProcedureHttpError(
+            "SOURCE_UNAVAILABLE",
+            "Commander Spellbook request failed; no retry or replacement source was used.",
+          );
+        }
+
+        if (!response.ok) {
+          throw new SpellbookProcedureHttpError(
+            response.status === 429 ? "SOURCE_RATE_LIMITED" : "SOURCE_HTTP_FAILED",
+            `Commander Spellbook returned HTTP ${response.status}; the attempt must stop.`,
+            response.status,
+          );
+        }
+
+        const bytes = await boundedBytes(response, remainingByteBudget);
+        remainingByteBudget -= bytes.byteLength;
+        const pageHash = createHash("sha256").update(bytes).digest("hex");
+        pageHashes.push(pageHash);
+
+        let payload: z.infer<typeof responseSchema>;
+        try {
+          payload = responseSchema.parse(
+            JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes)),
+          );
+        } catch {
+          throw new SpellbookProcedureHttpError(
+            "SOURCE_CONTRACT_INVALID",
+            "Commander Spellbook response violates the pinned source contract.",
+          );
+        }
+
+        if (pageIndex === 0 && payload.previous !== null) {
+          throw new SpellbookProcedureHttpError(
+            "SOURCE_PAGINATION_INCOMPLETE",
+            "First Commander Spellbook page unexpectedly reported a previous page.",
+          );
+        }
+
+        for (let indexInPage = 0; indexInPage < payload.results.included.length; indexInPage += 1) {
+          const record = payload.results.included[indexInPage];
+          const rawId = typeof record.id === "string" ? record.id.trim() : "";
+          if (rawId && seenIncludedIds.has(rawId)) continue;
+          if (rawId) seenIncludedIds.add(rawId);
+          collectedIncluded.push({ record, pageIndex, indexInPage, pageHash });
+          if (collectedIncluded.length > configuration.maximumIncludedRecords) {
+            throw new SpellbookProcedureHttpError(
+              "SOURCE_RECORD_BUDGET",
+              "Included source records exceed the declared request budget.",
+            );
+          }
+        }
+
+        if (payload.next === null) {
+          currentUrl = null;
+          break;
+        }
+
+        let nextParsed: URL;
+        try {
+          nextParsed = new URL(payload.next);
+        } catch {
+          throw new SpellbookProcedureHttpError(
+            "SOURCE_CONTRACT_INVALID",
+            "Commander Spellbook pagination returned an invalid next URL.",
+          );
+        }
+        if (nextParsed.origin !== endpoint.origin || nextParsed.pathname !== endpoint.pathname) {
+          throw new SpellbookProcedureHttpError(
+            "SOURCE_CONTRACT_INVALID",
+            "Commander Spellbook pagination next URL leaves the pinned endpoint origin or path.",
+          );
+        }
+        currentUrl = nextParsed.toString();
       }
 
-      if (!response.ok) {
-        throw new SpellbookProcedureHttpError(
-          response.status === 429 ? "SOURCE_RATE_LIMITED" : "SOURCE_HTTP_FAILED",
-          `Commander Spellbook returned HTTP ${response.status}; the attempt must stop.`,
-          response.status,
-        );
-      }
-
-      const bytes = await boundedBytes(response, configuration.maximumResponseBytes);
-      const responseHash = createHash("sha256").update(bytes).digest("hex");
-
-      let payload: z.infer<typeof responseSchema>;
-      try {
-        payload = responseSchema.parse(
-          JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes)),
-        );
-      } catch {
-        throw new SpellbookProcedureHttpError(
-          "SOURCE_CONTRACT_INVALID",
-          "Commander Spellbook response violates the pinned source contract.",
-        );
-      }
-
-      if (payload.next !== null || payload.previous !== null) {
+      if (currentUrl !== null) {
         throw new SpellbookProcedureHttpError(
           "SOURCE_PAGINATION_INCOMPLETE",
-          "A single source request did not return a complete first-and-final page; pagination is not enabled in this contract.",
-        );
-      }
-      if (payload.results.included.length > configuration.maximumIncludedRecords) {
-        throw new SpellbookProcedureHttpError(
-          "SOURCE_RECORD_BUDGET",
-          "Included source records exceed the declared request budget.",
+          `Commander Spellbook pagination did not complete within the declared maximumPages budget (${maximumPages}).`,
         );
       }
 
+      const isMultiPage = pageHashes.length > 1;
+      const responseHash = isMultiPage
+        ? createHash("sha256").update(pageHashes.join("\n")).digest("hex")
+        : pageHashes[0];
+
       const capturedAt = now().toISOString();
-      const procedures = payload.results.included.map((record, index) =>
+      const procedures = collectedIncluded.map(({ record }, mergedIndex) =>
         captureComboSourceProcedure(record, {
           apiVersion: configuration.apiContractVersion,
           apiSchemaSha256: configuration.apiSchemaSha256,
           responseSha256: responseHash,
-          responsePointer: `/results/included/${index}`,
+          responsePointer: `/results/included/${mergedIndex}`,
         }),
       );
-      const metadataRecords = payload.results.included.map((record) =>
+      const metadataRecords = collectedIncluded.map(({ record }) =>
         extractSpellbookVariantMetadataRecord(record),
       );
 

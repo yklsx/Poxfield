@@ -405,10 +405,11 @@ export function classifyFastManaLand(card: {
     const costPart = line.slice(0, colonIdx);
     const effectPart = line.slice(colonIdx + 1);
     if (!/\{T\}/i.test(costPart)) continue;
-    // Exclude mana-filtering / paid activations like `{2}, {T}: Add ...`, storage-counter depletion lands,
+    // Exclude mana-filtering / paid activations like `{2}, {T}: Add ...` or hybrid `{R/W}, {T}: Add ...`
+    // (Shadowmoor/Eventide filter lands net 0 extra mana!), storage-counter depletion lands,
     // and lands that require sacrificing/exiling/tapping OTHER permanents (e.g. Phyrexian Tower: "Sacrifice a creature",
     // Lake of the Dead: "Sacrifice a Swamp"). Self-sacrifice (Crystal Vein: "Sacrifice this land") remains allowed.
-    if (/\{(?:\d+|[WUBRGCX])\}/i.test(costPart)) continue;
+    if (/\{(?:\d+|[WUBRGCXS](?:\/[WUBRGC2P])?)\}/i.test(costPart)) continue;
     if (/\bremove\b[^:]*\bcounters?\b/i.test(costPart)) continue;
     if (/\bsacrifice\s+(?:a|an|one|two|three|\d+)\s+(?!this\s+land\b)/i.test(costPart)) continue;
     if (

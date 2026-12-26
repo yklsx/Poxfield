@@ -147,11 +147,13 @@ export function resolveCardNames(names: string[],database?:Database.Database): C
   );
   let aliasStatement: Database.Statement | null = null;
 
-  return names.map((inputName): CardNameResolution => {
-    const normalized = normalizeLookupName(inputName);
+  const resolveSingle = (normalized: string, originalInput: string): CardNameResolution => {
     const escaped = normalized.replace(/[\\%_]/g, "\\$&");
-    const direct = (exactStatement.get(normalized) ?? frontStatement.get(`${normalized} // `,`${normalized} //!`,`${escaped} // %`)) as CardRow | undefined;
-    if (direct) return { inputName, card: toCard(direct), matchedBy: "oracle-name" };
+    const direct = (exactStatement.get(normalized) ??
+      frontStatement.get(`${normalized} // `, `${normalized} //!`, `${escaped} // %`)) as
+      | CardRow
+      | undefined;
+    if (direct) return { inputName: originalInput, card: toCard(direct), matchedBy: "oracle-name" };
 
     aliasStatement ??= db.prepare(
       `SELECT cards.*
@@ -162,10 +164,42 @@ export function resolveCardNames(names: string[],database?:Database.Database): C
     );
     const aliasRows = aliasStatement.all(normalized) as CardRow[];
     const oracleIds = new Set(aliasRows.map((row) => row.oracle_id));
-    if (oracleIds.size > 1) throw new Error(`Ambiguous card alias: ${inputName}`);
+    if (oracleIds.size > 1) throw new Error(`Ambiguous card alias: ${originalInput}`);
     const alias = aliasRows[0];
     return alias
-      ? { inputName, card: toCard(alias), matchedBy: "alias" }
-      : { inputName, card: null, matchedBy: null };
+      ? { inputName: originalInput, card: toCard(alias), matchedBy: "alias" }
+      : { inputName: originalInput, card: null, matchedBy: null };
+  };
+
+  return names.map((inputName): CardNameResolution => {
+    const normalized = normalizeLookupName(inputName);
+    const primary = resolveSingle(normalized, inputName);
+    if (primary.card) return primary;
+
+    // Support reversible Secret Lair cards (`Card // Card`) and MTGJSON/Moxfield Meld full names
+    // (`Front // MeldResult`, where both faces exist with `layout = 'meld'`).
+    if (normalized.includes(" // ")) {
+      const parts = normalized.split(" // ").map((p) => p.trim()).filter(Boolean);
+      if (parts.length === 2) {
+        if (parts[0] === parts[1]) {
+          const rev = resolveSingle(parts[0], inputName);
+          if (rev.card) return rev;
+        } else {
+          const frontRow = exactStatement.get(parts[0]) as CardRow | undefined;
+          const backRow = exactStatement.get(parts[1]) as CardRow | undefined;
+          if (
+            frontRow &&
+            backRow &&
+            frontRow.layout === "meld" &&
+            backRow.layout === "meld" &&
+            frontRow.oracle_id !== backRow.oracle_id
+          ) {
+            return { inputName, card: toCard(frontRow), matchedBy: "oracle-name" };
+          }
+        }
+      }
+    }
+
+    return primary;
   });
 }

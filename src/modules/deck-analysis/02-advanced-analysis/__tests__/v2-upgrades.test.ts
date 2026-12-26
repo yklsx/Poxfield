@@ -3878,6 +3878,35 @@ describe("Module 2 V2 upgrades (S-21@6.0.0, D-13@2.1.0, S-23@4.0.0, S-24@4.0.0, 
       ),
     ).toEqual(["Stupor"]);
 
+    // Keyword mechanic homonym guard: "Explore" as MTG keyword in Title Case headings or mechanic
+    // phrases ("Explore triggers", "Explore-based") must not falsely flag the sorcery card "Explore",
+    // while genuine card references ("Cast Explore", "Explore puts a land", "Hakbal + Explore") MUST still be caught.
+    const exploreFact = {
+      oracleId: "explore-id",
+      name: "Explore",
+      faces: [{ name: "Explore" }],
+    } as unknown as Parameters<typeof findMissingNamedEvidenceV2>[0][number];
+    expect(
+      findMissingNamedEvidenceV2(
+        [exploreFact],
+        [
+          "Hakbal Merfolk Mass Explore Engine",
+          "Explore triggers grow each Merfolk and filter lands onto the top.",
+          "Explore-based value snowball across combat steps.",
+        ],
+        [],
+      ),
+    ).toEqual([]);
+    expect(
+      findMissingNamedEvidenceV2([exploreFact], ["Cast Explore on turn 2 for an extra land drop."], []),
+    ).toEqual(["Explore"]);
+    expect(
+      findMissingNamedEvidenceV2([exploreFact], ["Explore puts an extra land onto the battlefield."], []),
+    ).toEqual(["Explore"]);
+    expect(
+      findMissingNamedEvidenceV2([exploreFact], ["Hakbal + Explore"], []),
+    ).toEqual(["Explore"]);
+
     // 2. projectInitialPlanInputV2 MUST emit InitialPlanInput@4 with curve, pipDemand, landSources, producerSources,
     // commanderOnCurve, manaProducers, and compact co-located card abilities (no raw AST profile).
     const projected = projectInitialPlanInputV2(basic);

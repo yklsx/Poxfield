@@ -168,17 +168,93 @@ const SENTENCE_INITIAL_MTG_VERBS = new Set([
   "Retrace",
 ]);
 
-const CARD_SUBJECT_FOLLOWERS = /^(?:\s+(?:returns?|puts?|targets?|brings?|costs?|is|are|can|may|lets?|allows?|gives?|draws?|destroys?|exiles?|counters?|tutors?|searches?|triggers?|copies?|enters?|leaves?|sacrifices?|creates?|generates?|produces?|enables?|wins?|combos?|loops?|and|or|into|from|with|for|to)\b|[,.;:)])/i;
+/**
+ * Single-word official MTG keyword actions/abilities that are also real card names.
+ * When used as a mechanic modifier/noun (e.g. "Explore triggers", "Explore Engine",
+ * "Explore-based", or in a Title Case heading like "Hakbal Merfolk Mass Explore Engine"),
+ * they refer to the rules mechanic rather than the homonymous card (e.g. the sorcery Explore).
+ */
+const MTG_KEYWORD_MECHANIC_HOMONYMS = new Set([
+  "Explore",
+  "Unearth",
+  "Cycle",
+  "Sacrifice",
+  "Exile",
+  "Evoke",
+  "Flashback",
+  "Dredge",
+  "Delve",
+  "Proliferate",
+  "Populate",
+  "Transmute",
+  "Rebound",
+  "Retrace",
+  "Cascade",
+  "Storm",
+  "Convoke",
+  "Escape",
+  "Madness",
+  "Miracle",
+  "Morph",
+  "Mutate",
+  "Ninjutsu",
+  "Overload",
+  "Persist",
+  "Undying",
+  "Foretell",
+  "Suspend",
+]);
+
+const KEYWORD_MECHANIC_FOLLOWERS =
+  /^\s+(?:trigger(?:s|ed|ing)?|engine(?:s)?|loop(?:s)?|abilit(?:y|ies)|mechanic(?:s)?|synerg(?:y|ies)|value|chain(?:s)?|effect(?:s)?|counter(?:s)?|payoff(?:s)?|mode(?:s)?|action(?:s)?|step(?:s)?|resolution(?:s)?|interaction(?:s)?|growth|scaling|snowball|filtering|selection|package|line|plan|proc(?:s)?)\b/i;
+
+const EXPLICIT_CARD_PAIR_OR_CAST_BEFORE =
+  /(?:\b(?:cast|casting|play|playing|resolve|resolving|copy|copying|tutor|find|fetch|with|via)\s+|[+&]\s*)$/i;
+const EXPLICIT_CARD_PAIR_AFTER = /^\s*[+&]/;
+
+const CARD_SUBJECT_FOLLOWERS =
+  /^(?:\s+(?:returns?|puts?|targets?|brings?|costs?|is|are|can|may|lets?|allows?|gives?|draws?|destroys?|exiles?|counters?|tutors?|searches?|triggers?|copies?|enters?|leaves?|sacrifices?|creates?|generates?|produces?|enables?|wins?|combos?|loops?|and|or|into|from|with|for|to)\b|[,.;:)])/i;
+
+function isTitleCaseHeadingLine(line: string): boolean {
+  const trimmed = line.trim();
+  if (trimmed.length === 0 || trimmed.length > 120) return false;
+  if (/[.!?]/.test(trimmed)) return false;
+  const words = trimmed.split(/[\s\-/]+/).filter((w) => /[A-Za-z]/.test(w));
+  if (words.length < 2) return false;
+  const longWords = words.filter((w) => w.replace(/[^A-Za-z]/g, "").length >= 4);
+  if (longWords.length < 2) return false;
+  const capitalized = longWords.filter((w) => /^[A-Z]/.test(w)).length;
+  return capitalized / longWords.length >= 0.75;
+}
 
 function containsCardNameWithBoundary(body: string, rawName: string): boolean {
   const escaped = escapeRegExp(rawName);
   const rx = new RegExp(`(^|[^A-Za-z0-9'])(${escaped})(?=$|[^A-Za-z0-9'])`, "g");
   const isSentenceVerb = !rawName.includes(" ") && SENTENCE_INITIAL_MTG_VERBS.has(rawName);
+  const isKeywordHomonym = !rawName.includes(" ") && MTG_KEYWORD_MECHANIC_HOMONYMS.has(rawName);
   for (const match of body.matchAll(rx)) {
-    if (!isSentenceVerb) return true;
+    if (!isSentenceVerb && !isKeywordHomonym) return true;
     const idx = (match.index ?? 0) + (match[1]?.length ?? 0);
     const before = body.slice(0, idx);
     const after = body.slice(idx + rawName.length);
+
+    if (isKeywordHomonym) {
+      const explicitCardUsage =
+        EXPLICIT_CARD_PAIR_OR_CAST_BEFORE.test(before) || EXPLICIT_CARD_PAIR_AFTER.test(after);
+      if (!explicitCardUsage) {
+        // Hyphenated or slashed mechanic compound: "Explore-based", "Explore/Counter"
+        if (/[-/]$/.test(before) || /^[-/]/.test(after)) continue;
+        // Mechanic noun phrase: "Explore triggers", "Explore engine", "Explore value"
+        if (KEYWORD_MECHANIC_FOLLOWERS.test(after)) continue;
+        // Title Case heading line: "Hakbal Merfolk Mass Explore"
+        const lineStart = before.lastIndexOf("\n") + 1;
+        const nextNl = body.indexOf("\n", idx + rawName.length);
+        const line = body.slice(lineStart, nextNl === -1 ? body.length : nextNl);
+        if (isTitleCaseHeadingLine(line)) continue;
+      }
+      if (!isSentenceVerb) return true;
+    }
+
     const atSentenceStart = /(?:^|[\n.!?]\s*)$/.test(before);
     // Mid-sentence capitalized word (e.g. "Cast Reanimate", "and Reanimate returns") always counts as card name.
     // Sentence-initial verb followed by a predicate/punctuation (e.g. "Reanimate returns it", "Reanimate,") also counts.

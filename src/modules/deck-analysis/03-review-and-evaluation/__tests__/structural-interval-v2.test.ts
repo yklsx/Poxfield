@@ -335,7 +335,7 @@ describe("Module 3: R-41@2.4.0 structural performance interval & gap-aware range
       jointFeasibility,
       ATTRIBUTION_POLICY_V1,
     );
-    const powerEstimate = estimatePowerV2(featureVector, finalLedger, alignedInput.policies.power, {
+    const powerEstimate = estimatePowerV2(featureVector, finalLedger, HEURISTIC_POWER_POLICY_V2, {
       basic,
       advanced,
       feasibility: jointFeasibility,

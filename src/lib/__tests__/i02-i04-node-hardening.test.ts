@@ -1,4 +1,6 @@
+import Database from "better-sqlite3";
 import { describe, expect, it } from "vitest";
+import { resolveCardNames } from "@/lib/cards";
 import type { ResolvedDeckCard } from "@/lib/workflow/contracts";
 import {
   I02_CARD_RESOLVE_MANIFEST,
@@ -215,5 +217,73 @@ describe("I-04 Snapshot Build hardening", () => {
 
   it("versions the stricter snapshot provenance rules so old hashes cannot be reused", () => {
     expect(I04_SNAPSHOT_BUILD_MANIFEST.version).toBe("1.1.0");
+  });
+});
+
+describe("resolveCardNames reversible & meld compatibility", () => {
+  const createTestDb = () => {
+    const db = new Database(":memory:");
+    db.exec(`
+      CREATE TABLE cards (
+        oracle_id TEXT PRIMARY KEY,
+        name TEXT NOT NULL,
+        normalized_name TEXT NOT NULL,
+        mana_cost TEXT,
+        cmc REAL NOT NULL,
+        colors TEXT,
+        color_identity TEXT,
+        produced_mana TEXT,
+        type_line TEXT,
+        oracle_text TEXT,
+        keywords TEXT,
+        power TEXT,
+        toughness TEXT,
+        loyalty TEXT,
+        layout TEXT NOT NULL,
+        edhrec_rank INTEGER,
+        image_small TEXT,
+        image_normal TEXT,
+        image_png TEXT,
+        image_art_crop TEXT,
+        price_usd TEXT,
+        legal_commander INTEGER NOT NULL,
+        released_at TEXT,
+        updated_at TEXT NOT NULL
+      );
+      CREATE INDEX idx_cards_normalized_name ON cards(normalized_name);
+      CREATE TABLE card_aliases (
+        normalized_alias TEXT NOT NULL,
+        oracle_id TEXT NOT NULL
+      );
+    `);
+    const insert = db.prepare(`
+      INSERT INTO cards (oracle_id, name, normalized_name, cmc, layout, legal_commander, updated_at)
+      VALUES (?, ?, ?, ?, ?, 1, '2026-01-01')
+    `);
+    insert.run("o-sol", "Sol Ring", "sol ring", 1, "normal");
+    insert.run("o-gisela", "Gisela, the Broken Blade", "gisela, the broken blade", 4, "meld");
+    insert.run("o-brisela", "Brisela, Voice of Nightmares", "brisela, voice of nightmares", 0, "meld");
+    return db;
+  };
+
+  it("resolves reversible Secret Lair cards (A // A) and Meld full names (Front // MeldResult) while rejecting invalid pairs", () => {
+    const db = createTestDb();
+    try {
+      const res = resolveCardNames(
+        [
+          "Sol Ring // Sol Ring",
+          "Gisela, the Broken Blade // Brisela, Voice of Nightmares",
+          "Sol Ring // Gisela, the Broken Blade",
+          "Sol Ring // Unknown Back",
+        ],
+        db,
+      );
+      expect(res[0].card?.oracle_id).toBe("o-sol");
+      expect(res[1].card?.oracle_id).toBe("o-gisela");
+      expect(res[2].card).toBeNull();
+      expect(res[3].card).toBeNull();
+    } finally {
+      db.close();
+    }
   });
 });

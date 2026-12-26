@@ -400,12 +400,27 @@ export function buildAntiSynergyHighlights(
   );
 }
 
+export interface ManaHorizonReportContext {
+  effectiveCurveMv: number;
+  expectedManaT2: number;
+  expectedManaT3: number;
+  expectedManaT4: number;
+  expectedManaT5: number;
+  earliestTurnFor5Mana: number | null;
+  typicalTurnFor4Mana: number | null;
+  typicalTurnFor6Mana: number | null;
+  manaGatedEarliestWinTurn: number | null;
+  manaGatedTypicalWinTurn: number | null;
+  distinctWinFamilyCount: number;
+}
+
 export function buildDimensionExplanations(
   reviewHandoff: ReviewEvaluationHandoff,
   manaBase: ManaBaseDeepDive,
   roles: FunctionalRoleBreakdown,
   confirmedCombosCount: number,
   roleAware: boolean,
+  manaHorizonContext?: ManaHorizonReportContext,
 ): DimensionExplanation[] {
   const f = reviewHandoff.internal.featureVector.features;
   const dims = reviewHandoff.publicSummary.powerAssessment.dimensions;
@@ -491,10 +506,25 @@ export function buildDimensionExplanations(
       reviewHandoff.internal.featureVector.roleSummary?.roleCoverage?.uses.some(
         (use) => use.kind === "protection-mode" && !use.quantified,
       ) ?? true;
+    const trimmedMvNote =
+      manaHorizonContext &&
+      Math.abs(manaBase.averageNonlandManaValue - manaHorizonContext.effectiveCurveMv) >= 0.25
+        ? `; outlier-trimmed curve MV ${manaHorizonContext.effectiveCurveMv.toFixed(2)}`
+        : "";
+    const manaTimelineDriver = manaHorizonContext
+      ? `Expected available mana by turn (distinct from turn count): T2 ${manaHorizonContext.expectedManaT2.toFixed(1)} / T3 ${manaHorizonContext.expectedManaT3.toFixed(1)} / T5 ${manaHorizonContext.expectedManaT5.toFixed(1)}${manaHorizonContext.earliestTurnFor5Mana !== null ? ` (5+ mana reachable around Turn ${manaHorizonContext.earliestTurnFor5Mana})` : ""}`
+      : null;
+    const manaGatedClockDriver =
+      manaHorizonContext &&
+      manaHorizonContext.distinctWinFamilyCount > 0 &&
+      manaHorizonContext.manaGatedEarliestWinTurn !== null
+        ? `Mana-gated verified closing lines across ${manaHorizonContext.distinctWinFamilyCount} distinct family/families: earliest T${manaHorizonContext.manaGatedEarliestWinTurn}${manaHorizonContext.manaGatedTypicalWinTurn !== null ? ` / typical T${manaHorizonContext.manaGatedTypicalWinTurn}` : ""}`
+        : null;
     const playerDrivers: Record<DimensionExplanation["dimension"], string[]> = {
       speed: [
-        `Average nonland mana value: ${manaBase.averageNonlandManaValue.toFixed(2)} (median ${manaBase.medianNonlandManaValue.toFixed(2)})`,
+        `Average nonland mana value: ${manaBase.averageNonlandManaValue.toFixed(2)} (median ${manaBase.medianNonlandManaValue.toFixed(2)}${trimmedMvNote})`,
         `Fast mana / acceleration: ${manaBase.accelerationProfile.fastManaZeroOneMvCount} card(s)`,
+        ...(manaTimelineDriver ? [manaTimelineDriver] : []),
       ],
       consistency: [
         `Card draw/selection suite: ${roles.drawAndAdvantage.totalOracles} cards (${roles.drawAndAdvantage.repeatableOracles} repeatable, ${roles.drawAndAdvantage.commandZoneDrawEngines.length} in command zone)`,
@@ -515,6 +545,7 @@ export function buildDimensionExplanations(
       ],
       winConditionQuality: [
         `Confirmed active combos: ${confirmedCombosCount}${reachDriver}`,
+        ...(manaGatedClockDriver ? [manaGatedClockDriver] : []),
         `Decisive non-combo closers: ${roles.decisiveNonComboClosers.map((card) => card.card.name).join(", ") || "none detected"}`,
       ],
       resourcePressure: [
@@ -542,6 +573,7 @@ export function buildRule0Brief(params: {
   diagnostics: EnrichedDiagnostic[];
   maxWatchouts: number;
   conditionalSetup?: boolean;
+  manaHorizonContext?: ManaHorizonReportContext;
 }): Rule0Brief {
   const {
     deckName,
@@ -593,9 +625,14 @@ export function buildRule0Brief(params: {
         ? `with ${confirmedCombos.length} individually active combo route(s) and ${deckWinLineReachability?.uniqueVerifiedRouteCount ?? confirmedCombos.length} total rules-verified route(s)${reachTurnNote}`
         : `with ${confirmedCombos.length} individually active combo route(s)`
       : "with no active infinite/deterministic combo routes";
+  const mh = params.manaHorizonContext;
+  const manaPaceNote =
+    mh && mh.expectedManaT3 >= 3.8
+      ? ` Available mana outpaces turn count (~${mh.expectedManaT3.toFixed(1)} mana by Turn 3${mh.earliestTurnFor5Mana !== null ? `, 5+ mana reachable around Turn ${mh.earliestTurnFor5Mana}` : ""}${mh.manaGatedEarliestWinTurn !== null ? `, mana-gated win line earliest T${mh.manaGatedEarliestWinTurn}` : ""}).`
+      : "";
   const winWindowSummary = params.conditionalSetup
-    ? "Setup access is assessed conditionally; full route completion timing and game-win odds are unquantified."
-    : `${planSpeedTier[0].toUpperCase()}${planSpeedTier.slice(1)} deck pace: ${planTurnText}, ${comboTurnText}.`;
+    ? `Setup access is assessed conditionally; full route completion timing and game-win odds are unquantified.${manaPaceNote}`
+    : `${planSpeedTier[0].toUpperCase()}${planSpeedTier.slice(1)} deck pace: ${planTurnText}, ${comboTurnText}.${manaPaceNote}`;
 
   const primaryPlanSummaries = paths.slice(0, 3).map((p) => {
     const turnNote =
