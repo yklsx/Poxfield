@@ -267,7 +267,13 @@ export default function AnalysisReportView({
                   <div className="wb-report-bar">
                     <i style={{ width: `${Math.min(100, dim.score * 10)}%` }} />
                   </div>
-                  <p className="wb-caption">{dim.drivers[0]}</p>
+                  <div className="wb-report-dim-drivers">
+                    {dim.drivers.map((driver, idx) => (
+                      <p key={idx} className="wb-caption">
+                        {driver}
+                      </p>
+                    ))}
+                  </div>
                 </li>
               ))}
             </ul>
@@ -409,8 +415,8 @@ export default function AnalysisReportView({
                 </tr>
               </thead>
               <tbody>
-                {oh.expectedManaTimeline.slice(0, 5).map((m, idx) => {
-                  const v = vel.byTurn[idx];
+                {oh.expectedManaTimeline.slice(0, 6).map((m) => {
+                  const v = vel.byTurn.find((row) => row.turn === m.turn);
                   return (
                     <tr key={m.turn}>
                       <td>T{m.turn}</td>
@@ -592,6 +598,41 @@ export default function AnalysisReportView({
 
       {section === "plan" && (
         <div className="wb-report-section">
+          {report.gamePlan.playstyleSummary && (
+            <section className="wb-report-block">
+              <h3>Strategic Playstyle Overview</h3>
+              <p className="wb-report-lead">{report.gamePlan.playstyleSummary}</p>
+            </section>
+          )}
+
+          {report.gamePlan.phases.length > 0 && (
+            <section className="wb-report-block">
+              <h3>Four-Phase Progression</h3>
+              {report.gamePlan.phases.map((phase) => (
+                <div key={phase.claimId} className="wb-report-group-block">
+                  {phase.evidenceCards.length > 0 ? (
+                    <GroupTrigger
+                      groupId={`phase:${phase.phase}`}
+                      label={phase.phase.toUpperCase()}
+                      oracleIds={phase.evidenceCards.map((c) => c.oracleId)}
+                      {...groupProps}
+                    />
+                  ) : (
+                    <strong>{phase.phase.toUpperCase()}</strong>
+                  )}
+                  <p className="wb-caption">{phase.description}</p>
+                  {phase.evidenceCards.length > 0 && (
+                    <div className="wb-report-chip-list">
+                      {phase.evidenceCards.slice(0, 8).map((c) => (
+                        <CardChip key={c.oracleId} card={c} {...chipProps} />
+                      ))}
+                    </div>
+                  )}
+                </div>
+              ))}
+            </section>
+          )}
+
           <section className="wb-report-block">
             <h3>Primary Win / Value Paths</h3>
             {report.gamePlan.paths.map((path) => (
@@ -615,6 +656,36 @@ export default function AnalysisReportView({
               </div>
             ))}
           </section>
+
+          {report.discoveredEngines && report.discoveredEngines.length > 0 && (
+            <section className="wb-report-block">
+              <h3>Core Discovered Engines ({report.discoveredEngines.length})</h3>
+              {report.discoveredEngines.map((engine) => (
+                <div key={engine.engineId} className="wb-report-group-block">
+                  <GroupTrigger
+                    groupId={`engine:${engine.engineId}`}
+                    label={`${engine.title} (${engine.engineKind.replaceAll("-", " ")})`}
+                    oracleIds={engine.members.map((c) => c.oracleId)}
+                    {...groupProps}
+                  />
+                  <p className="wb-caption">
+                    <strong>Payoff / Outlet:</strong> {engine.payoffSummary}{" "}
+                    <span className="wb-report-tag">
+                      {engine.outletKind.replaceAll("-", " ")}
+                      {engine.requiresSeparateWinOutlet ? " · needs win outlet" : ""}
+                    </span>
+                  </p>
+                  <p className="wb-caption">{engine.reachabilitySummary}</p>
+                  <div className="wb-report-chip-list">
+                    {engine.members.map((c) => (
+                      <CardChip key={c.oracleId} card={c} {...chipProps} />
+                    ))}
+                  </div>
+                  <p className="wb-caption">{engine.conditionalCaveat}</p>
+                </div>
+              ))}
+            </section>
+          )}
 
           <section className="wb-report-block">
             <h3>Confirmed Active Combos ({report.mechanismsAndCombos.confirmedCombos.length})</h3>

@@ -394,6 +394,7 @@ export async function executeUnifiedWorkbenchAnalysis(
       modelSnapshot,
       maximumOutputTokens: 40_000,
       timeoutMs: 480_000,
+      forgeCardsByOracle: consumed.forgeCardsByOracle,
     });
     writeStageCache("s25.json", res.discovery);
     return res.discovery;
@@ -501,6 +502,18 @@ export async function executeUnifiedWorkbenchAnalysis(
 
 function classifyFailure(error: unknown): { errorCode: string; errorMessage: string } {
   if (error instanceof ModelProviderError) {
+    const rawIssues = (error.details as { issues?: unknown } | undefined)?.issues;
+    if (Array.isArray(rawIssues) && rawIssues.length > 0) {
+      const summary = rawIssues
+        .slice(0, 6)
+        .map((issue) => {
+          const rec = issue as { path?: unknown[]; message?: string };
+          const p = Array.isArray(rec.path) ? rec.path.join(".") : "";
+          return p ? `${p}: ${rec.message ?? "invalid"}` : (rec.message ?? "invalid");
+        })
+        .join("; ");
+      console.error(`[workbench-analysis] ${error.code} schema issues: ${summary}`);
+    }
     return { errorCode: error.code, errorMessage: error.message };
   }
   if (error instanceof Error) {

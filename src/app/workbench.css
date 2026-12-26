@@ -401,6 +401,8 @@ body:has(.workbench) .site-footer { background: var(--wb-soft); color: var(--wb-
 .wb-report-tag-row { display: flex; flex-wrap: wrap; gap: 0.4rem; }
 .wb-report-tag { padding: 0.18rem 0.5rem; border-radius: 12px; background: var(--wb-soft); border: 1px solid var(--wb-line); font-size: 0.8rem; color: var(--wb-muted); }
 .wb-report-dim-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.7rem; }
+.wb-report-dim-drivers { display: grid; gap: 0.22rem; }
+.wb-report-dim-drivers p { margin: 0; }
 .wb-report-dim-head { display: flex; justify-content: space-between; font-size: 0.88rem; }
 .wb-report-bar { height: 0.42rem; border-radius: 3px; background: var(--wb-soft); overflow: hidden; margin: 0.28rem 0; }
 .wb-report-bar i { display: block; height: 100%; background: var(--wb-purple); }
@@ -624,6 +626,9 @@ body:has(.workbench) .site-footer { background: var(--wb-soft); color: var(--wb-
   .wb-card-mention--candidate { color: #5eead4 !important; }
 }
 .wb-card-mention:hover, .wb-card-mention:focus-visible { text-decoration: underline solid; }
+.wb-md-heading { font-weight: 700; color: var(--wb-text); }
+.wb-md-bullet { color: var(--wb-purple); font-weight: 700; }
+.wb-md-code { padding: 0.06rem 0.3rem; border-radius: 4px; background: var(--wb-soft); border: 1px solid var(--wb-line); font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.86em; }
 .wb-card-hover-popover { position: absolute; z-index: 80; left: 0; top: 100%; margin-top: 0.35rem; width: 232px; padding: 0.45rem; border-radius: 8px; background: var(--wb-panel); color: var(--wb-text); border: 1px solid var(--wb-line); box-shadow: 0 12px 32px rgba(0, 0, 0, 0.25); display: flex; flex-direction: column; gap: 0.35rem; pointer-events: none; }
 .wb-card-hover-img { width: 100%; height: auto; border-radius: 6px; display: block; }
 .wb-card-hover-fallback { padding: 0.6rem; font-size: 0.8rem; display: flex; flex-direction: column; gap: 0.25rem; }
