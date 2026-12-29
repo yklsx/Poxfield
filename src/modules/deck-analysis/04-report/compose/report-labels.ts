@@ -267,6 +267,98 @@ export function formatFamilyLabel(family: string): string {
   }
 }
 
+/**
+ * Format a granular S-21@7.0.0 sub-event label for player-facing reports and UI hubs,
+ * falling back cleanly to `formatFamilyLabel(family)` for generic or legacy events.
+ */
+export function formatMechanismEventLabel(family: string, event?: string | null): string {
+  const raw = (event ?? "").trim();
+  if (!raw) return formatFamilyLabel(family);
+  const primary = raw.split(",")[0]?.trim() ?? raw;
+
+  switch (primary) {
+    case "topdeck:filter-for-cast-permission":
+      return "Top-Deck Cast Setup";
+    case "topdeck:miracle-setup":
+      return "Miracle Top-Deck Setup";
+    case "topdeck:mv-setup":
+    case "topdeck:mv-payoff":
+      return "High-MV Top-Deck Payoff";
+    case "topdeck:scry-trigger":
+      return "Scry Payoff";
+    case "topdeck:surveil-trigger":
+      return "Surveil Payoff";
+    case "topdeck:flash":
+      return "Flash Tempo Unlock";
+    case "opponent:forced-draw":
+      return "Opponent Draw Payoff";
+    case "opponent:forced-search":
+      return "Opponent Search Punisher";
+    case "opponent:forced-discard":
+      return "Opponent Discard Payoff";
+    case "cast-from:exile":
+      return "Cast-from-Exile Trigger";
+    case "cast-from:graveyard":
+      return "Cast-from-Graveyard Trigger";
+    case "cast-from:library":
+      return "Cast-from-Library Trigger";
+    case "ltb:blink":
+      return "Blink / Leaves-Battlefield";
+    case "ltb:self-bounce":
+    case "ltb:return-cost":
+      return "Self-Bounce / LTB Engine";
+    case "life-lost:pay-or-lose":
+      return "Life-Loss Payoff";
+    case "discard:cycling":
+    case "cycled:trigger":
+      return "Cycling / Discard Payoff";
+    case "lord:token-buff":
+      return "Token Lord Buff";
+    case "lord:creature-buff":
+      return "Tribal / Keyword Lord";
+    case "damage-x":
+      return "Damage Multiplier";
+    case "mana-x":
+      return "Mana Multiplier";
+    case "trigger-x:attacks":
+      return "Attack Trigger Doubler";
+    case "trigger-x:dies":
+      return "Death Trigger Doubler";
+    case "trigger-x:spell-cast":
+      return "Cast Trigger Doubler";
+    case "trigger-x:etb":
+      return "ETB Trigger Doubler";
+    case "counter:lore":
+      return "Saga / Lore Counter Engine";
+    case "counter:loyalty":
+      return "Loyalty Counter Synergy";
+    case "untap-lock":
+      return "Symmetric Untap Lock";
+    case "gy-exile-cost":
+      return "Competing Graveyard Exile Costs";
+  }
+
+  if (primary.startsWith("discard:")) return "Discard Payoff";
+  if (primary.startsWith("counter:proliferate-")) return "Proliferate Counter Engine";
+  if (primary.startsWith("counter:")) {
+    const kind = primary.slice("counter:".length);
+    if (kind === "m1m1") return "-1/-1 Counter Synergy";
+    if (kind === "p1p1") return "+1/+1 Counter Synergy";
+    const titled = kind.charAt(0).toUpperCase() + kind.slice(1);
+    return `${titled} Counter Synergy`;
+  }
+  if (primary.startsWith("gy:")) {
+    if (primary.endsWith("-feeds-gy-exile-cost")) return "Graveyard Fuel (Exile Cost)";
+    if (primary.endsWith("-feeds-gy-cast-permission")) return "Graveyard Fuel (Cast Permission)";
+    if (primary.startsWith("gy:surveil-")) return "Surveil → Graveyard Supply";
+    if (primary.startsWith("gy:mill-")) return "Mill → Graveyard Supply";
+    if (primary.startsWith("gy:entomb-")) return "Graveyard Tutor Supply";
+    return "Graveyard Supply";
+  }
+
+  return formatFamilyLabel(family);
+}
+
 export function formatFeasibilityStatusLabel(status: string): string {
   switch (status) {
     case "feasible":

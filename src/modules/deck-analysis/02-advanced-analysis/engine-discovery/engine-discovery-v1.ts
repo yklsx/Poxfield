@@ -10,7 +10,7 @@ import type { mechanismsV2Schema } from "../synergies/mechanism-engine-v2";
 import type { d13RetrievalV3ResultSchema } from "../combos/combo-v2";
 
 export const S25_ENGINE_DISCOVERY_V1_VERSION = "1.0.0" as const;
-export const S25_PROMPT_VERSION = "s25-engine-discovery-v1@1.0.0" as const;
+export const S25_PROMPT_VERSION = "s25-engine-discovery-v1@1.1.0" as const;
 export const S25_RULE_REFERENCE_VERSION = "ComprehensiveRulesRef@2026-09-25" as const;
 
 export const S25_ENGINE_DISCOVERY_V1_SEMANTIC_MANIFEST: NodeManifest = {
@@ -285,7 +285,7 @@ export type S25Provenance = z.infer<typeof s25ProvenanceSchema>;
 export const s25BindingRecordSchema = z.strictObject({
   schemaVersion: z.literal("S25BindingRecord@1"),
   requestHash: sha256Schema,
-  promptVersion: z.literal(S25_PROMPT_VERSION),
+  promptVersion: z.enum(["s25-engine-discovery-v1@1.0.0", S25_PROMPT_VERSION]),
   ruleReferenceVersion: z.literal(S25_RULE_REFERENCE_VERSION),
   rawResponseSha256: sha256Schema,
   boundAt: z.string().datetime({ offset: true }),
@@ -689,8 +689,11 @@ export function computeS25AnomalySignals(
       (commanderIds.has(r.from.oracleId) || commanderIds.has(r.to.oracleId)),
   ).length;
   const commanderShare = totalS21Synergies > 0 ? commanderS21Edges / totalS21Synergies : 0;
+  const commanderInTopAnchors = (mechanisms.anchors ?? [])
+    .slice(0, 5)
+    .some((a) => commanderIds.has(a.oracleId));
 
-  if (commanderS21Edges <= 6 || commanderShare < 0.1) {
+  if (commanderS21Edges <= 6 || (commanderShare < 0.1 && !commanderInTopAnchors)) {
     signals.push(
       s25AnomalySignalSchema.parse({
         schemaVersion: "S25AnomalySignal@1",
@@ -792,6 +795,7 @@ export const S25_SYSTEM_PROMPT = [
   "- For `combo-prerequisite-correction`, target an exact `routeId` from `knownComboRoutes`, explain the missing enabler/outlet/rule condition, and specify `prerequisiteCorrection`.",
   '- IMPORTANT FOR REACHABILITY (`slotGroups`): Whenever an engine works with interchangeable functional pools (e.g., Commander + ANY 1 deathtouch enabler + ANY 1 untapper, or 1 core piece + ANY 1 equip-cost reducer), ALWAYS emit `slotGroups` separating mandatory singletons (`mode: "all"`) from interchangeable card pools (`mode: "any-one"`, `requiredDistinctCards: 1`) so D-14 computes true AND-of-ORs probability instead of assuming all listed member cards must be drawn simultaneously.',
   '- CONCISENESS & JSON BUDGET: Focus on the 1 to 3 highest-impact genuinely distinct engines or combo prerequisite corrections (or `[]` if none; do NOT pad to 6). Keep reasoning concise and emit compact single-line JSON (no pretty indentation). Keep every prose field brief (1–2 short sentences, 2–4 causalSteps, 2–4 interruptionPoints, 1 short verbatim excerpt per card, brief mana text like "{R}{W}{B} + {2}"). Escape any double quotes inside JSON strings properly.',
+  "- S-21@7.0.0 COVERAGE: `s21Summary.topAnchors` and `s21Summary.topEquivalenceGroups` already reflect deterministic ForgeCardIR detection (including top-deck/scry/miracle, opponent-action, static lords, damage/mana/trigger multipliers, counter types, discard/cycling, and LTB/blink). Do NOT waste package slots duplicating pairwise synergies already captured there; prioritize multi-card non-obvious engines, `unmappedCardHints`, and S-23 combo prerequisite corrections.",
   '- REQUIRED SCHEMA FIELDS: Every package MUST populate every required field from S25ModelDraft with zero omissions — in particular, `outlet` MUST ALWAYS include boolean `requiresSeparateWinOutlet` (`false` only when `outlet.kind` is `"game-end"`, and `true` for `"board-control"`, `"sustained-restriction"`, `"repeatable-resource"`, and `"finite-benefit"` engines).',
   "Return strict compact JSON matching S25ModelDraft (no markdown fences, no extra keys).",
 ].join("\n");
@@ -934,6 +938,13 @@ export type S25EngineDiscoveryRequestBundle = {
       totalAntiSynergyRelations: number;
       totalChains: number;
       commanderS21EdgeCount: number;
+      topAnchors: Array<{
+        cardRef: string;
+        anchorRole: "payoff-hub" | "engine-multiplier" | "hybrid-anchor";
+        activeEdgeCount: number;
+        weightedSupportCopies: number;
+        topFamilies: string[];
+      }>;
       topEquivalenceGroups: Array<{
         family: string;
         polarity: string;
@@ -1169,27 +1180,103 @@ export function buildS25DiscoveryRequest(
       summary: sig.summary,
       relatedCardRefs: sig.relatedOracleIds.map(requireRef),
     })),
-    s21Summary: {
-      totalSynergyRelations: mechanisms.relations.filter((r) => r.polarity === "synergy").length,
-      totalAntiSynergyRelations: mechanisms.relations.filter((r) => r.polarity === "anti-synergy")
-        .length,
-      totalChains: mechanisms.chains.length,
-      commanderS21EdgeCount,
-      topEquivalenceGroups: [...mechanisms.equivalenceGroups]
-        .sort(
-          (a, b) =>
-            b.relationCount - a.relationCount || a.equivalenceKey.localeCompare(b.equivalenceKey),
-        )
-        .slice(0, 20)
-        .map((g) => ({
+    s21Summary: (() => {
+      const topAnchors = (mechanisms.anchors ?? []).slice(0, 10).map((a) => ({
+        cardRef: requireRef(a.oracleId),
+        anchorRole: a.anchorRole,
+        activeEdgeCount: a.activeEdgeCount,
+        weightedSupportCopies: a.weightedSupportCopies,
+        topFamilies: [...a.topFamilies],
+      }));
+      const anchorOracleSet = new Set((mechanisms.anchors ?? []).slice(0, 10).map((a) => a.oracleId));
+      const FODDER_FAMILIES = new Set(["payment-support", "count-support"]);
+
+      // Merge sub-event equivalenceGroups sharing (family, polarity, to.oracleId) so fine-grained events
+      // never crowd out other hubs, then diversify across families (max 4 per family in pass 1).
+      const mergedByFamTarget = new Map<
+        string,
+        {
+          family: string;
+          polarity: string;
+          targetOracleId: string;
+          targetCardRef: string;
+          events: string[];
+          relationCount: number;
+          memberOracleIds: Set<string>;
+          isAnchor: boolean;
+          isFodder: boolean;
+        }
+      >();
+      for (const g of mechanisms.equivalenceGroups) {
+        const key = `${g.family}|${g.polarity}|${g.to.oracleId}`;
+        const existing = mergedByFamTarget.get(key);
+        if (existing) {
+          existing.relationCount += g.relationCount;
+          if (!existing.events.includes(g.event)) existing.events.push(g.event);
+          for (const id of g.memberOracleIds) existing.memberOracleIds.add(id);
+        } else {
+          mergedByFamTarget.set(key, {
+            family: g.family,
+            polarity: g.polarity,
+            targetOracleId: g.to.oracleId,
+            targetCardRef: requireRef(g.to.oracleId),
+            events: [g.event],
+            relationCount: g.relationCount,
+            memberOracleIds: new Set(g.memberOracleIds),
+            isAnchor: anchorOracleSet.has(g.to.oracleId),
+            isFodder: FODDER_FAMILIES.has(g.family),
+          });
+        }
+      }
+      const rankedMerged = [...mergedByFamTarget.values()].sort((a, b) => {
+        const aNonFodder = Number(!a.isFodder || a.isAnchor);
+        const bNonFodder = Number(!b.isFodder || b.isAnchor);
+        if (aNonFodder !== bNonFodder) return bNonFodder - aNonFodder;
+        if (a.isAnchor !== b.isAnchor) return Number(b.isAnchor) - Number(a.isAnchor);
+        if (b.relationCount !== a.relationCount) return b.relationCount - a.relationCount;
+        return (
+          a.family.localeCompare(b.family) || a.targetCardRef.localeCompare(b.targetCardRef)
+        );
+      });
+      const selected: typeof rankedMerged = [];
+      const selectedKeys = new Set<string>();
+      const perFamilyCount = new Map<string, number>();
+      const MAX_PER_FAMILY_PASS1 = 4;
+      for (const item of rankedMerged) {
+        if (selected.length >= 20) break;
+        const used = perFamilyCount.get(item.family) ?? 0;
+        if (used >= MAX_PER_FAMILY_PASS1) continue;
+        perFamilyCount.set(item.family, used + 1);
+        selected.push(item);
+        selectedKeys.add(`${item.family}|${item.polarity}|${item.targetOracleId}`);
+      }
+      if (selected.length < 20) {
+        for (const item of rankedMerged) {
+          if (selected.length >= 20) break;
+          const k = `${item.family}|${item.polarity}|${item.targetOracleId}`;
+          if (selectedKeys.has(k)) continue;
+          selected.push(item);
+          selectedKeys.add(k);
+        }
+      }
+
+      return {
+        totalSynergyRelations: mechanisms.relations.filter((r) => r.polarity === "synergy").length,
+        totalAntiSynergyRelations: mechanisms.relations.filter((r) => r.polarity === "anti-synergy")
+          .length,
+        totalChains: mechanisms.chains.length,
+        commanderS21EdgeCount,
+        topAnchors,
+        topEquivalenceGroups: selected.map((g) => ({
           family: g.family,
           polarity: g.polarity,
-          targetCardRef: requireRef(g.to.oracleId),
-          event: g.event,
+          targetCardRef: g.targetCardRef,
+          event: [...g.events].sort().slice(0, 3).join(", "),
           relationCount: g.relationCount,
-          memberCardRefs: g.memberOracleIds.slice(0, 12).map(requireRef),
+          memberCardRefs: [...g.memberOracleIds].sort().slice(0, 12).map(requireRef),
         })),
-    },
+      };
+    })(),
     s23KnownComboRoutes,
     cards,
     rules: {

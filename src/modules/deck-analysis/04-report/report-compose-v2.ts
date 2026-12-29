@@ -426,40 +426,93 @@ export function composePlayerReportV2(params: {
     (a, b) => b.relationCount - a.relationCount || a.family.localeCompare(b.family),
   );
 
-  // Enrich top deduplicated active synergy themes (1 primary row per hub card, skipping 100%-combo-absorbed groups),
+  // Enrich top deduplicated active synergy themes (1 primary row per hub card, merging same-(family, target)
+  // sub-event groups from S-21@7.0.0 so activeSupportCount & sampleMembers reflect full hub support),
   // strictly excluding self-references from sampleMembers and prioritizing nonland/distinctive partners.
   const eqGroupByKey = new Map(
     advanced.mechanisms.equivalenceGroups.map((g) => [g.equivalenceKey, g]),
   );
   const factByOracle = new Map(basic.cardFacts.map((f) => [f.oracleId, f]));
-  const seenHubOracles = new Set<string>();
-  const activeSynergyGroupCredits = internal.featureVector.attribution.synergyGroupCredits.filter(
-    (credit) => {
-      if (credit.activeRelations <= 0) return false;
-      if (seenHubOracles.has(credit.targetOracleId)) return false;
-      seenHubOracles.add(credit.targetOracleId);
-      return true;
-    },
-  );
-  const memberFreq = new Map<string, number>();
-  for (const credit of activeSynergyGroupCredits.slice(0, policy.maxSynergyThemesInReport)) {
+
+  type MergedHubCredit = {
+    primaryEquivalenceKey: string;
+    family: (typeof internal.featureVector.attribution.synergyGroupCredits)[number]["family"];
+    targetOracleId: string;
+    primaryEvent: string;
+    primarySubEventCount: number;
+    activeRelations: number;
+    absorbedRelations: number;
+    totalCredit: number;
+    memberOracleIds: Set<string>;
+  };
+  const mergedByFamTarget = new Map<string, MergedHubCredit>();
+  for (const credit of internal.featureVector.attribution.synergyGroupCredits) {
+    if (credit.activeRelations <= 0) continue;
     const rawGroup = eqGroupByKey.get(credit.equivalenceKey);
-    if (!rawGroup) continue;
-    for (const id of rawGroup.memberOracleIds) {
-      if (id === credit.targetOracleId) continue;
+    const key = `${credit.family}|${credit.targetOracleId}`;
+    const existing = mergedByFamTarget.get(key);
+    const groupEvent = rawGroup?.event ?? "mechanism-support";
+    if (existing) {
+      existing.activeRelations += credit.activeRelations;
+      existing.absorbedRelations += credit.absorbedRelations;
+      existing.totalCredit += credit.reliabilityWeightedCredit;
+      if (credit.activeRelations > existing.primarySubEventCount) {
+        existing.primarySubEventCount = credit.activeRelations;
+        existing.primaryEvent = groupEvent;
+      }
+      if (rawGroup) {
+        for (const id of rawGroup.memberOracleIds) {
+          if (id !== credit.targetOracleId) existing.memberOracleIds.add(id);
+        }
+      }
+    } else {
+      const members = new Set<string>();
+      if (rawGroup) {
+        for (const id of rawGroup.memberOracleIds) {
+          if (id !== credit.targetOracleId) members.add(id);
+        }
+      }
+      mergedByFamTarget.set(key, {
+        primaryEquivalenceKey: credit.equivalenceKey,
+        family: credit.family,
+        targetOracleId: credit.targetOracleId,
+        primaryEvent: groupEvent,
+        primarySubEventCount: credit.activeRelations,
+        activeRelations: credit.activeRelations,
+        absorbedRelations: credit.absorbedRelations,
+        totalCredit: credit.reliabilityWeightedCredit,
+        memberOracleIds: members,
+      });
+    }
+  }
+
+  const seenHubOracles = new Set<string>();
+  const activeSynergyHubs = [...mergedByFamTarget.values()]
+    .sort(
+      (a, b) =>
+        b.totalCredit - a.totalCredit ||
+        b.activeRelations - a.activeRelations ||
+        a.primaryEquivalenceKey.localeCompare(b.primaryEquivalenceKey),
+    )
+    .filter((hub) => {
+      if (seenHubOracles.has(hub.targetOracleId)) return false;
+      seenHubOracles.add(hub.targetOracleId);
+      return true;
+    });
+
+  const memberFreq = new Map<string, number>();
+  for (const hub of activeSynergyHubs.slice(0, policy.maxSynergyThemesInReport)) {
+    for (const id of hub.memberOracleIds) {
       memberFreq.set(id, (memberFreq.get(id) ?? 0) + 1);
     }
   }
-  const synergyThemes: ReportSynergyTheme[] = activeSynergyGroupCredits
+  const synergyThemes: ReportSynergyTheme[] = activeSynergyHubs
     .slice(0, policy.maxSynergyThemesInReport)
-    .map((credit) => {
-      const rawGroup = eqGroupByKey.get(credit.equivalenceKey);
-      const partnerIds = rawGroup
-        ? rawGroup.memberOracleIds.filter((id) => id !== credit.targetOracleId)
-        : [];
+    .map((hub) => {
+      const partnerIds = [...hub.memberOracleIds];
       const rawMembers =
         partnerIds.length > 0
-          ? resolveMany(partnerIds, `synergy-theme:${credit.equivalenceKey}`)
+          ? resolveMany(partnerIds, `synergy-theme:${hub.primaryEquivalenceKey}`)
           : [];
       const sortedMembers = [...rawMembers].sort((a, b) => {
         const fa = factByOracle.get(a.oracleId);
@@ -473,11 +526,11 @@ export function composePlayerReportV2(params: {
         return a.name.localeCompare(b.name);
       });
       return reportSynergyThemeSchema.parse({
-        family: credit.family,
-        target: resolve(credit.targetOracleId, `synergy-target:${credit.equivalenceKey}`),
-        event: rawGroup?.event ?? "mechanism-support",
-        activeSupportCount: credit.activeRelations,
-        absorbedIntoComboCount: credit.absorbedRelations,
+        family: hub.family,
+        target: resolve(hub.targetOracleId, `synergy-target:${hub.primaryEquivalenceKey}`),
+        event: hub.primaryEvent,
+        activeSupportCount: hub.activeRelations,
+        absorbedIntoComboCount: hub.absorbedRelations,
         sampleMembers: sortedMembers.slice(0, policy.maxSampleMembersPerTheme),
       });
     });

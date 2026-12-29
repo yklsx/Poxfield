@@ -1391,7 +1391,7 @@ export function aggregateDeckFeaturesV2(
   const curveSynergyFactor = 0.65 + 0.35 * clamp01((4.5 - averageNonlandManaValue) / 2.3);
   const deduplicatedSynergyDensity = hasScoredSynergies
     ? clamp01(
-        (0.55 * (1 - Math.exp(-attribution.totals.netSynergyScore / 32)) +
+        (0.55 * (1 - Math.exp(-attribution.totals.netSynergyScore / 26)) +
           0.3 * synergyCoreStrength +
           0.15 * synergyParticipationRatio) *
           (0.75 + 0.25 * clamp01((4.5 - averageNonlandManaValue) / 2.3)),

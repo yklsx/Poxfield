@@ -329,6 +329,14 @@ export function computeContributionAttribution(
   const synergyGroupCredits: ContributionAttribution["synergyGroupCredits"] = [];
   const antiSynergyDeductions: ContributionAttribution["antiSynergyDeductions"] = [];
 
+  type PreparedSynergyGroup = {
+    group: (typeof advanced.mechanisms.equivalenceGroups)[number];
+    activeRels: Array<(typeof advanced.mechanisms.relations)[number]>;
+    roleOwnedCount: number;
+    absorbedCount: number;
+    saturatedMemberWeight: number;
+  };
+  const preparedSynergyGroups: PreparedSynergyGroup[] = [];
   for (const group of advanced.mechanisms.equivalenceGroups) {
     if (group.polarity !== "synergy") continue;
     const activeRels = group.relationIds
@@ -343,33 +351,116 @@ export function computeContributionAttribution(
     const absorbedCount = group.relationCount - activeRels.length - roleOwnedCount;
     const activeMembers = new Set(activeRels.map((r) => r.from.oracleId));
     const saturatedMemberWeight = activeMembers.size > 0 ? Math.log2(1 + activeMembers.size) : 0;
+    preparedSynergyGroups.push({
+      group,
+      activeRels,
+      roleOwnedCount,
+      absorbedCount,
+      saturatedMemberWeight,
+    });
+  }
 
-    let groupCredit = 0;
-    if (activeRels.length > 0) {
-      if (hasScoredSynergies) {
-        const sortedScores = activeRels
-          .map((rel) => rel.candidateScore ?? 0.25 * policy.reliabilityWeights[rel.reliabilityTier])
-          .sort((a, b) => b - a);
-        groupCredit = harmonicPowerSum(sortedScores, 0.75);
-      } else {
-        const meanReliability =
-          activeRels.reduce((sum, rel) => sum + policy.reliabilityWeights[rel.reliabilityTier], 0) /
-          activeRels.length;
-        groupCredit = saturatedMemberWeight * meanReliability;
+  if (hasScoredSynergies) {
+    // Stage R-40 convergence for S-21@7.0.0:
+    // 1) Fold sub-event equivalenceGroups sharing `(family, targetOracleId)` into a single joint harmonic
+    //    decay rank `j = 1, 2, ...` so splitting fine-grained events (`gy:surveil`, `gy:mill`, etc.)
+    //    never resets decay back to `j = 1`.
+    // 2) Apply gentle within-family cross-hub diminishing returns (`1 / rank^0.25`) so redundant
+    //    same-family hubs (e.g., 20 GY targets or 25 Sliver lords) saturate smoothly without crowding
+    //    out multi-axis engines, while preserving 1:1 `equivalenceKey` alignment and exact credit sum.
+    const FAMILY_HUB_HARMONIC_EXPONENT = 0.25;
+    const rawGroupCredits = new Array<number>(preparedSynergyGroups.length).fill(0);
+    const edgesByFamTarget = new Map<
+      string,
+      Array<{ groupIdx: number; relationId: string; score: number }>
+    >();
+
+    preparedSynergyGroups.forEach((prep, groupIdx) => {
+      if (prep.activeRels.length === 0) return;
+      const ftKey = `${prep.group.family}|${prep.group.to.oracleId}`;
+      let list = edgesByFamTarget.get(ftKey);
+      if (!list) {
+        list = [];
+        edgesByFamTarget.set(ftKey, list);
       }
+      for (const rel of prep.activeRels) {
+        list.push({
+          groupIdx,
+          relationId: rel.relationId,
+          score: rel.candidateScore ?? 0.25 * policy.reliabilityWeights[rel.reliabilityTier],
+        });
+      }
+    });
+
+    const hubsByFamily = new Map<string, Array<{ ftKey: string; targetOracleId: string; rawCredit: number }>>();
+    for (const [ftKey, entries] of edgesByFamTarget) {
+      entries.sort((a, b) => b.score - a.score || a.relationId.localeCompare(b.relationId));
+      let hubRaw = 0;
+      for (let i = 0; i < entries.length; i += 1) {
+        const contrib = entries[i].score / Math.pow(i + 1, 0.75);
+        rawGroupCredits[entries[i].groupIdx] += contrib;
+        hubRaw += contrib;
+      }
+      const sep = ftKey.indexOf("|");
+      const family = ftKey.slice(0, sep);
+      const targetOracleId = ftKey.slice(sep + 1);
+      let famHubs = hubsByFamily.get(family);
+      if (!famHubs) {
+        famHubs = [];
+        hubsByFamily.set(family, famHubs);
+      }
+      famHubs.push({ ftKey, targetOracleId, rawCredit: hubRaw });
     }
 
-    synergyGroupCredits.push({
-      equivalenceKey: group.equivalenceKey,
-      family: group.family,
-      targetOracleId: group.to.oracleId,
-      totalRelations: group.relationCount,
-      activeRelations: activeRels.length,
-      absorbedRelations: absorbedCount,
-      ...(roleOwners ? { roleOwnedRelations: roleOwnedCount } : {}),
-      saturatedMemberWeight: round4(saturatedMemberWeight),
-      reliabilityWeightedCredit: round4(groupCredit),
+    const hubScaleByFtKey = new Map<string, number>();
+    for (const famHubs of hubsByFamily.values()) {
+      famHubs.sort(
+        (a, b) => b.rawCredit - a.rawCredit || a.targetOracleId.localeCompare(b.targetOracleId),
+      );
+      famHubs.forEach((hub, rank) => {
+        hubScaleByFtKey.set(hub.ftKey, 1 / Math.pow(rank + 1, FAMILY_HUB_HARMONIC_EXPONENT));
+      });
+    }
+
+    preparedSynergyGroups.forEach((prep, groupIdx) => {
+      const ftKey = `${prep.group.family}|${prep.group.to.oracleId}`;
+      const scale = hubScaleByFtKey.get(ftKey) ?? 1;
+      const groupCredit = rawGroupCredits[groupIdx] * scale;
+      synergyGroupCredits.push({
+        equivalenceKey: prep.group.equivalenceKey,
+        family: prep.group.family,
+        targetOracleId: prep.group.to.oracleId,
+        totalRelations: prep.group.relationCount,
+        activeRelations: prep.activeRels.length,
+        absorbedRelations: prep.absorbedCount,
+        ...(roleOwners ? { roleOwnedRelations: prep.roleOwnedCount } : {}),
+        saturatedMemberWeight: round4(prep.saturatedMemberWeight),
+        reliabilityWeightedCredit: round4(groupCredit),
+      });
     });
+  } else {
+    for (const prep of preparedSynergyGroups) {
+      let groupCredit = 0;
+      if (prep.activeRels.length > 0) {
+        const meanReliability =
+          prep.activeRels.reduce(
+            (sum, rel) => sum + policy.reliabilityWeights[rel.reliabilityTier],
+            0,
+          ) / prep.activeRels.length;
+        groupCredit = prep.saturatedMemberWeight * meanReliability;
+      }
+      synergyGroupCredits.push({
+        equivalenceKey: prep.group.equivalenceKey,
+        family: prep.group.family,
+        targetOracleId: prep.group.to.oracleId,
+        totalRelations: prep.group.relationCount,
+        activeRelations: prep.activeRels.length,
+        absorbedRelations: prep.absorbedCount,
+        ...(roleOwners ? { roleOwnedRelations: prep.roleOwnedCount } : {}),
+        saturatedMemberWeight: round4(prep.saturatedMemberWeight),
+        reliabilityWeightedCredit: round4(groupCredit),
+      });
+    }
   }
 
   // Source-centered saturation for anti-synergies, respecting A-32 final verdicts

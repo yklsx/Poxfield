@@ -10,9 +10,11 @@ import {
 } from "@/lib/workflow/engine";
 import {
   S25_ENGINE_DISCOVERY_V1_VERSION,
+  S25_PROMPT_VERSION,
   bindS25DraftToDiscoveryResult,
   buildS25DiscoveryRequest,
   executeS25WithModelProvider,
+  s25BindingRecordSchema,
   verifyS25DiscoveryResultIntegrity,
   type S25ModelDraft,
 } from "../../02-advanced-analysis/engine-discovery/engine-discovery-v1";
@@ -1281,5 +1283,82 @@ describe("Phase 2: S-25 Engine Discovery, A-31 Batched Audit, A-32 Closure, and 
     expect(late2Card.hits.some((h) => h.rule === "two-card-combo" && h.minimumBracket === 4)).toBe(
       true,
     );
+  });
+
+  it("S-25@1.1.0 injects topAnchors with zero numeric scores, merges/diversifies topEquivalenceGroups across families, and parses historical 1.0.0 binding records", () => {
+    const { basic, advanced } = createModule3Fixture();
+    const cmdId = basic.snapshot.commanders[0].oracleId;
+    const mainIds = basic.snapshot.mainboard.map((c) => c.oracleId);
+    const makeEq = (
+      family: (typeof advanced.mechanisms.equivalenceGroups)[number]["family"],
+      targetId: string,
+      event: string,
+      members: string[],
+      idx: number,
+    ) => ({
+      equivalenceKey: idx.toString(16).padStart(64, "0"),
+      family,
+      polarity: "synergy" as const,
+      to: { oracleId: targetId, definitionId: null, pointer: "/faces/0/typeLine" },
+      event,
+      relationCount: members.length,
+      memberOracleIds: members,
+      relationIds: members.map((_, mIdx) => `mechanism-edge-v2:${(idx * 100 + mIdx).toString(16).padStart(64, "0")}`),
+    });
+
+    const syntheticEqGroups = [
+      ...Array.from({ length: 8 }, (_, i) =>
+        makeEq("payment-support", mainIds[i], "sacrifice-payment", mainIds.slice(10, 22), i + 1),
+      ),
+      makeEq("zone-supply", cmdId, "gy:surveil-supplies-graveyard", mainIds.slice(0, 6), 20),
+      makeEq("zone-supply", cmdId, "gy:mill-supplies-graveyard", mainIds.slice(6, 9), 21),
+      makeEq("flash-or-topdeck-synergy", mainIds[8], "topdeck:mv-payoff", mainIds.slice(0, 3), 22),
+      makeEq("multiplier-synergy", mainIds[9], "damage-x", mainIds.slice(0, 2), 23),
+    ];
+
+    const mechanismsWithAnchors = {
+      ...advanced.mechanisms,
+      equivalenceGroups: syntheticEqGroups,
+      anchors: [
+        {
+          oracleId: cmdId,
+          anchorRole: "payoff-hub" as const,
+          activeEdgeCount: 15,
+          weightedSupportCopies: 15,
+          topFamilies: ["zone-supply" as const, "flash-or-topdeck-synergy" as const],
+        },
+      ],
+    };
+
+    const req = buildS25DiscoveryRequest(basic, mechanismsWithAnchors, advanced.knownCombos);
+    expect(S25_PROMPT_VERSION).toBe("s25-engine-discovery-v1@1.1.0");
+    expect(req.promptPacket.s21Summary.topAnchors).toHaveLength(1);
+    expect(req.promptPacket.s21Summary.topAnchors[0].anchorRole).toBe("payoff-hub");
+    expect(JSON.stringify(req.promptPacket.s21Summary)).not.toMatch(/candidateScore|weightedTotal|cardScore/);
+
+    const mergedZone = req.promptPacket.s21Summary.topEquivalenceGroups.filter(
+      (g) => g.family === "zone-supply",
+    );
+    expect(mergedZone).toHaveLength(1);
+    expect(mergedZone[0].relationCount).toBe(9);
+    expect(mergedZone[0].event).toContain("gy:mill-supplies-graveyard");
+    expect(mergedZone[0].event).toContain("gy:surveil-supplies-graveyard");
+
+    const top3Fams = req.promptPacket.s21Summary.topEquivalenceGroups.slice(0, 3).map((g) => g.family);
+    expect(top3Fams).toContain("zone-supply");
+    expect(top3Fams).toContain("flash-or-topdeck-synergy");
+    expect(top3Fams).toContain("multiplier-synergy");
+
+    expect(
+      s25BindingRecordSchema.parse({
+        schemaVersion: "S25BindingRecord@1",
+        requestHash: "a".repeat(64),
+        promptVersion: "s25-engine-discovery-v1@1.0.0",
+        ruleReferenceVersion: "ComprehensiveRulesRef@2026-09-25",
+        rawResponseSha256: "b".repeat(64),
+        boundAt: "2026-12-22T00:00:00Z",
+        validationChecks: ["ok"],
+      }).promptVersion,
+    ).toBe("s25-engine-discovery-v1@1.0.0");
   });
 });

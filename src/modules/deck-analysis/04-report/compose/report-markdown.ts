@@ -12,6 +12,7 @@ import {
   formatGoalLabel,
   formatLeverCategoryLabel,
   formatMajorCategoryLabel,
+  formatMechanismEventLabel,
   formatOutletCategoryLabel,
   formatPrerequisiteBucketLabel,
   formatRoleLabel,
@@ -951,7 +952,7 @@ export function renderReportMarkdownV2(report: PlayerAnalysisReportV2): string {
     for (const theme of report.mechanismsAndCombos.synergyThemes) {
       const sample = theme.sampleMembers.map((m) => m.name).join(", ");
       lines.push(
-        `| **${theme.target.name}** | ${formatFamilyLabel(theme.family)} | ${theme.activeSupportCount} | ${theme.absorbedIntoComboCount} | ${sample || "-"} |`,
+        `| **${theme.target.name}** | ${formatMechanismEventLabel(theme.family, theme.event)} | ${theme.activeSupportCount} | ${theme.absorbedIntoComboCount} | ${sample || "-"} |`,
       );
     }
     lines.push("");

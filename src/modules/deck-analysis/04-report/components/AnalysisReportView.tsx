@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { PlayerAnalysisReportV2, ResolvedCardRef } from "../contracts";
+import { formatMechanismEventLabel } from "../compose/report-labels";
 
 export type AnalysisReportViewProps = {
   report: PlayerAnalysisReportV2;
@@ -725,7 +726,7 @@ export default function AnalysisReportView({
               >
                 <GroupTrigger
                   groupId={`synergy:${theme.target.oracleId}:${theme.family}`}
-                  label={`${theme.target.name} (${theme.family})`}
+                  label={`${theme.target.name} (${formatMechanismEventLabel(theme.family, theme.event)})`}
                   oracleIds={[theme.target.oracleId, ...theme.sampleMembers.map((m) => m.oracleId)]}
                   count={theme.activeSupportCount}
                   {...groupProps}

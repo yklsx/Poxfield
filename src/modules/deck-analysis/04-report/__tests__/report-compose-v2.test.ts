@@ -4,6 +4,7 @@ import {
   buildValidReviewPackage,
   createModule3Fixture,
 } from "../../03-review-and-evaluation/__tests__/test-fixtures";
+import { formatMechanismEventLabel } from "../compose/report-labels";
 import {
   REPORT_POLICY_V2,
   composePlayerReportV2,
@@ -239,5 +240,33 @@ describe("Module 4: P-51@2.0.0 PlayerAnalysisReportV2, Rule 0 brief, Bracket lev
     expect(report.mechanismsAndCombos.synergyThemes.every((t) => t.activeSupportCount > 0)).toBe(
       true,
     );
+  });
+
+  it("P-51/P-52 formats granular S-21@7.0.0 event labels cleanly and merges same-(family, target) sub-event groups", () => {
+    expect(formatMechanismEventLabel("multiplier-synergy", "damage-x")).toBe("Damage Multiplier");
+    expect(formatMechanismEventLabel("multiplier-synergy", "mana-x")).toBe("Mana Multiplier");
+    expect(formatMechanismEventLabel("token-to-payoff", "lord:creature-buff")).toBe(
+      "Tribal / Keyword Lord",
+    );
+    expect(formatMechanismEventLabel("draw-or-life-payoff", "discard:cycling")).toBe(
+      "Cycling / Discard Payoff",
+    );
+    expect(formatMechanismEventLabel("draw-or-life-payoff", "life-lost:pay-or-lose")).toBe(
+      "Life-Loss Payoff",
+    );
+    expect(formatMechanismEventLabel("flash-or-topdeck-synergy", "topdeck:miracle-setup")).toBe(
+      "Miracle Top-Deck Setup",
+    );
+    expect(formatMechanismEventLabel("zone-supply", "gy:surveil-supplies-graveyard")).toBe(
+      "Surveil → Graveyard Supply",
+    );
+    expect(formatMechanismEventLabel("counter-synergy", "counter:oil")).toBe("Oil Counter Synergy");
+    expect(formatMechanismEventLabel("stax-self-conflict", "untap-lock")).toBe(
+      "Symmetric Untap Lock",
+    );
+    expect(formatMechanismEventLabel("cast-trigger", "cast-from:exile")).toBe(
+      "Cast-from-Exile Trigger",
+    );
+    expect(formatMechanismEventLabel("cast-trigger", "spell-cast")).toBe("Cast Trigger");
   });
 });

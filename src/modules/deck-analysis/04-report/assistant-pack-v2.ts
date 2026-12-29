@@ -445,7 +445,8 @@ export function buildAssistantAnalysisPackV2(params: {
         }))
       : undefined;
 
-  // Full deduplicated synergy groups (all active non-combo-absorbed groups, machine-readable).
+  // Full deduplicated synergy groups (all active non-combo-absorbed groups, machine-readable,
+  // preserving 1:1 equivalenceKey & focused-vs-deck-wide specificity per sub-event group).
   const eqGroupByKey = new Map(
     advanced.mechanisms.equivalenceGroups.map((g) => [g.equivalenceKey, g]),
   );

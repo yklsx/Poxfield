@@ -1261,4 +1261,92 @@ describe("Module 3 V2 Node Optimizations (A1/A2-b, G1, Mana-Screw+M1, G2, G3+E1,
       ),
     ).toBe(false);
   });
+
+  it("R-40 S-21@7.0.0 convergence: prevents sub-event fragmentation inflation on (family, target) and applies within-family hub saturation", () => {
+    const { basic, advanced } = createModule3Fixture({ includeCombo: false });
+    const cmdId = basic.snapshot.commanders[0].oracleId;
+    const mainIds = basic.snapshot.mainboard.map((c) => c.oracleId);
+
+    const buildScoredMech = (splitEvents: boolean, hubCount: number) => {
+      const relations: typeof advanced.mechanisms.relations = [];
+      const equivalenceGroups: typeof advanced.mechanisms.equivalenceGroups = [];
+      let edgeSeq = 1;
+      for (let h = 0; h < hubCount; h += 1) {
+        const targetId = h === 0 ? cmdId : mainIds[h - 1];
+        const sources = mainIds.slice(10, 16); // 6 sources per hub
+        const groupsForHub = splitEvents
+          ? [
+              { event: "gy:surveil-supplies-graveyard", srcs: sources.slice(0, 2) },
+              { event: "gy:mill-supplies-graveyard", srcs: sources.slice(2, 4) },
+              { event: "gy:discard-supplies-graveyard", srcs: sources.slice(4, 6) },
+            ]
+          : [{ event: "gy:supplies-graveyard", srcs: sources }];
+
+        groupsForHub.forEach((grp, gIdx) => {
+          const eqKey = (h * 10 + gIdx + 1).toString(16).padStart(64, "0");
+          const relIds: string[] = [];
+          for (const srcId of grp.srcs) {
+            const relId = `mechanism-edge-v2:${(edgeSeq++).toString(16).padStart(64, "0")}`;
+            relIds.push(relId);
+            relations.push({
+              relationId: relId,
+              family: "zone-supply",
+              polarity: "synergy",
+              reliabilityTier: "unconditional",
+              from: { oracleId: srcId, definitionId: null, pointer: "/faces/0/typeLine" },
+              to: { oracleId: targetId, definitionId: null, pointer: "/faces/0/typeLine" },
+              objectOracleIds: [srcId, targetId],
+              conditions: ["gy supply"],
+              event: grp.event,
+              equivalenceKey: eqKey,
+              candidateScore: 0.4,
+            });
+          }
+          equivalenceGroups.push({
+            equivalenceKey: eqKey,
+            family: "zone-supply",
+            polarity: "synergy",
+            to: { oracleId: targetId, definitionId: null, pointer: "/faces/0/typeLine" },
+            event: grp.event,
+            relationCount: relIds.length,
+            memberOracleIds: grp.srcs,
+            relationIds: relIds,
+          });
+        });
+      }
+      return {
+        ...advanced.mechanisms,
+        scoringPolicyVersion: "SynergyBaseScorePolicy@1" as const,
+        relations,
+        equivalenceGroups,
+        chains: [],
+      };
+    };
+
+    const runAttr = (splitEvents: boolean, hubCount: number) => {
+      const adv = { ...advanced, mechanisms: buildScoredMech(splitEvents, hubCount) };
+      const validated = validateOnlineReviewV2(basic, adv, buildValidReviewPackage(basic, adv));
+      const ledger = buildFinalLedgerV2(adv, validated);
+      const feas = analyzeJointFeasibility(basic, adv, ledger, FEASIBILITY_POLICY_V1);
+      return aggregateDeckFeaturesV2(basic, adv, ledger, feas, ATTRIBUTION_POLICY_V1);
+    };
+
+    // 1. Splitting 6 edges on 1 hub across 3 sub-events MUST yield the exact same activeSynergyCredit
+    const unified1 = runAttr(false, 1);
+    const fragmented1 = runAttr(true, 1);
+    expect(fragmented1.attribution.synergyGroupCredits).toHaveLength(3);
+    expect(fragmented1.attribution.totals.activeSynergyCredit).toBeCloseTo(
+      unified1.attribution.totals.activeSynergyCredit,
+      3,
+    );
+
+    // 2. Scaling to 6 redundant hubs in the same family grows sub-linearly (1 / rank^0.25)
+    const unified6 = runAttr(false, 6);
+    expect(unified6.attribution.totals.activeSynergyCredit).toBeGreaterThan(
+      unified1.attribution.totals.activeSynergyCredit,
+    );
+    expect(unified6.attribution.totals.activeSynergyCredit).toBeLessThan(
+      unified1.attribution.totals.activeSynergyCredit * 5.0,
+    );
+  });
 });
