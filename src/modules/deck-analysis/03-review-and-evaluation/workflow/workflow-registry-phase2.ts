@@ -1,7 +1,4 @@
-import { assertWorkflowNumericRoleEvaluation } from "../../01-basic-analysis/roles/provisional-role-evaluation";
-import { type WorkflowNumericRoles } from "../roles/numeric-role-consumption";
 import { z } from "zod";
-import { createWorkflowContentHash as hash } from "@/lib/workflow/content-hash";
 import {
   NodeRegistry,
   bindNodeCacheDependencies,
@@ -23,7 +20,6 @@ import {
   buildFinalLedgerV3,
   executeA31BatchedWithModelProvider,
   type A31BatchBudget,
-  type A31BatchedReviewSubmission,
 } from "../audit/discovered-engine-audit";
 import {
   D14_DISCOVERED_ENGINE_VERSION,
@@ -53,11 +49,6 @@ import {
   playerIntentDeclarationSchema,
   powerEstimateV2Schema,
   reviewEvaluationHandoffSchema,
-  type Module3AlignedInput,
-  type Module3PolicyBundle,
-  type OnlineReviewPackageV2,
-  type PlayerIntentDeclaration,
-  type ReviewEvaluationHandoff,
 } from "../contracts";
 import {
   D14_FEASIBILITY_V1_MANIFEST,
@@ -89,9 +80,6 @@ export function createReviewWorkflowV45Registry(options?: {
   const roleAware = options?.roleAware ?? false;
   const basicSchema = roleAware ? basicAnalysisHandoffV9Schema : basicAnalysisHandoffV7Schema;
   const basicContract = roleAware ? "BasicAnalysisHandoff@9" : "BasicAnalysisHandoff@7";
-  const numericRoleSchema = z.custom<WorkflowNumericRoles>(
-    (v) => typeof v === "object" && v !== null && "workflowBindingHash" in v,
-  );
 
   const m3InputIn = z.strictObject({
     basic: basicSchema,
@@ -217,15 +205,13 @@ export function createReviewWorkflowV45Registry(options?: {
   const d14In = z.strictObject({
     alignedInput: module3AlignedInputV3Schema,
     finalLedger: finalLedgerV2Schema,
-    numericRoleEvaluation: numericRoleSchema.nullable(),
   });
   registry.register(
     defineDeterministicNode({
       manifest: {
         ...D14_FEASIBILITY_V1_MANIFEST,
         version: D14_DISCOVERED_ENGINE_VERSION,
-        inputSchema:
-          "Module3AlignedInput@3 + FinalLedgerV2@1 + WorkflowNumericRoleEvaluation@1|null",
+        inputSchema: "Module3AlignedInput@3 + FinalLedgerV2@1",
         cacheDependencies: bindNodeCacheDependencies({
           [DISCOVERED_ENGINE_FEASIBILITY_POLICY_V1.version]:
             DISCOVERED_ENGINE_FEASIBILITY_POLICY_V1,
@@ -236,19 +222,15 @@ export function createReviewWorkflowV45Registry(options?: {
       reads: {
         alignedInput: "Module3AlignedInput@3",
         finalLedger: "FinalLedgerV2@1",
-        numericRoleEvaluation: "WorkflowNumericRoleEvaluation@1|null",
       },
       writes: { jointFeasibility: "JointFeasibilityReport@1" },
       execute: (raw) => {
-        const { alignedInput, finalLedger, numericRoleEvaluation } = d14In.parse(raw);
-        if (numericRoleEvaluation)
-          assertWorkflowNumericRoleEvaluation(alignedInput.basic, numericRoleEvaluation);
+        const { alignedInput, finalLedger } = d14In.parse(raw);
         const baseFeasibility = analyzeJointFeasibility(
           alignedInput.basic,
           alignedInput.advanced,
           finalLedger,
           alignedInput.policies.feasibility,
-          numericRoleEvaluation ?? undefined,
         );
         return {
           jointFeasibility: evaluateDiscoveredEnginesInD14({
@@ -265,15 +247,13 @@ export function createReviewWorkflowV45Registry(options?: {
     alignedInput: module3AlignedInputV3Schema,
     finalLedger: finalLedgerV2Schema,
     jointFeasibility: jointFeasibilityReportSchema,
-    numericRoleEvaluation: numericRoleSchema.nullable(),
   });
   registry.register(
     defineDeterministicNode({
       manifest: {
         ...R40_FEATURE_V2_MANIFEST,
         version: R40_DISCOVERED_ENGINE_VERSION,
-        inputSchema:
-          "Module3AlignedInput@3 + FinalLedgerV2@1 + JointFeasibilityReport@1 + WorkflowNumericRoleEvaluation@1|null",
+        inputSchema: "Module3AlignedInput@3 + FinalLedgerV2@1 + JointFeasibilityReport@1",
         cacheDependencies: bindNodeCacheDependencies({
           [DISCOVERED_ENGINE_CONTRIBUTION_POLICY_V1.version]:
             DISCOVERED_ENGINE_CONTRIBUTION_POLICY_V1,
@@ -285,21 +265,16 @@ export function createReviewWorkflowV45Registry(options?: {
         alignedInput: "Module3AlignedInput@3",
         finalLedger: "FinalLedgerV2@1",
         jointFeasibility: "JointFeasibilityReport@1",
-        numericRoleEvaluation: "WorkflowNumericRoleEvaluation@1|null",
       },
       writes: { featureVector: "DeckFeatureVector@2" },
       execute: (raw) => {
-        const { alignedInput, finalLedger, jointFeasibility, numericRoleEvaluation } =
-          r40In.parse(raw);
-        if (numericRoleEvaluation)
-          assertWorkflowNumericRoleEvaluation(alignedInput.basic, numericRoleEvaluation);
+        const { alignedInput, finalLedger, jointFeasibility } = r40In.parse(raw);
         const baseFeatureVector = aggregateDeckFeaturesV2(
           alignedInput.basic,
           alignedInput.advanced,
           finalLedger,
           jointFeasibility,
           alignedInput.policies.attribution,
-          numericRoleEvaluation ? { numericRoleEvaluation } : undefined,
         );
         return {
           featureVector: applyDiscoveredEngineAttributionInR40({
@@ -375,7 +350,6 @@ export function createReviewWorkflowV45Registry(options?: {
           alignedInput.policies.bracketSnapshot,
           alignedInput.playerIntent,
           featureVector,
-          false,
         );
         return {
           bracketAssessment: applyPrerequisiteCorrectionsInR42({

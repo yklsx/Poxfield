@@ -1,8 +1,4 @@
-import benefitFixture from "../__fixtures__/benefit-consumption-fixture.json";
 import { classifyFinalDeckArchetype } from "../audit/archetype-finalization";
-import { summarizeRoleEffectiveness } from "../roles/role-effectiveness";
-import { buildRoleEvidence } from "../../01-basic-analysis/roles/role-evidence";
-import roleCostFixture from "../../01-basic-analysis/__fixtures__/role-cost-fixture.json";
 import { describe, expect, it } from "vitest";
 import { COMMANDER_BRACKET_POLICY_SNAPSHOT } from "@/lib/workflow/phase5-policy";
 import {
@@ -1219,102 +1215,6 @@ describe("role effectiveness player projection", () => {
     expect(() => assertPlayerSafeProjection({ cards: [{ analysis: { [key]: 0 } }] })).toThrow(
       /privacy boundary violation/i,
     );
-  });
-});
-
-describe("module-three role units", () => {
-  it("uses each tutor ability's own breadth and selects the best realized alternative", () => {
-    // Runtime-only aggregation counterfactual; never persisted as an intrinsic or Gate artifact.
-    const input = roleCostFixture.CEDH01 as unknown as Parameters<typeof buildRoleEvidence>[0];
-    const evidence = buildRoleEvidence(input);
-    const seed = evidence.contributions[0];
-    const narrow = {
-      ...seed,
-      channel: "tutor" as const,
-      definitionId: "narrow",
-      locator: "/abilities/0/instructions/0",
-      baseEffectiveness: 2,
-    };
-    const wide = {
-      ...seed,
-      channel: "tutor" as const,
-      definitionId: "wide",
-      locator: "/abilities/1/instructions/0",
-      baseEffectiveness: 1,
-    };
-    const coverage = [
-      {
-        oracleId: seed.oracleId,
-        zone: "main" as const,
-        definitionId: narrow.definitionId,
-        locator: narrow.locator,
-        complete: true,
-        candidateOracleIds: ["a"],
-        copies: 1,
-        breadth: 0.1,
-      },
-      {
-        oracleId: seed.oracleId,
-        zone: "main" as const,
-        definitionId: wide.definitionId,
-        locator: wide.locator,
-        complete: true,
-        candidateOracleIds: ["a", "b"],
-        copies: 2,
-        breadth: 0.8,
-      },
-    ];
-    const calculate = (rows: typeof coverage) =>
-      summarizeRoleEffectiveness({
-        cardFacts: input.cardFacts,
-        roleEffectiveness: {
-          ...evidence,
-          contributions: [narrow, wide],
-          conditionalContributions: [],
-          tutorCoverage: rows,
-        },
-      });
-    expect(calculate(coverage).effectiveTutorUnits).toBeCloseTo(0.8);
-    expect(calculate([...coverage].reverse()).effectiveTutorUnits).toBeCloseTo(0.8);
-    expect(
-      calculate(coverage.filter((row) => row.definitionId === "wide")).effectiveTutorUnits,
-    ).toBeCloseTo(0.8);
-    expect(calculate([]).effectiveTutorUnits).toBe(0);
-    expect(calculate(coverage).effectiveTutorContributions).toEqual([
-      expect.objectContaining({
-        definitionId: "wide",
-        locator: wide.locator,
-        breadth: 0.8,
-        effectiveUnits: 0.8,
-      }),
-    ]);
-  });
-  it("counts copies, separates channels and never grants a conditional free mode automatically", () => {
-    const input = roleCostFixture.CEDH01 as unknown as Parameters<typeof buildRoleEvidence>[0];
-    const roleEffectiveness = buildRoleEvidence(input);
-    const first = summarizeRoleEffectiveness({ cardFacts: input.cardFacts, roleEffectiveness });
-    expect(first.units.counterspell).toBeCloseTo(
-      roleEffectiveness.contributions.reduce((sum, c) => sum + c.baseEffectiveness, 0),
-    );
-    expect(first.excludedConditionalModes).toBe(2);
-    const changed = structuredClone(input.cardFacts);
-    changed[0].quantity += 1;
-    const extra = summarizeRoleEffectiveness({ cardFacts: changed, roleEffectiveness });
-    expect(extra.units.counterspell).toBeGreaterThan(first.units.counterspell);
-    expect(first.units["hand-replenishment"]).toBe(0);
-    expect(first.units.filtering).toBe(0);
-  });
-  it("deduplicates the same benefit and keeps distinct channels as separate evidence", () => {
-    const input = roleCostFixture.CEDH01 as unknown as Parameters<typeof buildRoleEvidence>[0];
-    const evidence = buildRoleEvidence(input);
-    const first = summarizeRoleEffectiveness({
-      cardFacts: input.cardFacts,
-      roleEffectiveness: evidence,
-    });
-    evidence.contributions.push(...structuredClone(evidence.contributions));
-    expect(
-      summarizeRoleEffectiveness({ cardFacts: input.cardFacts, roleEffectiveness: evidence }).units,
-    ).toEqual(first.units);
   });
 });
 

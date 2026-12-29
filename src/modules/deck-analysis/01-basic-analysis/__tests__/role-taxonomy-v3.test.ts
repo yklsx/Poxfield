@@ -1177,33 +1177,3 @@ it("uses bound v4 instruction effects for reanimation, selection, and optional d
   expect(fineRoles.filter((r) => r.oracleId === "t").map((r) => r.fineRole)).not.toContain("taxes");
   expect(fineRoles.filter((r) => r.oracleId === "m").map((r) => r.fineRole)).toContain("taxes");
 });
-
-describe("role effectiveness policy", () => {
-  it("keeps clean removal, broad wipes, hard counters, and multi-object protection distinct", async () => {
-    const { evaluateRoleUnits } = await import("../roles/role-effectiveness-policy");
-    const units = (
-      channel: Parameters<typeof evaluateRoleUnits>[0],
-      mana: number,
-      scope: number,
-      quality: number,
-    ) => evaluateRoleUnits(channel, { mana, scope, quality, repeatable: false, instant: true });
-    expect(units("spot-removal", 1, 1, 1.2)).toBeGreaterThan(units("spot-removal", 1, 1, 0.55));
-    expect(units("board-wipe", 5, 1, 1)).toBeGreaterThan(units("spot-removal", 5, 1, 1));
-    expect(units("counterspell", 2, 1, 1)).toBeGreaterThan(units("counterspell", 2, 0.65, 0.7));
-    expect(units("protection", 3, 1.5, 1)).toBeGreaterThan(units("protection", 1, 0.65, 1));
-  });
-  it("preserves tutor scope, recurrence and persistent locks", async () => {
-    const { evaluateRoleUnits } = await import("../roles/role-effectiveness-policy");
-    const base = { mana: 2, scope: 1, quality: 1, repeatable: false, instant: false };
-    expect(evaluateRoleUnits("tutor", base)).toBeGreaterThan(
-      evaluateRoleUnits("tutor", { ...base, mana: 4 }),
-    );
-    expect(evaluateRoleUnits("recursion", { ...base, repeatable: true })).toBeGreaterThan(
-      evaluateRoleUnits("recursion", base),
-    );
-    expect(evaluateRoleUnits("stax", base)).toBe(
-      evaluateRoleUnits("stax", { ...base, instant: true }),
-    );
-    expect(evaluateRoleUnits("hand-replenishment", { ...base, quality: 0 })).toBe(0);
-  });
-});

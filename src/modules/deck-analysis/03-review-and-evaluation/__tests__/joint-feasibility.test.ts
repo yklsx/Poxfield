@@ -4,7 +4,6 @@ import {
   deriveComboRouteRequirements,
 } from "../feasibility/joint-feasibility";
 import tutorAccessFixture from "../__fixtures__/tutor-access-fixture.json";
-import { buildRoleEvidence } from "../../01-basic-analysis/roles/role-evidence";
 import type { RoleAwareBasicHandoff } from "../../01-basic-analysis/basic-v2";
 import {
   calculateSlotAccess,
@@ -422,13 +421,11 @@ it("keeps tutor readiness within the declared range and accounts for cost and de
 });
 
 it("binds hand and top tutors to their real costs and excludes a graveyard destination from hand access", () => {
-  const input = tutorAccessFixture as unknown as Parameters<typeof buildRoleEvidence>[0];
   const basic = {
-    ...input,
+    ...tutorAccessFixture,
     schemaVersion: "BasicAnalysisHandoff@9",
-    roleEffectiveness: buildRoleEvidence(input),
   } as unknown as RoleAwareBasicHandoff;
-  const id = (name: string) => input.cardFacts.find((f) => f.name === name)!.oracleId;
+  const id = (name: string) => basic.cardFacts.find((f) => f.name === name)!.oracleId;
   expect(projectTutorAccessMode(basic, id("Demonic Tutor"))).toMatchObject({
     mana: 2,
     destination: "hand",
@@ -576,17 +573,14 @@ describe("physical access events for overlapping alternative routes", () => {
 });
 
 it("never borrows a tutor ability's payment and destination for another search reference", () => {
-  const input = tutorAccessFixture as unknown as Parameters<typeof buildRoleEvidence>[0];
   const basic = {
-    ...input,
+    ...tutorAccessFixture,
     schemaVersion: "BasicAnalysisHandoff@9",
-    roleEffectiveness: buildRoleEvidence(input),
   } as unknown as RoleAwareBasicHandoff;
-  const id = input.cardFacts.find((card) => card.name === "Demonic Tutor")!.oracleId;
-  const role =
-    basic.schemaVersion === "BasicAnalysisHandoff@9"
-      ? basic.roleEffectiveness.roles.find((role) => role.oracleId === id)!
-      : null!;
+  const id = basic.cardFacts.find((card) => card.name === "Demonic Tutor")!.oracleId;
+  const role = basic.capabilityFeatures.roles.find(
+    (r) => r.oracleId === id && r.role === "tutor" && r.operation === "search",
+  )!;
   expect(
     projectTutorAccessMode(basic, id, { definitionId: role.definitionId, locator: role.locator }),
   ).toMatchObject({ mana: 2, destination: "hand" });

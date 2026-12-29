@@ -19,7 +19,7 @@ import {
   buildBasicAnalysisV2,
   type RoleAwareBasicHandoff as BasicAnalysisHandoffV7,
 } from "../../01-basic-analysis/basic-v2";
-import { extractForgeTutorCostAndTiming } from "../../01-basic-analysis/roles/tutor-use-facts";
+import { extractForgeTutorCostAndTiming } from "../../01-basic-analysis/basic/forge-stage-extraction";
 import { buildMechanismsV2 } from "../synergies/mechanism-engine-v2";
 import { collectForgeUnmappedOracleHints } from "../engine-discovery/engine-discovery-v1";
 

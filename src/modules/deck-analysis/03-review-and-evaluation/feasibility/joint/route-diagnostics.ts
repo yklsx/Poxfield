@@ -1,15 +1,9 @@
 import { type RoleAwareBasicHandoff as BasicAnalysisHandoffV7 } from "../../../01-basic-analysis/basic-v2";
 import { getEffectiveCastableCost } from "../../../01-basic-analysis/mana-v2";
 import { computeSelectionQualityMultiplier } from "../../../01-basic-analysis/roles/role-taxonomy-v3";
-import { assertWorkflowNumericRoleEvaluation } from "../../../01-basic-analysis/roles/provisional-role-evaluation";
 import { type ComboPrerequisiteBucket } from "../../../02-advanced-analysis/combos/combo-v2";
 import { type AdvancedAnalysisHandoffV4 } from "../../../02-advanced-analysis/workflow-v2";
 import { boundDependentAccessUnion } from "../../kernel/slot-acquisition";
-import { summarizeRoleEffectiveness } from "../../roles/role-effectiveness";
-import {
-  consumeWorkflowNumericRoles,
-  type WorkflowNumericRoles,
-} from "../../roles/numeric-role-consumption";
 import {
   type ComboDisposition,
   type ComboOutletCategory,
@@ -599,43 +593,11 @@ export function computeManaScrewProfile(
  * - Interaction: derived from `effectiveManaSpentFloor` efficiency x `timing` x `agency` so high-MV setup-dependent
  *   incidental damage engines (Warstorm Surge / All Will Be One) contribute very little and never mask removal gaps.
  */
-export function computeEffectiveRoleAdequacy(
-  basic: BasicAnalysisHandoffV7,
-  numericRoles?: WorkflowNumericRoles,
-): {
+export function computeEffectiveRoleAdequacy(basic: BasicAnalysisHandoffV7): {
   effectiveDraw: number;
   effectiveRamp: number;
   effectiveInteraction: number;
 } {
-  if (numericRoles) {
-    assertWorkflowNumericRoleEvaluation(basic, numericRoles);
-    const roleBasic =
-      basic.schemaVersion === "BasicAnalysisHandoff@9"
-        ? basic
-        : ({
-            ...basic,
-            roleEffectiveness: numericRoles.sourceEvidence,
-          } as unknown as import("../../../01-basic-analysis/basic-v2").BasicAnalysisHandoffV9);
-    const summary = consumeWorkflowNumericRoles(
-      roleBasic,
-      summarizeRoleEffectiveness(roleBasic),
-      numericRoles,
-      basic,
-    );
-    return {
-      effectiveDraw: summary.units["hand-replenishment"],
-      effectiveRamp: summary.units["sustained-ramp"],
-      effectiveInteraction: summary.interactionUnits,
-    };
-  }
-  if (basic.schemaVersion === "BasicAnalysisHandoff@9") {
-    const summary = summarizeRoleEffectiveness(basic);
-    return {
-      effectiveDraw: summary.units["hand-replenishment"],
-      effectiveRamp: summary.units["sustained-ramp"],
-      effectiveInteraction: summary.interactionUnits,
-    };
-  }
   const fineRoles = basic.capabilityFeatures.fineRoles ?? [];
   if (fineRoles.length === 0) {
     const roleOracles = new Map(
@@ -719,7 +681,6 @@ export function buildDiagnostics(params: {
   comboFeasibilities: RouteFeasibility[];
   commanderFragilityOverall: number;
   manaScrewProfile: ManaScrewProfile;
-  numericRoles?: WorkflowNumericRoles;
 }): StructuralDiagnostic[] {
   const {
     basic,
@@ -731,7 +692,6 @@ export function buildDiagnostics(params: {
     comboFeasibilities,
     commanderFragilityOverall,
     manaScrewProfile,
-    numericRoles,
   } = params;
   const diagnostics: StructuralDiagnostic[] = [];
   const push = (diag: Omit<StructuralDiagnostic, "schemaVersion" | "diagnosticId">) => {
@@ -850,7 +810,6 @@ export function buildDiagnostics(params: {
   const roleTargets = policy.roleTargetsBySpeed[planSpeedTier];
   const { effectiveDraw, effectiveRamp, effectiveInteraction } = computeEffectiveRoleAdequacy(
     basic,
-    numericRoles,
   );
 
   if (effectiveDraw < roleTargets.draw) {

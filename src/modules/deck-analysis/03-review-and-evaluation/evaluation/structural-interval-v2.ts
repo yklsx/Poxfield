@@ -252,23 +252,15 @@ export function computeStructuralIntervalV2(params: {
     0.65 * (1 - Math.exp(-explosiveFastManaCount / 4.0)) +
     0.35 * (1 - Math.exp(-weightedFast / 4.5));
 
-  const wEarly = featureVector.readinessConsumption
-    ? null
-    : (feasibility.deckWinLineReachability?.earliestAnyWinLineTurn ?? f.bestComboEarliestTurn);
-  const wTyp = featureVector.readinessConsumption
-    ? featureVector.readinessConsumption.comboReferenceTurn
-    : (feasibility.deckWinLineReachability?.typicalAnyWinLineTurn ?? f.bestComboTypicalTurn);
-  const eEarly = featureVector.readinessConsumption
-    ? null
-    : (feasibility.deckWinLineReachability?.earliestAnyEngineTurn ?? null);
-  const eTyp = featureVector.readinessConsumption
-    ? null
-    : (feasibility.deckWinLineReachability?.typicalAnyEngineTurn ?? null);
+  const wEarly =
+    feasibility.deckWinLineReachability?.earliestAnyWinLineTurn ?? f.bestComboEarliestTurn;
+  const wTyp =
+    feasibility.deckWinLineReachability?.typicalAnyWinLineTurn ?? f.bestComboTypicalTurn;
+  const eEarly = feasibility.deckWinLineReachability?.earliestAnyEngineTurn ?? null;
+  const eTyp = feasibility.deckWinLineReachability?.typicalAnyEngineTurn ?? null;
   const pEarlies = usablePaths.map((p) => p.early).filter((x): x is number => x !== null);
   const pEarly = pEarlies.length > 0 ? Math.min(...pEarlies) : null;
-  const pTyp = featureVector.readinessConsumption
-    ? featureVector.readinessConsumption.planReferenceTurn
-    : f.bestPlanTypicalTurn;
+  const pTyp = f.bestPlanTypicalTurn;
 
   const comboClockJump =
     wEarly !== null

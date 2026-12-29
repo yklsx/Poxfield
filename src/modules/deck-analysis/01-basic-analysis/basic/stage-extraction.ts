@@ -1,26 +1,4 @@
-import { PROTECTION_ATTACHMENT_PROJECTION_POLICY } from "../roles/modes/protection-modes";
-import {
-  projectDrawTriggerFactorsV4,
-  projectDrawTriggerFactorsV3,
-  projectDrawTriggerFactorsV2,
-  projectDrawTriggerFactors,
-  projectDrawScalingReferences,
-  projectHandDrawMode,
-  projectAdditionalRoleFacts,
-  projectTopLibraryRoleFacts,
-  projectStackInteractionModes,
-  projectLifecycleRoleModes,
-  isDescriptiveSearchQualifier,
-} from "../roles/role-evidence";
-import { isNonrestrictingSearchQualifier } from "../roles/search-pool-interpretation";
-import { projectTutorUseFacts } from "../roles/tutor-use-facts";
 import { z } from "zod";
-import { projectInteractionModes } from "../roles/modes/interaction-modes";
-import { ROLE_EFFECTIVENESS_V4_POLICY } from "../roles/role-effectiveness-policy";
-import {
-  projectResourceAccessModes,
-  projectTopLibraryAccessModes,
-} from "../roles/modes/resource-access-modes";
 import { createWorkflowContentHash as hash } from "@/lib/workflow/content-hash";
 import { collectIntrinsicFacts } from "@/lib/analysis-v2/intrinsic-semantics/contracts";
 import { type CardFactProfile, type ResolvedDeckSnapshot } from "@/lib/workflow/contracts";
@@ -82,24 +60,50 @@ import {
   querySearchesLand,
 } from "./role-classification";
 
+function isDescriptiveSearchQualifier(qualifier: string | null): boolean {
+  return (
+    qualifier !== null &&
+    /^(?:a|one|the|that|chosen) card(?: (?:in your library|found while searching your library|found by this search))?\.?$/i.test(
+      qualifier.trim(),
+    )
+  );
+}
+
+function isNonrestrictingSearchQualifier(qualifier: string | null, selector: unknown): boolean {
+  if (!qualifier) return true;
+  const description = qualifier
+    .trim()
+    .replace(
+      /\s+\((?:mandatory|required) if (?:the )?library is (?:nonempty|not empty)(?: per CR 701\.23[a-z])?\)$/i,
+      "",
+    );
+  const match =
+    /^(?:up to )?(?:a|an|one|the|that|chosen) (?:(artifact|creature|enchantment|land|planeswalker|instant|sorcery|battle) )?card(?: (?:in your library|found while searching your library|found by this search))?\.?$/i.exec(
+      description,
+    );
+  if (!match) return false;
+  if (!match[1]) return true;
+  const tree = selector as {
+    anyOf?: Array<{ allOf?: Array<{ kind?: string; operator?: string; value?: string }> }>;
+  } | null;
+  return Boolean(
+    tree &&
+      Array.isArray(tree.anyOf) &&
+      tree.anyOf.length &&
+      tree.anyOf.every(
+        (branch) =>
+          Array.isArray(branch.allOf) &&
+          branch.allOf.some(
+            (predicate) =>
+              predicate.kind === "card-type" &&
+              predicate.operator === "is" &&
+              predicate.value?.toLowerCase() === match[1].toLowerCase(),
+          ),
+      ),
+  );
+}
+
 export type BasicExtractedStageV2 = {
-  drawPaymentScopes?: "DrawTriggerFactors@2";
-  drawTriggerOpportunities?: "DrawTriggerOpportunityPolicy@1";
-  protectionAttachmentReferences?: "ProtectionAttachmentProjectionPolicy@1";
-  drawChoiceReferences?: "PerCardDrawChoicePolicy@1";
-  searchPoolInterpretation?: "SearchPoolInterpretation@1";
-  tutorUseFacts?: ReturnType<typeof projectTutorUseFacts>;
-  drawTriggerFactors?:
-    | ReturnType<typeof projectDrawTriggerFactors>
-    | ReturnType<typeof projectDrawTriggerFactorsV2>
-    | ReturnType<typeof projectDrawTriggerFactorsV3>
-    | ReturnType<typeof projectDrawTriggerFactorsV4>;
-  drawScalingReferences?: ReturnType<typeof projectDrawScalingReferences>;
-  conditionalInteractionModes?: ReturnType<typeof projectInteractionModes>;
-  lifecycleRoleModes?: ReturnType<typeof projectLifecycleRoleModes>;
-  stackInteractionModes?: ReturnType<typeof projectStackInteractionModes>;
-  resourceAccessModes?: ReturnType<typeof projectResourceAccessModes>;
-  topLibraryAccessModes?: ReturnType<typeof projectTopLibraryAccessModes>;
   staticCharacteristics: z.infer<typeof staticCharacteristicsV2Schema>;
   capabilityFeatures:
     | z.infer<typeof basicCapabilityFeaturesV2Schema>
@@ -128,42 +132,13 @@ export function extractBasicStageV2(
 ): BasicExtractedStageV2 & { capabilityFeatures: z.infer<typeof basicCapabilityFeaturesV2Schema> };
 export function extractBasicStageV2(
   input: BasicStageInput,
-  drawPolicy:
-    | "legacy"
-    | "bound-hand-draw"
-    | "bound-library-access"
-    | "bound-stack-interactions"
-    | "bound-lifecycle-roles"
-    | "bound-conditional-roles"
-    | "bound-draw-scaling"
-    | "bound-draw-triggers"
-    | "bound-tutor-facts"
-    | "bound-tutor-targets"
-    | "bound-draw-payments"
-    | "bound-draw-opportunities"
-    | "bound-draw-choices"
-    | "bound-protection-equipment",
+  rolePolicyMode: "legacy" | "current",
 ): BasicExtractedStageV2;
 export function extractBasicStageV2(
   input: BasicStageInput,
-  drawPolicy:
-    | "legacy"
-    | "bound-hand-draw"
-    | "bound-library-access"
-    | "bound-stack-interactions"
-    | "bound-lifecycle-roles"
-    | "bound-conditional-roles"
-    | "bound-draw-scaling"
-    | "bound-draw-triggers"
-    | "bound-tutor-facts"
-    | "bound-tutor-targets"
-    | "bound-draw-payments"
-    | "bound-draw-opportunities"
-    | "bound-draw-choices"
-    | "bound-protection-equipment" = "legacy",
+  rolePolicyMode: "legacy" | "current" = "legacy",
 ): BasicExtractedStageV2 {
-  const protectionAttachmentReferences = drawPolicy === "bound-protection-equipment";
-  if (protectionAttachmentReferences) drawPolicy = "bound-draw-choices";
+  const isCurrent = rolePolicyMode !== "legacy";
   const staticCharacteristics = projectStaticCharacteristicsV2(
     input.cardFacts,
     input.intrinsicCapabilities.cards,
@@ -250,17 +225,9 @@ export function extractBasicStageV2(
     selector?: SelectorAst,
   ): { filtered: CardFactProfile[]; refinedExact: boolean } => {
     if (!qualifier) return { filtered: [...candidates], refinedExact: false };
-    if (
-      [
-        "bound-tutor-targets",
-        "bound-draw-payments",
-        "bound-draw-opportunities",
-        "bound-draw-choices",
-      ].includes(drawPolicy) &&
-      isNonrestrictingSearchQualifier(qualifier, selector)
-    )
+    if (isCurrent && isNonrestrictingSearchQualifier(qualifier, selector))
       return { filtered: [...candidates], refinedExact: true };
-    if (drawPolicy !== "legacy" && isDescriptiveSearchQualifier(qualifier)) {
+    if (isCurrent && isDescriptiveSearchQualifier(qualifier)) {
       return { filtered: [...candidates], refinedExact: true };
     }
     const cleanedQ = cleanAstStatementTokens(qualifier);
@@ -534,10 +501,6 @@ export function extractBasicStageV2(
       const repeatable = isRepeatableRole(pattern, faceTypes, isOneShot);
       const activationManaCost =
         ability.kind === "activated" ? extractActivationManaCost(sourceLineText) : 0;
-      const handDrawMode =
-        drawPolicy !== "legacy" && ability.kind === "activated"
-          ? projectHandDrawMode(ability)
-          : null;
       const abilityHasSearch = ability.instructions.some(
         (inst) => ("operation" in inst ? inst.operation : inst.kind) === "search",
       );
@@ -1063,10 +1026,7 @@ export function extractBasicStageV2(
                   oracleId: fact.oracleId,
                   zone: fact.zone,
                   quantity: fact.quantity,
-                  manaValue: handDrawMode?.activationMana ?? effectiveAbilityMv,
-                  ...(handDrawMode
-                    ? { activationMana: handDrawMode.activationMana, consumesLandOption: isLand }
-                    : {}),
+                  manaValue: effectiveAbilityMv,
                   isCreature: faceTypes.includes("Creature"),
                   hasHaste:
                     fact.keywords.some((k) => k.toLowerCase() === "haste") ||
@@ -1137,12 +1097,6 @@ export function extractBasicStageV2(
             role: item.role,
             subRole: item.subRole,
           });
-          if (
-            handDrawMode?.cardsToHand === 1 &&
-            handDrawMode.netCards === 0 &&
-            item.role === "draw-selection"
-          )
-            replacementDrawIds.add(roleId);
           roles.push({
             roleId,
             oracleId: fact.oracleId,
@@ -1176,13 +1130,12 @@ export function extractBasicStageV2(
             if (
               item.role === "draw-selection" &&
               item.subRole === "card-advantage" &&
-              (!isLand || handDrawMode)
+              !isLand
             ) {
               let readyTurn =
-                handDrawMode?.earliestManaTurn ??
-                (isHandOnlyActivation && activationManaCost > 0
+                isHandOnlyActivation && activationManaCost > 0
                   ? Math.max(1, Math.ceil(activationManaCost))
-                  : Math.max(1, Math.ceil(effectiveAbilityMv)));
+                  : Math.max(1, Math.ceil(effectiveAbilityMv));
               if (faceSubtypes.includes("Saga")) {
                 const chapter = parseSagaEarliestChapter(sourceLineText);
                 if (chapter && chapter > 1) readyTurn += chapter - 1;
@@ -1190,19 +1143,16 @@ export function extractBasicStageV2(
               const spreeExtra = parseSpreeModeExtraMv(sourceLineText);
               if (spreeExtra > 0) readyTurn += spreeExtra;
 
-              const oneShotCards =
-                handDrawMode?.cardsToHand ??
-                (effectiveRepeatable ? 1 : estimateOneShotDrawCount(statement, sourceLineText));
+              const oneShotCards = effectiveRepeatable
+                ? 1
+                : estimateOneShotDrawCount(statement, sourceLineText);
               const existing = earlyDrawByOracle.get(fact.oracleId);
               if (!existing) {
                 earlyDrawByOracle.set(fact.oracleId, {
                   oracleId: fact.oracleId,
                   zone: fact.zone,
                   quantity: fact.quantity,
-                  manaValue: handDrawMode?.activationMana ?? effectiveAbilityMv,
-                  ...(handDrawMode
-                    ? { activationMana: handDrawMode.activationMana, consumesLandOption: isLand }
-                    : {}),
+                  manaValue: effectiveAbilityMv,
                   repeatable: effectiveRepeatable,
                   readyTurn,
                   expectedOneShotCards: oneShotCards,
@@ -1250,18 +1200,10 @@ export function extractBasicStageV2(
 
         if (operation === "search") {
           const bindingFor = (queryPointer: string) =>
-            drawPolicy === "legacy"
+            !isCurrent
               ? {}
               : {
                   searchBinding: {
-                    ...([
-                      "bound-tutor-targets",
-                      "bound-draw-payments",
-                      "bound-draw-opportunities",
-                      "bound-draw-choices",
-                    ].includes(drawPolicy)
-                      ? { interpretationVersion: "SearchPoolInterpretation@1" as const }
-                      : {}),
                     definitionId: origin.definitionId,
                     locator,
                     queryPointer,
@@ -1461,185 +1403,19 @@ export function extractBasicStageV2(
     cardFacts: input.cardFacts,
     legacyRoles: roles,
     replacementDrawIds,
-    boundEffects:
-      drawPolicy === "legacy"
-        ? undefined
-        : [
-            ...projectAdditionalRoleFacts(input),
-            ...([
-              "bound-library-access",
-              "bound-stack-interactions",
-              "bound-lifecycle-roles",
-              "bound-conditional-roles",
-              "bound-draw-scaling",
-              "bound-draw-triggers",
-              "bound-tutor-facts",
-              "bound-tutor-targets",
-              "bound-draw-payments",
-              "bound-draw-opportunities",
-              "bound-draw-choices",
-            ].includes(drawPolicy)
-              ? projectTopLibraryRoleFacts(input)
-              : []),
-          ],
     manaProducers,
     costReductions,
   });
 
   return {
-    ...(protectionAttachmentReferences
-      ? { protectionAttachmentReferences: PROTECTION_ATTACHMENT_PROJECTION_POLICY.version }
-      : {}),
-    ...(drawPolicy === "bound-draw-choices"
-      ? { drawChoiceReferences: "PerCardDrawChoicePolicy@1" as const }
-      : {}),
-    ...(["bound-draw-opportunities", "bound-draw-choices"].includes(drawPolicy)
-      ? { drawTriggerOpportunities: "DrawTriggerOpportunityPolicy@1" as const }
-      : {}),
-    ...(["bound-draw-payments", "bound-draw-opportunities", "bound-draw-choices"].includes(
-      drawPolicy,
-    )
-      ? { drawPaymentScopes: "DrawTriggerFactors@2" as const }
-      : {}),
-    ...([
-      "bound-tutor-targets",
-      "bound-draw-payments",
-      "bound-draw-opportunities",
-      "bound-draw-choices",
-    ].includes(drawPolicy)
-      ? { searchPoolInterpretation: "SearchPoolInterpretation@1" as const }
-      : {}),
-    ...([
-      "bound-tutor-facts",
-      "bound-tutor-targets",
-      "bound-draw-payments",
-      "bound-draw-opportunities",
-      "bound-draw-choices",
-    ].includes(drawPolicy)
-      ? {
-          tutorUseFacts: projectTutorUseFacts({
-            cardFacts: input.cardFacts,
-            intrinsicCapabilities: input.intrinsicCapabilities,
-          }),
-        }
-      : {}),
-    ...([
-      "bound-draw-triggers",
-      "bound-tutor-facts",
-      "bound-tutor-targets",
-      "bound-draw-payments",
-      "bound-draw-opportunities",
-      "bound-draw-choices",
-    ].includes(drawPolicy)
-      ? {
-          drawTriggerFactors: (drawPolicy === "bound-draw-choices"
-            ? projectDrawTriggerFactorsV4
-            : drawPolicy === "bound-draw-opportunities"
-              ? projectDrawTriggerFactorsV3
-              : drawPolicy === "bound-draw-payments"
-                ? projectDrawTriggerFactorsV2
-                : projectDrawTriggerFactors)({
-            ...input,
-            capabilityFeatures: { roles },
-            staticSearchPools,
-          }),
-        }
-      : {}),
-    ...([
-      "bound-draw-scaling",
-      "bound-draw-triggers",
-      "bound-tutor-facts",
-      "bound-tutor-targets",
-      "bound-draw-payments",
-      "bound-draw-opportunities",
-      "bound-draw-choices",
-    ].includes(drawPolicy)
-      ? { drawScalingReferences: projectDrawScalingReferences(input) }
-      : {}),
     staticCharacteristics,
-    ...([
-      "bound-lifecycle-roles",
-      "bound-conditional-roles",
-      "bound-draw-scaling",
-      "bound-draw-triggers",
-      "bound-tutor-facts",
-      "bound-tutor-targets",
-      "bound-draw-payments",
-      "bound-draw-opportunities",
-      "bound-draw-choices",
-    ].includes(drawPolicy)
-      ? {
-          lifecycleRoleModes: projectLifecycleRoleModes(
-            input,
-            [
-              "bound-conditional-roles",
-              "bound-draw-scaling",
-              "bound-draw-triggers",
-              "bound-tutor-facts",
-              "bound-tutor-targets",
-              "bound-draw-payments",
-              "bound-draw-opportunities",
-              "bound-draw-choices",
-            ].includes(drawPolicy)
-              ? { strictTargetReference: true }
-              : undefined,
-          ),
-        }
-      : {}),
-    ...([
-      "bound-conditional-roles",
-      "bound-draw-scaling",
-      "bound-draw-triggers",
-      "bound-tutor-facts",
-      "bound-tutor-targets",
-      "bound-draw-payments",
-      "bound-draw-opportunities",
-      "bound-draw-choices",
-    ].includes(drawPolicy)
-      ? {
-          conditionalInteractionModes: projectInteractionModes(input, {
-            costReference: ROLE_EFFECTIVENESS_V4_POLICY.conditionalRemoval,
-          }),
-        }
-      : {}),
-    ...([
-      "bound-stack-interactions",
-      "bound-lifecycle-roles",
-      "bound-conditional-roles",
-      "bound-draw-scaling",
-      "bound-draw-triggers",
-      "bound-tutor-facts",
-      "bound-tutor-targets",
-      "bound-draw-payments",
-      "bound-draw-opportunities",
-      "bound-draw-choices",
-    ].includes(drawPolicy)
-      ? { stackInteractionModes: projectStackInteractionModes(input) }
-      : {}),
-    ...(drawPolicy !== "legacy" ? { resourceAccessModes: projectResourceAccessModes(input) } : {}),
-    ...([
-      "bound-library-access",
-      "bound-stack-interactions",
-      "bound-lifecycle-roles",
-      "bound-conditional-roles",
-      "bound-draw-scaling",
-      "bound-draw-triggers",
-      "bound-tutor-facts",
-      "bound-tutor-targets",
-      "bound-draw-payments",
-      "bound-draw-opportunities",
-      "bound-draw-choices",
-    ].includes(drawPolicy)
-      ? { topLibraryAccessModes: projectTopLibraryAccessModes(input) }
-      : {}),
-    capabilityFeatures: (drawPolicy === "legacy"
-      ? basicCapabilityFeaturesV2Schema
-      : basicCapabilityFeaturesV4Schema
+    capabilityFeatures: (isCurrent
+      ? basicCapabilityFeaturesV4Schema
+      : basicCapabilityFeaturesV2Schema
     ).parse({
-      schemaVersion:
-        drawPolicy === "legacy" ? "BasicCapabilityFeatures@3" : "BasicCapabilityFeatures@4",
+      schemaVersion: isCurrent ? "BasicCapabilityFeatures@4" : "BasicCapabilityFeatures@3",
       projectionVersion: capabilityProjectionV2Version,
-      rolePolicyVersion: drawPolicy === "legacy" ? "BasicRolePolicy@3" : "BasicRolePolicy@4",
+      rolePolicyVersion: isCurrent ? "BasicRolePolicy@4" : "BasicRolePolicy@3",
       roles,
       roleTotals,
       fineRoles: fineTaxonomy.fineRoles,

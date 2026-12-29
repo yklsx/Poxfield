@@ -873,9 +873,7 @@ export function extractFineRolesV3(params: {
       !land &&
       textLines.some(
         (line) =>
-          !(
-            params.boundEffects && /\bdraw\b[^.\n]*\bunless\b|\bmay pay\b[^\n]*\bdraw\b/i.test(line)
-          ) &&
+          !/\bdraw\b[^.\n]*\bunless\b|\bmay pay\b[^\n]*\bdraw\b/i.test(line) &&
           ((/\bunless\s+(?:that\s+player|they|its\s+controller)\s+pays?\s+\{[^}]+\}/i.test(line) &&
             !/\bcounter\s+target\b[^.\n]*\bunless\b/i.test(line)) ||
             /\b(?:that|the)\s+(?:player|opponent)\s+may\s+pay\s+\{[^}]+\}\.\s+if\s+(?:that|the)\s+(?:player|opponent)\s+doesn['’]t\b/i.test(

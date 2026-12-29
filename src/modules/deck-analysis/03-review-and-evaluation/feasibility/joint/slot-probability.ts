@@ -171,85 +171,40 @@ export function projectTutorAccessMode(
   if (basic.schemaVersion !== "BasicAnalysisHandoff@9") return null;
   const fact = basic.cardFacts.find((f) => f.oracleId === oracleId);
   if (!fact || fact.zone !== "main") return null;
-  const roles = basic.roleEffectiveness.roles.filter(
+  const roles = basic.capabilityFeatures.roles.filter(
     (r) =>
       r.oracleId === oracleId &&
-      r.family === "tutor" &&
+      r.role === "tutor" &&
       r.operation === "search" &&
       r.status === "confirmed" &&
       (!search || (r.definitionId === search.definitionId && r.locator === search.locator)),
   );
-  if (roles.length !== 1 || roles[0].amount !== 1) return null;
+  if (roles.length !== 1) return null;
   const role = roles[0];
-  const profile = basic.intrinsicCapabilities.cards.find((c) => c.oracleId === oracleId)!;
+  const profile = basic.intrinsicCapabilities.cards.find((c) => c.oracleId === oracleId);
+  if (!profile) return null;
   const ability = profile.profile.abilities[Number(role.locator.split("/")[2])];
   if (
+    !ability ||
     !("instructions" in ability) ||
     !("queries" in ability) ||
     !("conditions" in ability) ||
     ability.conditions.length > 0
   )
     return null;
-  if (
-    ability.kind === "activated" &&
-    (role.activationMana === null ||
-      !("costs" in ability) ||
-      ability.costs.some((c) => !["mana", "tap-source"].includes(c.kind)))
-  )
-    return null;
   if (!["spell", "triggered", "activated"].includes(ability.kind)) return null;
-  if (["RoleEvidence@8", "RoleEvidence@9"].includes(basic.roleEffectiveness.schemaVersion)) {
-    const bound = basic.roleEffectiveness.tutorUseFacts?.find(
-      (use) =>
-        use.oracleId === oracleId &&
-        use.definitionId === role.definitionId &&
-        use.locator === role.locator,
-    );
-    const ownEntry =
-      ability.kind === "triggered" &&
-      ability.events.length === 1 &&
-      ability.events.every(
-        (event) =>
-          event.kind === "zone-change" &&
-          /\benters(?: the battlefield)?\.?$/i.test(event.statement.trim()) &&
-          event.queryKeys.length === 1 &&
-          event.queryKeys.every((key) =>
-            ability.queries.some(
-              (query) =>
-                query.queryKey === key &&
-                query.kind === "objects" &&
-                query.selection === "source" &&
-                query.location.kind === "zone" &&
-                query.location.zone === "battlefield",
-            ),
-          ),
-      );
+  let activationMana = 0;
+  if (ability.kind === "activated") {
     if (
-      !bound ||
-      !bound.destination ||
-      bound.destination === "graveyard" ||
-      bound.castingManaStatus !== "fixed" ||
-      bound.castingMana === null ||
-      bound.activationManaStatus !== "fixed" ||
-      bound.activationMana === null ||
-      bound.additionalCastingPayments.length ||
-      bound.activationPayments.some((payment) => !["mana", "tap-source"].includes(payment.kind)) ||
-      (ability.kind === "triggered" && !ownEntry)
+      !("costs" in ability) ||
+      ability.costs.some((c) => !["mana", "tap-source"].includes(c.kind))
     )
       return null;
-    const mana = bound.castingMana + bound.activationMana,
-      instant = bound.timing === "priority";
-    return {
-      mana,
-      destination: bound.destination,
-      qualifiers: bound.targets.map((target) => target.qualifier),
-      readinessDiscount: tutorReadinessDiscount({
-        mana,
-        destination: bound.destination,
-        instant,
-        repeatable: role.repeatable,
-      }),
-    };
+    for (const c of ability.costs) {
+      if (c.kind === "mana") {
+        activationMana += c.generic + Object.values(c.pips).reduce((s, n) => s + n, 0);
+      }
+    }
   }
   const statements = ability.instructions
     .filter((i) => "operation" in i && i.operation === "move-zone")
@@ -262,13 +217,13 @@ export function projectTutorAccessMode(
   if (destinations.length !== 1 || /\bgraveyard\b/i.test(statements)) return null;
   const face = fact.faces.find((f) => f.faceIndex === role.faceIndex)!;
   if (!face.manaCost || face.hasVariableMana) return null;
-  const mana =
-    computeManaCostMv(face.manaCost) + (ability.kind === "activated" ? role.activationMana! : 0);
+  const mana = computeManaCostMv(face.manaCost) + (ability.kind === "activated" ? activationMana : 0);
   const instant = face.cardTypes.includes("Instant") || fact.keywords.includes("Flash");
   const instruction = ability.instructions[Number(role.locator.split("/")[4])];
   const qualifiers = ability.queries
     .filter(
       (q) =>
+        instruction &&
         "queryKeys" in instruction &&
         instruction.queryKeys.includes(q.queryKey) &&
         q.kind === "objects" &&

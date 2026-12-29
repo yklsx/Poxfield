@@ -502,10 +502,6 @@ export function buildDimensionExplanations(
   ];
 
   if (roleAware) {
-    const protectionNeedsContext =
-      reviewHandoff.internal.featureVector.roleSummary?.roleCoverage?.uses.some(
-        (use) => use.kind === "protection-mode" && !use.quantified,
-      ) ?? true;
     const trimmedMvNote =
       manaHorizonContext &&
       Math.abs(manaBase.averageNonlandManaValue - manaHorizonContext.effectiveCurveMv) >= 0.25
@@ -537,11 +533,6 @@ export function buildDimensionExplanations(
       resilience: [
         `Counterspell / protection suite: ${protectionCardCount} card(s)`,
         `Recursion & tutor recovery pool: ${roles.tutorsAndRecursion.totalRoleOracles} card(s)`,
-        ...(protectionNeedsContext
-          ? [
-              "Some protection abilities require target or battlefield context before their benefit can be assessed; this does not establish an absence of protection.",
-            ]
-          : []),
       ],
       winConditionQuality: [
         `Confirmed active combos: ${confirmedCombosCount}${reachDriver}`,

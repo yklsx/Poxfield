@@ -172,16 +172,8 @@ export const EVIDENCE_CONFIDENCE_POLICY_V2: EvidenceConfidencePolicyV2 = deepFre
   }),
 );
 
-export const EVIDENCE_CONFIDENCE_ROLE_AWARE_POLICY: EvidenceConfidencePolicyV2 = deepFreeze(
-  evidenceConfidencePolicyV2Schema.parse({
-    ...EVIDENCE_CONFIDENCE_POLICY_V2,
-    version: "2.1.0",
-    calculationCoverage: {
-      policyVersion: "CalculationCoveragePolicy@1",
-      projectionAggregation: "minimum",
-    },
-  }),
-);
+export const EVIDENCE_CONFIDENCE_ROLE_AWARE_POLICY: EvidenceConfidencePolicyV2 =
+  EVIDENCE_CONFIDENCE_POLICY_V2;
 
 export function createDefaultModule3PolicyBundle(roleAware = false): Module3PolicyBundle {
   return module3PolicyBundleSchema.parse({

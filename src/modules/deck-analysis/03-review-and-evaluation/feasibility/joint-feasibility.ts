@@ -5,7 +5,6 @@ import { type HelperTriggerKind } from "../../02-advanced-analysis/combos/combo-
 import { type AdvancedAnalysisHandoffV4 } from "../../02-advanced-analysis/workflow-v2";
 import { projectConditionalSupportWindows } from "../kernel/plan-window-state";
 import { SLOT_ACCESS_POLICY, TUTOR_ACCESS_POLICY } from "../kernel/slot-acquisition";
-import { type WorkflowNumericRoles } from "../roles/numeric-role-consumption";
 import {
   jointFeasibilityReportSchema,
   type ComboDisposition,
@@ -68,7 +67,6 @@ export function analyzeJointFeasibility(
   advanced: AdvancedAnalysisHandoffV4,
   ledger: FinalLedgerV2,
   policy: FeasibilityPolicy,
-  numericRoles?: WorkflowNumericRoles,
 ): JointFeasibilityReport {
   const commanderOracleIds = new Set(basic.snapshot.commanders.map((c) => c.oracleId));
   const factByOracle = new Map(basic.cardFacts.map((f) => [f.oracleId, f]));
@@ -448,26 +446,12 @@ export function analyzeJointFeasibility(
     comboFeasibilities,
     commanderFragilityOverall,
     manaScrewProfile,
-    numericRoles,
   });
 
   return jointFeasibilityReportSchema.parse({
     schemaVersion: "JointFeasibilityReport@1",
-    nodeVersion: numericRoles
-      ? "2.67.0"
-      : basic.schemaVersion === "BasicAnalysisHandoff@9"
-        ? basic.roleEffectiveness.schemaVersion === "RoleEvidence@12"
-          ? "1.9.0"
-          : basic.roleEffectiveness.schemaVersion === "RoleEvidence@11"
-            ? "1.8.0"
-            : basic.roleEffectiveness.schemaVersion === "RoleEvidence@10"
-              ? "1.7.0"
-              : basic.roleEffectiveness.schemaVersion === "RoleEvidence@9"
-                ? "1.6.0"
-                : basic.roleEffectiveness.schemaVersion === "RoleEvidence@8"
-                  ? "1.5.0"
-                  : "1.4.0"
-        : D14_FEASIBILITY_V1_VERSION,
+    nodeVersion:
+      basic.schemaVersion === "BasicAnalysisHandoff@9" ? "1.4.0" : D14_FEASIBILITY_V1_VERSION,
     ...(basic.schemaVersion === "BasicAnalysisHandoff@9"
       ? {
           supportWindowAnalysis: projectConditionalSupportWindows(basic, [

@@ -1,4 +1,3 @@
-import { buildRoleEvidence } from "../../01-basic-analysis/roles/role-evidence";
 import { describe, expect, it } from "vitest";
 import { createSemanticArtifactHash as hash } from "@/lib/workflow/semantic-cache";
 import {
@@ -636,7 +635,6 @@ describe("Module 2 V2 upgrades (S-21@6.0.0, D-13@2.1.0, S-23@4.0.0, S-24@4.0.0, 
         ? basicAnalysisHandoffV9Schema.parse({
             ...projected,
             schemaVersion: "BasicAnalysisHandoff@9",
-            roleEffectiveness: buildRoleEvidence(projected),
           })
         : legacy;
       const responseHash = "3".repeat(64);

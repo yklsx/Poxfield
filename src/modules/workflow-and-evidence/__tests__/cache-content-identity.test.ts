@@ -6,21 +6,6 @@ import {
   createBasicV2Registry,
   createBasicV9Registry,
 } from "@/modules/deck-analysis/01-basic-analysis/workflow-v2";
-import { ROLE_EFFECTIVENESS_POLICY } from "@/modules/deck-analysis/01-basic-analysis/roles/role-effectiveness-policy";
-import { ROLE_FACT_PROJECTION_POLICY } from "@/modules/deck-analysis/01-basic-analysis/roles/role-evidence";
-import { RESOURCE_ACCESS_PROJECTION_POLICY } from "@/modules/deck-analysis/01-basic-analysis/roles/modes/resource-access-modes";
-import { createReviewWorkflowV2Registry } from "@/modules/deck-analysis/03-review-and-evaluation/workflow-v2";
-import {
-  ROLE_AGGREGATION_POLICY,
-  ROLE_MANA_CONSUMPTION_POLICY,
-} from "@/modules/deck-analysis/03-review-and-evaluation/roles/role-effectiveness";
-import { TUTOR_ACCESS_POLICY } from "@/modules/deck-analysis/03-review-and-evaluation/kernel/slot-acquisition";
-import { FINAL_ARCHETYPE_POLICY } from "@/modules/deck-analysis/03-review-and-evaluation/audit/archetype-finalization";
-import {
-  ROLE_MODE_ALLOCATION_POLICY,
-  ROLE_NUMERIC_CONSUMPTION_POLICY,
-} from "@/modules/deck-analysis/03-review-and-evaluation/roles/role-mode-allocation";
-import { ROLE_CONTEXT_SCORE_V2_POLICY } from "@/modules/deck-analysis/03-review-and-evaluation/roles/contextual-role-effectiveness";
 import {
   compileWorkflow,
   createNodeCacheKey,
@@ -51,53 +36,6 @@ const manifest = {
   owner: "workflow",
 };
 
-it("binds modal allocation and realized benefit ownership only to the explicit new consumer", () => {
-  const next = createReviewWorkflowV2Registry({
-    roleAware: true,
-    roleContext: true,
-    abilityScope: true,
-    modeAllocation: true,
-  });
-  const previous = createReviewWorkflowV2Registry({
-    roleAware: true,
-    roleContext: true,
-    abilityScope: true,
-  });
-  for (const nodeId of ["R-40", "M3-HANDOFF"]) {
-    for (const policy of [
-      ROLE_MODE_ALLOCATION_POLICY,
-      ROLE_NUMERIC_CONSUMPTION_POLICY,
-      ROLE_CONTEXT_SCORE_V2_POLICY,
-    ]) {
-      expect(next.get(nodeId)!.manifest.cacheDependencies?.contentHashes[policy.version]).toBe(
-        hash(policy),
-      );
-      expect(
-        previous.get(nodeId)!.manifest.cacheDependencies?.contentHashes[policy.version],
-      ).toBeUndefined();
-    }
-  }
-  expect(next.get("R-40")!.manifest.version).toBe("2.7.0");
-  expect(previous.get("R-40")!.manifest.version).toBe("2.6.0");
-  expect(next.get("R-43")!.manifest.version).toBe("2.6.0");
-});
-
-it("versions the new access facts and binds their source projection policy", () => {
-  const next = createBasicV9Registry();
-  for (const nodeId of ["B-01", "B-02"]) {
-    expect(next.get(nodeId)!.manifest.version).toBe("2.5.0");
-    expect(
-      next.get(nodeId)!.manifest.cacheDependencies?.contentHashes[
-        RESOURCE_ACCESS_PROJECTION_POLICY.version
-      ],
-    ).toBe(hash(RESOURCE_ACCESS_PROJECTION_POLICY));
-    expect(
-      createBasicV2Registry().get(nodeId)!.manifest.cacheDependencies?.contentHashes[
-        RESOURCE_ACCESS_PROJECTION_POLICY.version
-      ],
-    ).toBeUndefined();
-  }
-});
 const definition: WorkflowDefinition = {
   workflowId: "cache-policy-fixture",
   version: "1.0.0",
@@ -124,8 +62,6 @@ function compile(weight?: number) {
       writes: { projected: "FixtureValue@1" },
       inputSchema: z.object({ value: z.number() }),
       outputSchema: z.object({ projected: z.number() }),
-      // Deliberately equal results: a policy identity change must invalidate replay
-      // even when schema and this input's numerical result would still match.
       execute: (raw) => ({ projected: raw.value }),
     }),
   );
@@ -149,17 +85,15 @@ const services = () => ({
 });
 
 describe("declared policy content identity", () => {
-  it("binds the new role-fact grammar at both Basic@9 producers", () => {
-    const registry = createBasicV9Registry();
+  it("versions Basic@9 producers distinctly from legacy Basic@8", () => {
+    const current = createBasicV9Registry();
+    const legacy = createBasicV2Registry();
     for (const nodeId of ["B-01", "B-02"]) {
-      const manifest = registry.get(nodeId)!.manifest;
-      expect(manifest.version).toBe("2.5.0");
-      expect(manifest.cacheDependencies?.contentHashes[ROLE_FACT_PROJECTION_POLICY.version]).toBe(
-        hash(ROLE_FACT_PROJECTION_POLICY),
-      );
-      expect(createBasicV2Registry().get(nodeId)!.manifest.version).toBe("2.2.0");
+      expect(current.get(nodeId)!.manifest.version).toBe("3.0.0");
+      expect(legacy.get(nodeId)!.manifest.version).toBe("2.2.0");
     }
   });
+
   it("retains and strictly validates versioned content hashes in a manifest", () => {
     expect(nodeManifestSchema.parse({ ...manifest, cacheDependencies: binding(1) })).toHaveProperty(
       "cacheDependencies",
@@ -259,43 +193,5 @@ describe("declared policy content identity", () => {
         replayFrom: { runId: first.runId, nodeId: "sink" },
       }),
     ).rejects.toThrow(/REPLAY_POLICY_IDENTITY_MISMATCH/);
-  });
-
-  it("binds actual Basic@9 and role-aware review policies, leaving legacy manifests untouched", () => {
-    const basic = createBasicV9Registry(),
-      review = createReviewWorkflowV2Registry({ roleAware: true });
-    expect(
-      basic.get("B-02")!.manifest.cacheDependencies?.contentHashes[
-        ROLE_EFFECTIVENESS_POLICY.version
-      ],
-    ).toBe(hash(ROLE_EFFECTIVENESS_POLICY));
-    for (const nodeId of ["R-40", "R-41"]) {
-      expect(
-        review.get(nodeId)!.manifest.cacheDependencies?.contentHashes[
-          ROLE_AGGREGATION_POLICY.version
-        ],
-      ).toBe(hash(ROLE_AGGREGATION_POLICY));
-      expect(
-        review.get(nodeId)!.manifest.cacheDependencies?.contentHashes[
-          ROLE_MANA_CONSUMPTION_POLICY.version
-        ],
-      ).toBe(hash(ROLE_MANA_CONSUMPTION_POLICY));
-    }
-    expect(
-      review.get("D-14")!.manifest.cacheDependencies?.contentHashes[TUTOR_ACCESS_POLICY.version],
-    ).toBe(hash(TUTOR_ACCESS_POLICY));
-    expect(
-      review.get("M3-HANDOFF")!.manifest.cacheDependencies?.contentHashes[
-        FINAL_ARCHETYPE_POLICY.version
-      ],
-    ).toBe(hash(FINAL_ARCHETYPE_POLICY));
-    for (const nodeId of ["B-01", "D-12", "B-02"]) {
-      expect(createBasicV2Registry().get(nodeId)!.manifest).not.toHaveProperty("cacheDependencies");
-    }
-    for (const nodeId of ["D-14", "R-40", "R-41", "R-43", "M3-HANDOFF"]) {
-      expect(createReviewWorkflowV2Registry().get(nodeId)!.manifest).not.toHaveProperty(
-        "cacheDependencies",
-      );
-    }
   });
 });

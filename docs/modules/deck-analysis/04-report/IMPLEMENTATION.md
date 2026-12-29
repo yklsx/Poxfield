@@ -179,7 +179,6 @@ Report31 显式消费 Review39 对应的就绪、共享支援和特征归因。�
 | [src/modules/deck-analysis/04-report/policies.ts](../../../../src/modules/deck-analysis/04-report/policies.ts) | `implementation` | `module-owned` |
 | [src/modules/deck-analysis/04-report/report-compose-v2.ts](../../../../src/modules/deck-analysis/04-report/report-compose-v2.ts) | `implementation` | `module-owned` |
 | [src/modules/deck-analysis/04-report/report-enrichers-v2.ts](../../../../src/modules/deck-analysis/04-report/report-enrichers-v2.ts) | `implementation` | `module-owned` |
-| [src/modules/deck-analysis/04-report/reusable-workflow-v1.ts](../../../../src/modules/deck-analysis/04-report/reusable-workflow-v1.ts) | `implementation` | `module-owned` |
 | [src/modules/deck-analysis/04-report/version-diff-v2.ts](../../../../src/modules/deck-analysis/04-report/version-diff-v2.ts) | `implementation` | `module-owned` |
 | [src/modules/deck-analysis/04-report/workbench-analysis-runner.ts](../../../../src/modules/deck-analysis/04-report/workbench-analysis-runner.ts) | `implementation` | `module-owned` |
 | [src/modules/deck-analysis/04-report/workbench-analysis-store.ts](../../../../src/modules/deck-analysis/04-report/workbench-analysis-store.ts) | `implementation` | `module-owned` |

@@ -1,6 +1,4 @@
 import { z } from "zod";
-import { buildRoleEvidence } from "../roles/role-evidence";
-import { createWorkflowContentHash as hash } from "@/lib/workflow/content-hash";
 import {
   cardFactProfileSchema,
   deckValidationResultSchema,
@@ -203,152 +201,15 @@ export type SearchPoolBinding = z.infer<typeof searchPoolBindingSchema>;
 export type SearchPool = BasicAnalysisHandoffV7["staticSearchPools"][number];
 export type BoundSearchPoolInput = SearchPool & { searchBinding?: SearchPoolBinding };
 
-export const basicAnalysisHandoffV9Schema = basicAnalysisHandoffV7Schema
-  .extend({
-    schemaVersion: z.literal("BasicAnalysisHandoff@9"),
-    capabilityFeatures: basicCapabilityFeaturesV4Schema,
-    staticSearchPools: z.array(
-      basicAnalysisHandoffV7Schema.shape.staticSearchPools.element.extend({
-        searchBinding: searchPoolBindingSchema,
-      }),
-    ),
-    roleEffectiveness: z.custom<ReturnType<typeof buildRoleEvidence>>(
-      (v) =>
-        typeof v === "object" &&
-        v !== null &&
-        "schemaVersion" in v &&
-        [
-          "RoleEvidence@1",
-          "RoleEvidence@2",
-          "RoleEvidence@3",
-          "RoleEvidence@4",
-          "RoleEvidence@5",
-          "RoleEvidence@6",
-          "RoleEvidence@7",
-          "RoleEvidence@8",
-          "RoleEvidence@9",
-          "RoleEvidence@10",
-          "RoleEvidence@11",
-          "RoleEvidence@12",
-        ].includes(String(v.schemaVersion)),
-    ),
-  })
-  .superRefine((handoff, ctx) => {
-    try {
-      if (
-        hash(handoff.roleEffectiveness) ===
-        hash(
-          buildRoleEvidence(
-            handoff,
-            handoff.roleEffectiveness.schemaVersion === "RoleEvidence@12"
-              ? {
-                  topLibraryAccess: true,
-                  stackInteractions: true,
-                  lifecycleRoles: true,
-                  conditionalRoleReferences: true,
-                  drawScalingReferences: true,
-                  drawTriggerFactors: true,
-                  tutorUseFacts: true,
-                  drawPaymentScopes: true,
-                  drawTriggerOpportunities: true,
-                  drawChoiceReferences: true,
-                  protectionAttachmentReferences: true,
-                }
-              : handoff.roleEffectiveness.schemaVersion === "RoleEvidence@11"
-                ? {
-                    topLibraryAccess: true,
-                    stackInteractions: true,
-                    lifecycleRoles: true,
-                    conditionalRoleReferences: true,
-                    drawScalingReferences: true,
-                    drawTriggerFactors: true,
-                    tutorUseFacts: true,
-                    drawPaymentScopes: true,
-                    drawTriggerOpportunities: true,
-                    drawChoiceReferences: true,
-                  }
-                : handoff.roleEffectiveness.schemaVersion === "RoleEvidence@10"
-                  ? {
-                      topLibraryAccess: true,
-                      stackInteractions: true,
-                      lifecycleRoles: true,
-                      conditionalRoleReferences: true,
-                      drawScalingReferences: true,
-                      drawTriggerFactors: true,
-                      tutorUseFacts: true,
-                      drawPaymentScopes: true,
-                      drawTriggerOpportunities: true,
-                    }
-                  : handoff.roleEffectiveness.schemaVersion === "RoleEvidence@9"
-                    ? {
-                        topLibraryAccess: true,
-                        stackInteractions: true,
-                        lifecycleRoles: true,
-                        conditionalRoleReferences: true,
-                        drawScalingReferences: true,
-                        drawTriggerFactors: true,
-                        tutorUseFacts: true,
-                        drawPaymentScopes: true,
-                      }
-                    : handoff.roleEffectiveness.schemaVersion === "RoleEvidence@8"
-                      ? {
-                          topLibraryAccess: true,
-                          stackInteractions: true,
-                          lifecycleRoles: true,
-                          conditionalRoleReferences: true,
-                          drawScalingReferences: true,
-                          drawTriggerFactors: true,
-                          tutorUseFacts: true,
-                        }
-                      : handoff.roleEffectiveness.schemaVersion === "RoleEvidence@7"
-                        ? {
-                            topLibraryAccess: true,
-                            stackInteractions: true,
-                            lifecycleRoles: true,
-                            conditionalRoleReferences: true,
-                            drawScalingReferences: true,
-                            drawTriggerFactors: true,
-                          }
-                        : handoff.roleEffectiveness.schemaVersion === "RoleEvidence@6"
-                          ? {
-                              topLibraryAccess: true,
-                              stackInteractions: true,
-                              lifecycleRoles: true,
-                              conditionalRoleReferences: true,
-                              drawScalingReferences: true,
-                            }
-                          : handoff.roleEffectiveness.schemaVersion === "RoleEvidence@5"
-                            ? {
-                                topLibraryAccess: true,
-                                stackInteractions: true,
-                                lifecycleRoles: true,
-                                conditionalRoleReferences: true,
-                              }
-                            : handoff.roleEffectiveness.schemaVersion === "RoleEvidence@4"
-                              ? {
-                                  topLibraryAccess: true,
-                                  stackInteractions: true,
-                                  lifecycleRoles: true,
-                                }
-                              : handoff.roleEffectiveness.schemaVersion === "RoleEvidence@3"
-                                ? { topLibraryAccess: true, stackInteractions: true }
-                                : handoff.roleEffectiveness.schemaVersion === "RoleEvidence@2"
-                                  ? { topLibraryAccess: true }
-                                  : undefined,
-          ),
-        )
-      )
-        return;
-    } catch (error) {
-      ctx.addIssue({ code: "custom", path: ["roleEffectiveness"], message: String(error) });
-      return;
-    }
-    ctx.addIssue({
-      code: "custom",
-      path: ["roleEffectiveness"],
-      message: "Role evidence differs from bound source facts.",
-    });
-  });
+export const basicAnalysisHandoffV9Schema = basicAnalysisHandoffV7Schema.extend({
+  schemaVersion: z.literal("BasicAnalysisHandoff@9"),
+  capabilityFeatures: basicCapabilityFeaturesV4Schema,
+  staticSearchPools: z.array(
+    basicAnalysisHandoffV7Schema.shape.staticSearchPools.element.extend({
+      searchBinding: searchPoolBindingSchema,
+    }),
+  ),
+});
 
 export type BasicAnalysisHandoffV9 = z.infer<typeof basicAnalysisHandoffV9Schema>;
 export type RoleAwareBasicHandoff = BasicAnalysisHandoffV7 | BasicAnalysisHandoffV9;
