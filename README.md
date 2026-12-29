@@ -1,5 +1,7 @@
 # pox
 
+**English** | [简体中文](README.zh-CN.md)
+
 pox is a local-first MTG Commander (EDH) deck manager, auditable deck evaluator, and conversational deck-building assistant. Players import and edit deck lists in a full-canvas workbench, run a four-module analysis against the current deck snapshot so every conclusion traces back to deterministic or audited evidence, and unlock the Assistant to discuss card choices and generate constraint-checked swap proposals that the player explicitly reviews and applies.
 
 This repository showcases the design and implementation of the project. Because local card databases, compiled semantic catalogs, and a small set of gitignored internal schema/weight files are excluded, a fresh clone cannot be started directly or run the full pipeline out of the box. See [Repository scope and known limitations](#repository-scope-and-known-limitations).
