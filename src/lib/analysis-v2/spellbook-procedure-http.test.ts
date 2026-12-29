@@ -1,7 +1,8 @@
+import { createHash } from "node:crypto";
 import { describe, expect, it, vi } from "vitest";
-import { hashLuna6Bytes } from "@/lib/workflow/luna6-agent-artifacts";
 import { retrieveComboCandidatesV2 } from "./combo-retrieval-v2";
 import * as http from "./spellbook-procedure-http";
+const sha256 = (value: string) => createHash("sha256").update(value).digest("hex");
 const deck = { schemaVersion: "D13DeckIdentityInput@1", snapshotHash: "a".repeat(64), cards: [{ oracleId: "source-a", name: "Synthetic A", quantity: 1, zone: "command" }, { oracleId: "source-b", name: "Synthetic B", quantity: 2, zone: "main" }] };
 function body(included: unknown[] = []) { return { count: included.length, next: null, previous: null, results: { identity: "G", included, includedByChangingCommanders: [], almostIncluded: [], almostIncludedByAddingColors: [], almostIncludedByChangingCommanders: [], almostIncludedByAddingColorsAndChangingCommanders: [] } }; }
 function variant() { return { id: "synthetic", description: "Derived-mutation original source text.", manaNeeded: "", easyPrerequisites: "Synthetic condition.", notablePrerequisites: "", notes: "", requires: [], produces: [{ quantity: 1, feature: { name: "Synthetic result" } }], uses: [
@@ -16,7 +17,7 @@ describe("single-request original-procedure API capture", () => {
     const captured = await source.capture(deck); expect(fetcher).toHaveBeenCalledTimes(1);
     const call = fetcher.mock.calls[0] as unknown as [string, RequestInit];
     expect(JSON.parse(call[1].body as string)).toEqual({ commanders: [{ card: "Synthetic A", quantity: 1 }], main: [{ card: "Synthetic B", quantity: 2 }] });
-    expect(call[1].redirect).toBe("error"); expect(captured.sourceQuery.responseHash).toBe(hashLuna6Bytes(raw));
+    expect(call[1].redirect).toBe("error"); expect(captured.sourceQuery.responseHash).toBe(sha256(raw));
     expect(captured.license.redistribution).toBe("prohibited"); expect(captured.license.attribution).toContain("Commander Spellbook");
     const result = retrieveComboCandidatesV2(deck, captured); expect(result[0].sourceProcedure.description).toEqual({ status: "present", value: variant().description });
     expect(result[0].components[1].requiredQuantity).toBe(2); expect(result[0].verification).toBe("candidate-not-rule-verified");

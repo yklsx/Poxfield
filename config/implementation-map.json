@@ -81,12 +81,6 @@
       "placement": "provenance-sensitive-original"
     },
     {
-      "path": "scripts/audit-archetype-policy.ts",
-      "moduleId": "review",
-      "role": "command",
-      "placement": "module-owned"
-    },
-    {
       "path": "scripts/bench-hard10-m1-m4.ts",
       "moduleId": "report",
       "role": "command",
@@ -99,34 +93,10 @@
       "placement": "module-owned"
     },
     {
-      "path": "scripts/check-analysis-independent-chain.ts",
-      "moduleId": "workflow",
-      "role": "command",
-      "placement": "provenance-sensitive-original"
-    },
-    {
-      "path": "scripts/check-analysis-s22-gate.ts",
-      "moduleId": "synergy",
-      "role": "command",
-      "placement": "provenance-sensitive-original"
-    },
-    {
-      "path": "scripts/check-independent-analysis-fixture-gate.ts",
-      "moduleId": "workflow",
-      "role": "command",
-      "placement": "provenance-sensitive-original"
-    },
-    {
       "path": "scripts/check-model-provider.ts",
       "moduleId": "workflow",
       "role": "command",
       "placement": "provenance-sensitive-original"
-    },
-    {
-      "path": "scripts/compare-v1-v2-analysis.ts",
-      "moduleId": "workflow",
-      "role": "command",
-      "placement": "shared-original"
     },
     {
       "path": "scripts/db-query.ts",
@@ -153,28 +123,10 @@
       "placement": "provenance-sensitive-original"
     },
     {
-      "path": "scripts/lib/independent-analysis-gate.ts",
-      "moduleId": "workflow",
-      "role": "command-support",
-      "placement": "provenance-sensitive-original"
-    },
-    {
       "path": "scripts/pox-npm.ps1",
       "moduleId": "workflow",
       "role": "command",
       "placement": "provenance-sensitive-original"
-    },
-    {
-      "path": "scripts/run-module3-v2-review.ts",
-      "moduleId": "review",
-      "role": "command",
-      "placement": "module-owned"
-    },
-    {
-      "path": "scripts/run-module4-v2-report.ts",
-      "moduleId": "report",
-      "role": "command",
-      "placement": "preserved-source"
     },
     {
       "path": "scripts/sync-mana-symbols.ts",
@@ -196,12 +148,6 @@
     },
     {
       "path": "scripts/test-moxfield-playwright.ts",
-      "moduleId": "workflow",
-      "role": "command",
-      "placement": "provenance-sensitive-original"
-    },
-    {
-      "path": "scripts/verify-frozen-analysis-node.ts",
       "moduleId": "workflow",
       "role": "command",
       "placement": "provenance-sensitive-original"
@@ -333,12 +279,6 @@
       "placement": "framework-convention"
     },
     {
-      "path": "src/legacy/data-foundation/card-printings.ts",
-      "moduleId": "data",
-      "role": "implementation",
-      "placement": "legacy-isolated"
-    },
-    {
       "path": "src/lib/__tests__/cards.test.ts",
       "moduleId": "data",
       "role": "test",
@@ -429,12 +369,6 @@
       "placement": "shared-original"
     },
     {
-      "path": "src/lib/__tests__/llm-corpus-selection.test.ts",
-      "moduleId": "workflow",
-      "role": "test",
-      "placement": "shared-original"
-    },
-    {
       "path": "src/lib/__tests__/mana-analysis.test.ts",
       "moduleId": "basic",
       "role": "test",
@@ -477,12 +411,6 @@
       "placement": "shared-original"
     },
     {
-      "path": "src/lib/__tests__/phase3-gate-selection.test.ts",
-      "moduleId": "workflow",
-      "role": "test",
-      "placement": "shared-original"
-    },
-    {
       "path": "src/lib/__tests__/phase3-gate1-artifact.test.ts",
       "moduleId": "workflow",
       "role": "test",
@@ -497,12 +425,6 @@
     {
       "path": "src/lib/__tests__/phase5-policy.test.ts",
       "moduleId": "review",
-      "role": "test",
-      "placement": "shared-original"
-    },
-    {
-      "path": "src/lib/__tests__/phase6-run-contracts.test.ts",
-      "moduleId": "workflow",
       "role": "test",
       "placement": "shared-original"
     },
@@ -585,18 +507,6 @@
       "placement": "shared-original"
     },
     {
-      "path": "src/lib/__tests__/workflow-run-contracts.test.ts",
-      "moduleId": "workflow",
-      "role": "test",
-      "placement": "shared-original"
-    },
-    {
-      "path": "src/lib/__tests__/workflow-sqlite-store.test.ts",
-      "moduleId": "workflow",
-      "role": "test",
-      "placement": "provenance-sensitive-original"
-    },
-    {
       "path": "src/lib/__tests__/workflow-v1.test.ts",
       "moduleId": "workflow",
       "role": "test",
@@ -627,32 +537,8 @@
       "placement": "provenance-sensitive-original"
     },
     {
-      "path": "src/lib/analysis-feasibility/finite-event-families.test.ts",
-      "moduleId": "workflow",
-      "role": "test",
-      "placement": "module-owned"
-    },
-    {
-      "path": "src/lib/analysis-feasibility/finite-event-families.ts",
-      "moduleId": "workflow",
-      "role": "implementation",
-      "placement": "module-owned"
-    },
-    {
-      "path": "src/lib/analysis-v2/__fixtures__/candidate-plan-fixture.ts",
-      "moduleId": "review",
-      "role": "implementation",
-      "placement": "provenance-sensitive-original"
-    },
-    {
       "path": "src/lib/analysis-v2/__fixtures__/mechanism-fixture.ts",
       "moduleId": "synergy",
-      "role": "implementation",
-      "placement": "provenance-sensitive-original"
-    },
-    {
-      "path": "src/lib/analysis-v2/__fixtures__/online-source-fixture.ts",
-      "moduleId": "workflow",
       "role": "implementation",
       "placement": "provenance-sensitive-original"
     },
@@ -670,78 +556,6 @@
     },
     {
       "path": "src/lib/analysis-v2/ability-methods.ts",
-      "moduleId": "workflow",
-      "role": "implementation",
-      "placement": "provenance-sensitive-original"
-    },
-    {
-      "path": "src/lib/analysis-v2/agent-authoring-verification.ts",
-      "moduleId": "workflow",
-      "role": "implementation",
-      "placement": "provenance-sensitive-original"
-    },
-    {
-      "path": "src/lib/analysis-v2/agent-generation-context.test.ts",
-      "moduleId": "workflow",
-      "role": "test",
-      "placement": "provenance-sensitive-original"
-    },
-    {
-      "path": "src/lib/analysis-v2/agent-generation-context.ts",
-      "moduleId": "workflow",
-      "role": "implementation",
-      "placement": "provenance-sensitive-original"
-    },
-    {
-      "path": "src/lib/analysis-v2/agent-generation-executor.test.ts",
-      "moduleId": "workflow",
-      "role": "test",
-      "placement": "provenance-sensitive-original"
-    },
-    {
-      "path": "src/lib/analysis-v2/agent-response-writer.test.ts",
-      "moduleId": "workflow",
-      "role": "test",
-      "placement": "provenance-sensitive-original"
-    },
-    {
-      "path": "src/lib/analysis-v2/agent-response-writer.ts",
-      "moduleId": "workflow",
-      "role": "implementation",
-      "placement": "provenance-sensitive-original"
-    },
-    {
-      "path": "src/lib/analysis-v2/analysis-candidate-pool.test.ts",
-      "moduleId": "review",
-      "role": "test",
-      "placement": "provenance-sensitive-original"
-    },
-    {
-      "path": "src/lib/analysis-v2/analysis-candidate-pool.ts",
-      "moduleId": "review",
-      "role": "implementation",
-      "placement": "provenance-sensitive-original"
-    },
-    {
-      "path": "src/lib/analysis-v2/candidate-plan.test.ts",
-      "moduleId": "review",
-      "role": "test",
-      "placement": "provenance-sensitive-original"
-    },
-    {
-      "path": "src/lib/analysis-v2/candidate-plan.ts",
-      "moduleId": "review",
-      "role": "implementation",
-      "placement": "provenance-sensitive-original"
-    },
-    {
-      "path": "src/lib/analysis-v2/capability-identity.test.ts",
-      "moduleId": "workflow",
-      "role": "test",
-      "placement": "provenance-sensitive-original"
-    },
-    {
-      "path": "src/lib/analysis-v2/capability-identity.ts",
       "moduleId": "workflow",
       "role": "implementation",
       "placement": "provenance-sensitive-original"
@@ -771,204 +585,6 @@
       "placement": "provenance-sensitive-original"
     },
     {
-      "path": "src/lib/analysis-v2/complete-ledger-node.test.ts",
-      "moduleId": "review",
-      "role": "test",
-      "placement": "provenance-sensitive-original"
-    },
-    {
-      "path": "src/lib/analysis-v2/complete-ledger-node.ts",
-      "moduleId": "review",
-      "role": "implementation",
-      "placement": "provenance-sensitive-original"
-    },
-    {
-      "path": "src/lib/analysis-v2/deck-context-adapter.ts",
-      "moduleId": "initial",
-      "role": "implementation",
-      "placement": "provenance-sensitive-original"
-    },
-    {
-      "path": "src/lib/analysis-v2/deck-context.ts",
-      "moduleId": "initial",
-      "role": "implementation",
-      "placement": "provenance-sensitive-original"
-    },
-    {
-      "path": "src/lib/analysis-v2/final-ledger.test.ts",
-      "moduleId": "review",
-      "role": "test",
-      "placement": "provenance-sensitive-original"
-    },
-    {
-      "path": "src/lib/analysis-v2/final-ledger.ts",
-      "moduleId": "review",
-      "role": "implementation",
-      "placement": "provenance-sensitive-original"
-    },
-    {
-      "path": "src/lib/analysis-v2/frozen-adapters.ts",
-      "moduleId": "workflow",
-      "role": "implementation",
-      "placement": "provenance-sensitive-original"
-    },
-    {
-      "path": "src/lib/analysis-v2/frozen-node.test.ts",
-      "moduleId": "workflow",
-      "role": "test",
-      "placement": "provenance-sensitive-original"
-    },
-    {
-      "path": "src/lib/analysis-v2/frozen-node.ts",
-      "moduleId": "workflow",
-      "role": "implementation",
-      "placement": "provenance-sensitive-original"
-    },
-    {
-      "path": "src/lib/analysis-v2/frozen-source-registry.ts",
-      "moduleId": "workflow",
-      "role": "implementation",
-      "placement": "provenance-sensitive-original"
-    },
-    {
-      "path": "src/lib/analysis-v2/gate-progression.test.ts",
-      "moduleId": "workflow",
-      "role": "test",
-      "placement": "provenance-sensitive-original"
-    },
-    {
-      "path": "src/lib/analysis-v2/gate-progression.ts",
-      "moduleId": "workflow",
-      "role": "implementation",
-      "placement": "provenance-sensitive-original"
-    },
-    {
-      "path": "src/lib/analysis-v2/independent-fixture-scope.test.ts",
-      "moduleId": "workflow",
-      "role": "test",
-      "placement": "provenance-sensitive-original"
-    },
-    {
-      "path": "src/lib/analysis-v2/independent-fixture-scope.ts",
-      "moduleId": "workflow",
-      "role": "implementation",
-      "placement": "provenance-sensitive-original"
-    },
-    {
-      "path": "src/lib/analysis-v2/independent-node-adapters.ts",
-      "moduleId": "workflow",
-      "role": "implementation",
-      "placement": "provenance-sensitive-original"
-    },
-    {
-      "path": "src/lib/analysis-v2/known-combo-analysis.test.ts",
-      "moduleId": "combos",
-      "role": "test",
-      "placement": "provenance-sensitive-original"
-    },
-    {
-      "path": "src/lib/analysis-v2/known-combo-analysis.ts",
-      "moduleId": "combos",
-      "role": "implementation",
-      "placement": "provenance-sensitive-original"
-    },
-    {
-      "path": "src/lib/analysis-v2/mechanism-analysis.test.ts",
-      "moduleId": "synergy",
-      "role": "test",
-      "placement": "provenance-sensitive-original"
-    },
-    {
-      "path": "src/lib/analysis-v2/mechanism-analysis.ts",
-      "moduleId": "synergy",
-      "role": "implementation",
-      "placement": "provenance-sensitive-original"
-    },
-    {
-      "path": "src/lib/analysis-v2/mechanism-candidates.test.ts",
-      "moduleId": "synergy",
-      "role": "test",
-      "placement": "provenance-sensitive-original"
-    },
-    {
-      "path": "src/lib/analysis-v2/mechanism-candidates.ts",
-      "moduleId": "synergy",
-      "role": "implementation",
-      "placement": "provenance-sensitive-original"
-    },
-    {
-      "path": "src/lib/analysis-v2/mechanism-policy.ts",
-      "moduleId": "workflow",
-      "role": "implementation",
-      "placement": "provenance-sensitive-original"
-    },
-    {
-      "path": "src/lib/analysis-v2/online-audit-catalog.test.ts",
-      "moduleId": "review",
-      "role": "test",
-      "placement": "provenance-sensitive-original"
-    },
-    {
-      "path": "src/lib/analysis-v2/online-audit-catalog.ts",
-      "moduleId": "review",
-      "role": "implementation",
-      "placement": "provenance-sensitive-original"
-    },
-    {
-      "path": "src/lib/analysis-v2/online-audit-static.test.ts",
-      "moduleId": "review",
-      "role": "test",
-      "placement": "provenance-sensitive-original"
-    },
-    {
-      "path": "src/lib/analysis-v2/online-audit.test.ts",
-      "moduleId": "review",
-      "role": "test",
-      "placement": "provenance-sensitive-original"
-    },
-    {
-      "path": "src/lib/analysis-v2/online-audit.ts",
-      "moduleId": "review",
-      "role": "implementation",
-      "placement": "provenance-sensitive-original"
-    },
-    {
-      "path": "src/lib/analysis-v2/request-static-contract.test.ts",
-      "moduleId": "workflow",
-      "role": "test",
-      "placement": "provenance-sensitive-original"
-    },
-    {
-      "path": "src/lib/analysis-v2/request-static-contract.ts",
-      "moduleId": "workflow",
-      "role": "implementation",
-      "placement": "provenance-sensitive-original"
-    },
-    {
-      "path": "src/lib/analysis-v2/request-static-types-v2.test.ts",
-      "moduleId": "workflow",
-      "role": "test",
-      "placement": "provenance-sensitive-original"
-    },
-    {
-      "path": "src/lib/analysis-v2/request-static-types-v2.ts",
-      "moduleId": "workflow",
-      "role": "implementation",
-      "placement": "provenance-sensitive-original"
-    },
-    {
-      "path": "src/lib/analysis-v2/request-static-types.test.ts",
-      "moduleId": "workflow",
-      "role": "test",
-      "placement": "provenance-sensitive-original"
-    },
-    {
-      "path": "src/lib/analysis-v2/request-static-types.ts",
-      "moduleId": "workflow",
-      "role": "implementation",
-      "placement": "provenance-sensitive-original"
-    },
-    {
       "path": "src/lib/analysis-v2/rule-evidence.test.ts",
       "moduleId": "workflow",
       "role": "test",
@@ -977,66 +593,6 @@
     {
       "path": "src/lib/analysis-v2/rule-evidence.ts",
       "moduleId": "workflow",
-      "role": "implementation",
-      "placement": "provenance-sensitive-original"
-    },
-    {
-      "path": "src/lib/analysis-v2/s20-abilities-v2.test.ts",
-      "moduleId": "data",
-      "role": "test",
-      "placement": "provenance-sensitive-original"
-    },
-    {
-      "path": "src/lib/analysis-v2/s20-abilities-v2.ts",
-      "moduleId": "data",
-      "role": "implementation",
-      "placement": "provenance-sensitive-original"
-    },
-    {
-      "path": "src/lib/analysis-v2/s20-abilities-v3.test.ts",
-      "moduleId": "data",
-      "role": "test",
-      "placement": "provenance-sensitive-original"
-    },
-    {
-      "path": "src/lib/analysis-v2/s20-abilities-v3.ts",
-      "moduleId": "data",
-      "role": "implementation",
-      "placement": "provenance-sensitive-original"
-    },
-    {
-      "path": "src/lib/analysis-v2/s20-abilities-v4.test.ts",
-      "moduleId": "data",
-      "role": "test",
-      "placement": "provenance-sensitive-original"
-    },
-    {
-      "path": "src/lib/analysis-v2/s20-abilities-v4.ts",
-      "moduleId": "data",
-      "role": "implementation",
-      "placement": "provenance-sensitive-original"
-    },
-    {
-      "path": "src/lib/analysis-v2/s20-abilities-v5.test.ts",
-      "moduleId": "data",
-      "role": "test",
-      "placement": "provenance-sensitive-original"
-    },
-    {
-      "path": "src/lib/analysis-v2/s20-abilities-v5.ts",
-      "moduleId": "data",
-      "role": "implementation",
-      "placement": "provenance-sensitive-original"
-    },
-    {
-      "path": "src/lib/analysis-v2/s20-abilities.test.ts",
-      "moduleId": "data",
-      "role": "test",
-      "placement": "provenance-sensitive-original"
-    },
-    {
-      "path": "src/lib/analysis-v2/s20-abilities.ts",
-      "moduleId": "data",
       "role": "implementation",
       "placement": "provenance-sensitive-original"
     },
@@ -1101,12 +657,6 @@
       "placement": "compatibility-export"
     },
     {
-      "path": "src/lib/llm-corpus-selection.ts",
-      "moduleId": "workflow",
-      "role": "implementation",
-      "placement": "provenance-sensitive-original"
-    },
-    {
       "path": "src/lib/mana-symbol-catalog.json",
       "moduleId": "workflow",
       "role": "validation-data",
@@ -1162,18 +712,6 @@
     },
     {
       "path": "src/lib/workflow/engine.ts",
-      "moduleId": "workflow",
-      "role": "implementation",
-      "placement": "provenance-sensitive-original"
-    },
-    {
-      "path": "src/lib/workflow/luna6-agent-artifacts.ts",
-      "moduleId": "workflow",
-      "role": "implementation",
-      "placement": "provenance-sensitive-original"
-    },
-    {
-      "path": "src/lib/workflow/luna6-gate-attempt.ts",
       "moduleId": "workflow",
       "role": "implementation",
       "placement": "provenance-sensitive-original"
@@ -1263,12 +801,6 @@
       "placement": "provenance-sensitive-original"
     },
     {
-      "path": "src/lib/workflow/run-contracts.ts",
-      "moduleId": "workflow",
-      "role": "implementation",
-      "placement": "provenance-sensitive-original"
-    },
-    {
       "path": "src/lib/workflow/semantic-cache.ts",
       "moduleId": "workflow",
       "role": "implementation",
@@ -1288,18 +820,6 @@
     },
     {
       "path": "src/lib/workflow/semantic-invocation-runtime.ts",
-      "moduleId": "workflow",
-      "role": "implementation",
-      "placement": "provenance-sensitive-original"
-    },
-    {
-      "path": "src/lib/workflow/sqlite-store.ts",
-      "moduleId": "workflow",
-      "role": "implementation",
-      "placement": "provenance-sensitive-original"
-    },
-    {
-      "path": "src/lib/workflow/workflow-ids.ts",
       "moduleId": "workflow",
       "role": "implementation",
       "placement": "provenance-sensitive-original"
@@ -1330,12 +850,6 @@
     },
     {
       "path": "src/modules/data-foundation/__tests__/card-details-render.test.ts",
-      "moduleId": "data",
-      "role": "test",
-      "placement": "module-owned"
-    },
-    {
-      "path": "src/modules/data-foundation/__tests__/card-printings.test.ts",
       "moduleId": "data",
       "role": "test",
       "placement": "module-owned"
@@ -1461,18 +975,6 @@
       "placement": "module-owned"
     },
     {
-      "path": "src/modules/deck-analysis/01-basic-analysis/__tests__/analysis-content-identity.test.ts",
-      "moduleId": "basic",
-      "role": "test",
-      "placement": "module-owned"
-    },
-    {
-      "path": "src/modules/deck-analysis/01-basic-analysis/analysis-content-identity.ts",
-      "moduleId": "basic",
-      "role": "implementation",
-      "placement": "module-owned"
-    },
-    {
       "path": "src/modules/deck-analysis/01-basic-analysis/__tests__/basic-entry.test.ts",
       "moduleId": "basic",
       "role": "test",
@@ -1480,18 +982,6 @@
     },
     {
       "path": "src/modules/deck-analysis/01-basic-analysis/basic-v2.ts",
-      "moduleId": "basic",
-      "role": "implementation",
-      "placement": "module-owned"
-    },
-    {
-      "path": "src/modules/deck-analysis/01-basic-analysis/__tests__/capability-features.test.ts",
-      "moduleId": "basic",
-      "role": "test",
-      "placement": "module-owned"
-    },
-    {
-      "path": "src/modules/deck-analysis/01-basic-analysis/capability-features.ts",
       "moduleId": "basic",
       "role": "implementation",
       "placement": "module-owned"
@@ -1587,20 +1077,8 @@
       "placement": "module-owned"
     },
     {
-      "path": "src/modules/deck-analysis/02-advanced-analysis/combos/fixed-combos.ts",
-      "moduleId": "combos",
-      "role": "implementation",
-      "placement": "module-owned"
-    },
-    {
       "path": "src/modules/deck-analysis/02-advanced-analysis/combos/spellbook-metadata-v2.ts",
       "moduleId": "combos",
-      "role": "implementation",
-      "placement": "module-owned"
-    },
-    {
-      "path": "src/modules/deck-analysis/02-advanced-analysis/initial-plan/fixed-plan.ts",
-      "moduleId": "initial",
       "role": "implementation",
       "placement": "module-owned"
     },
@@ -2031,12 +1509,6 @@
       "placement": "module-owned"
     },
     {
-      "path": "src/modules/deck-management/__tests__/deck-template-selection.test.ts",
-      "moduleId": "management",
-      "role": "test",
-      "placement": "module-owned"
-    },
-    {
       "path": "src/modules/deck-management/__tests__/deck-url-importer.test.ts",
       "moduleId": "management",
       "role": "test",
@@ -2139,12 +1611,6 @@
       "placement": "module-owned"
     },
     {
-      "path": "src/modules/deck-management/components/DeckToolsDrawer.tsx",
-      "moduleId": "management",
-      "role": "implementation",
-      "placement": "module-owned"
-    },
-    {
       "path": "src/modules/deck-management/components/DeckWorkbench.tsx",
       "moduleId": "management",
       "role": "implementation",
@@ -2212,12 +1678,6 @@
     },
     {
       "path": "src/modules/deck-management/deck-store.ts",
-      "moduleId": "management",
-      "role": "implementation",
-      "placement": "module-owned"
-    },
-    {
-      "path": "src/modules/deck-management/deck-template-selection.ts",
       "moduleId": "management",
       "role": "implementation",
       "placement": "module-owned"
@@ -2441,12 +1901,6 @@
     {
       "path": "src/modules/deck-management/index.ts",
       "moduleId": "management",
-      "role": "implementation",
-      "placement": "module-owned"
-    },
-    {
-      "path": "src/modules/deck-analysis/01-basic-analysis/source-binding.ts",
-      "moduleId": "basic",
       "role": "implementation",
       "placement": "module-owned"
     },
@@ -3097,12 +2551,6 @@
       "moduleId": "synergy",
       "role": "test",
       "placement": "module-owned"
-    },
-    {
-      "path": "src/lib/analysis-v2/__fixtures__/deck-context-fixture.ts",
-      "moduleId": "initial",
-      "role": "implementation",
-      "placement": "provenance-sensitive-original"
     }
   ]
 }

@@ -7,7 +7,6 @@ import {
   characteristicProofSchema,
   staticCharacteristicsSchema,
 } from "./static/static-characteristics";
-import { basicCapabilityFeaturesSchema } from "./capability-features";
 import {
   cardFactProfileSchema,
   commanderBracketPolicySnapshotSchema,
@@ -364,21 +363,6 @@ export const basicAnalysisHandoffV4Schema = projectedHandoffFields
     schemaVersion: z.literal("BasicAnalysisHandoff@4"),
   })
   .refine(bindsConstruction, "Construction evidence differs from the bound deck.");
-export const basicAnalysisHandoffV5Schema = projectedHandoffFields
-  .extend({
-    schemaVersion: z.literal("BasicAnalysisHandoff@5"),
-    capabilityFeatures: basicCapabilityFeaturesSchema,
-  })
-  .refine(bindsConstruction, "Construction evidence differs from the bound deck.")
-  .refine(
-    (handoff) =>
-      handoff.capabilityFeatures.selection.snapshotHash === handoff.snapshot.contentHash &&
-      handoff.capabilityFeatures.selection.semanticSelection.snapshotId ===
-        handoff.semanticSelection.snapshotId &&
-      handoff.capabilityFeatures.selection.semanticSelection.receiptHash ===
-        handoff.semanticSelection.receiptHash,
-    "Capability features differ from the bound deck or semantic selection.",
-  );
 export const basicAnalysisHandoffInputSchema = z.discriminatedUnion("schemaVersion", [
   basicAnalysisHandoffV2Schema,
   basicAnalysisHandoffV3Schema,

@@ -2,7 +2,6 @@ import React from "react";
 import { describe, expect, it } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 import DeckCards from "@/modules/deck-management/components/DeckCards";
-import DeckToolsDrawer from "@/modules/deck-management/components/DeckToolsDrawer";
 import type { ResolvedCard } from "@/modules/deck-management/deck-cards";
 import { runReviewEvaluationWorkflowV2 } from "../../03-review-and-evaluation";
 import {
@@ -84,27 +83,6 @@ describe("Module 4 UI: AnalysisReportView & DeckCards interactive highlight/prev
     expect(html).not.toMatch(/[\p{Script=Han}]/u);
     expect(html).not.toContain("weightedTotal");
     expect(html).not.toContain("cardScoreBaseline10");
-
-    // DeckToolsDrawer keeps default placeholder when report is null and renders AnalysisReportView when report is provided.
-    const emptyDrawerHtml = renderToStaticMarkup(
-      React.createElement(DeckToolsDrawer, {
-        open: true,
-        onOpenChange: () => {},
-        onPinnedChange: () => {},
-      }),
-    );
-    expect(emptyDrawerHtml).toContain("This version has not been analyzed");
-
-    const loadedDrawerHtml = renderToStaticMarkup(
-      React.createElement(DeckToolsDrawer, {
-        open: true,
-        onOpenChange: () => {},
-        onPinnedChange: () => {},
-        report,
-      }),
-    );
-    expect(loadedDrawerHtml).toContain('data-report-version="2.3.0"');
-    expect(loadedDrawerHtml).not.toContain("This version has not been analyzed");
   });
 
   it("highlights matching cards and dims non-matching cards in DeckCards when highlightedOracleIds is set", () => {

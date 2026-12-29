@@ -9,11 +9,12 @@ import {
 import { validateComboSourceProcedure } from "@/lib/analysis-v2/combo-source-procedure";
 import type { CardFactProfile, ResolvedDeckSnapshot } from "@/lib/workflow/contracts";
 import { computeManaCostMv, getEffectiveCastableCost } from "../../01-basic-analysis/mana-v2";
-import { comboOutletValuePolicy, type ComboOutlet } from "./fixed-combos";
 import {
   COMBO_FEATURE_SCORE_POLICY_VERSION,
+  comboOutletValuePolicy,
   scoreComboFeaturesV1,
   type ComboFeatureScoreBreakdown,
+  type ComboOutlet,
   type HelperTriggerKind,
   type SpellbookBracketTag,
   type SpellbookFeatureInput,

@@ -11,15 +11,6 @@ vi.mock("@/lib/cards", async (original) => ({
   ...(await original<typeof import("@/lib/cards")>()),
   getDb: () => state.db,
 }));
-vi.mock("@/legacy/data-foundation/card-printings", () => ({
-  loadCardPrintings: () => {
-    throw new Error("Network must not be used");
-  },
-  printingRepository: () => ({}),
-  applyPrinting: () => {
-    throw new Error("Legacy printing path");
-  },
-}));
 import { POST } from "@/app/api/decks/resolve/route";
 describe("local bulk deck resolution", () => {
   beforeEach(() => {

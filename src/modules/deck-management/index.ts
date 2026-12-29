@@ -6,7 +6,6 @@ export * from "./deck-color-statistics";
 export * from "./deck-construction";
 export * from "./deck-printing-picker";
 export * from "./deck-store";
-export * from "./deck-template-selection";
 export * from "./deck-workbench";
 export * from "./editor-default-printing";
 export * from "./navigation-guard";

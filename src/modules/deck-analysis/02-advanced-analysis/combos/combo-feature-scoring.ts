@@ -1,7 +1,46 @@
 import { z } from "zod";
 import { createWorkflowContentHash } from "@/lib/workflow/content-hash";
-import type { ComboOutlet } from "./fixed-combos";
 import rawComboFeatureCatalogV1 from "./combo-feature-scores-v1.json";
+
+const outletText = z.string().min(1).max(4000);
+const outletStepRefs = z.array(outletText).min(1).max(32);
+export const comboOutletSchema = z.discriminatedUnion("kind", [
+  z.strictObject({
+    kind: z.literal("game-end"),
+    stepKeys: outletStepRefs,
+    outcome: z.enum(["you-win", "all-opponents-lose"]),
+    description: outletText,
+  }),
+  z.strictObject({
+    kind: z.literal("sustained-restriction"),
+    stepKeys: outletStepRefs,
+    affected: outletText,
+    scope: outletText,
+    maintenance: outletText,
+  }),
+  z.strictObject({
+    kind: z.literal("repeatable-resource"),
+    stepKeys: outletStepRefs,
+    resource: outletText,
+    netPerCycle: z.number().int().positive(),
+  }),
+  z.strictObject({
+    kind: z.literal("finite-benefit"),
+    stepKeys: outletStepRefs,
+    description: outletText,
+    limit: outletText,
+  }),
+]);
+export type ComboOutlet = z.infer<typeof comboOutletSchema>;
+export const comboOutletValuePolicy = {
+  schemaVersion: "ComboOutletValuePolicy@1",
+  values: {
+    "game-end": 4,
+    "sustained-restriction": 3,
+    "repeatable-resource": 2,
+    "finite-benefit": 1,
+  },
+} as const;
 
 export const COMBO_FEATURE_SCORE_POLICY_VERSION = "ComboFeatureScorePolicy@1" as const;
 export const COMBO_FEATURE_SCORE_CATALOG_VERSION = "ComboFeatureScoreCatalog@1" as const;

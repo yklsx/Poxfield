@@ -8,11 +8,21 @@ import {
 import type { ModelGenerateResponse, ModelProvider } from "@/lib/workflow/model-provider-contracts";
 import type { RoleAwareBasicHandoff as BasicAnalysisHandoffV7 } from "../../01-basic-analysis/basic-v2";
 import { getCurveDisplayCost } from "../../01-basic-analysis/mana-v2";
-import {
-  abilityReferenceSchema,
-  boundAbilityReferenceSchema,
-  type AbilityReference,
-} from "./fixed-plan";
+
+const abilityRefText = z.string().trim().min(1).max(3000);
+export const abilityReferenceSchema = z.strictObject({
+  oracleId: abilityRefText,
+  definitionId: abilityRefText,
+  pointer: z
+    .string()
+    .regex(
+      /^\/(?:abilities|ruleProcedures)\/\d+(?:\/(?:instructions|queries|conditions|events|costs)\/\d+)?$/,
+    ),
+});
+export type AbilityReference = z.infer<typeof abilityReferenceSchema>;
+export const boundAbilityReferenceSchema = abilityReferenceSchema.extend({
+  oracleEvidence: z.array(evidenceRefSchema),
+});
 
 export const S24_INITIAL_PLAN_V2_VERSION = "4.4.0" as const;
 export const S24_DRAFT_PROMPT_VERSION = "s24-initial-plan-v2-draft@4.4.0" as const;
