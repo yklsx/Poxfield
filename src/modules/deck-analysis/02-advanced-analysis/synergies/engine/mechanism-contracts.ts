@@ -1,11 +1,12 @@
 import { z } from "zod";
 import type { CardFactProfile } from "@/lib/workflow/contracts";
+import type { ForgeCardIR } from "@/modules/data-foundation/forge-compiler/contracts";
 import type { SelectorAst } from "@/modules/data-foundation/semantics/selector-evaluator";
 import type { projectCardCapabilitiesV2 } from "@/modules/data-foundation/semantics/capability-projection-v2";
 import type { RoleAwareBasicHandoff as BasicAnalysisHandoffV7 } from "../../../01-basic-analysis/basic-v2";
 import { SYNERGY_BASE_SCORE_POLICY_V1, synergyScoreBreakdownSchema } from "../synergy-scoring-v2";
 
-export const MECHANISM_ENGINE_V2_VERSION = "6.4.0";
+export const MECHANISM_ENGINE_V2_VERSION = "7.0.0";
 export const MECHANISM_POLICY_V2 = {
   version: "MechanismPolicy@2",
   comparisons: 1_000_000,
@@ -107,7 +108,7 @@ export type SynergyAnchorV2 = z.infer<typeof synergyAnchorSchema>;
 
 export const mechanismsV2Schema = z.strictObject({
   schemaVersion: z.literal("MechanismsV2@1"),
-  nodeVersion: z.enum(["6.2.0", "6.3.0", "6.4.0"]),
+  nodeVersion: z.enum(["6.2.0", "6.3.0", "6.4.0", "7.0.0"]),
   policyVersion: z.literal(MECHANISM_POLICY_V2.version),
   scoringPolicyVersion: z.literal(SYNERGY_BASE_SCORE_POLICY_V1.schemaVersion).optional(),
   modelCalls: z.literal(0),
@@ -254,6 +255,8 @@ export type MechanismEngineContext = {
   triggers: TriggerEntry[];
   castHistoryGuardedDefs: Set<string>;
   oneShotDefIds: Set<string>;
+  oncePerTurnDefIds?: Set<string>;
+  forgeCardsByOracle?: ReadonlyMap<string, ForgeCardIR>;
   tokenCreators: OperationEntry[];
   sacConsumers: SacConsumer[];
   destroyOps: OperationEntry[];

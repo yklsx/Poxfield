@@ -280,6 +280,11 @@ export async function executeUnifiedWorkbenchAnalysis(
     maximumPages: 8,
   });
   const captured = await sbClient.capture(createD13DeckIdentity(snapshot));
+  if (!consumed.forgeCardsByOracle || consumed.forgeCardsByOracle.size === 0) {
+    throw new Error(
+      "S-21@7.0.0 requires non-empty forgeCardsByOracle from the Forge catalog in workbench analysis.",
+    );
+  }
   const mechanisms = buildMechanismsV2(basic, {
     forgeCardsByOracle: consumed.forgeCardsByOracle,
   });

@@ -3945,7 +3945,67 @@
       "placement": "module-owned"
     },
     {
+      "path": "src/modules/deck-analysis/02-advanced-analysis/synergies/engine/forge-signal-index.ts",
+      "moduleId": "synergy",
+      "role": "implementation",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/deck-analysis/02-advanced-analysis/synergies/engine/forge-token-matcher.ts",
+      "moduleId": "synergy",
+      "role": "implementation",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/deck-analysis/02-advanced-analysis/synergies/engine/matchers/event-bus-matcher.ts",
+      "moduleId": "synergy",
+      "role": "implementation",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/deck-analysis/02-advanced-analysis/synergies/engine/matchers/zone-and-topdeck-matcher.ts",
+      "moduleId": "synergy",
+      "role": "implementation",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/deck-analysis/02-advanced-analysis/synergies/engine/matchers/resource-and-scaling-matcher.ts",
+      "moduleId": "synergy",
+      "role": "implementation",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/deck-analysis/02-advanced-analysis/synergies/engine/matchers/multiplier-matcher.ts",
+      "moduleId": "synergy",
+      "role": "implementation",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/deck-analysis/02-advanced-analysis/synergies/engine/matchers/topdeck-and-opponent-matcher.ts",
+      "moduleId": "synergy",
+      "role": "implementation",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/deck-analysis/02-advanced-analysis/synergies/engine/matchers/anti-synergy-matcher.ts",
+      "moduleId": "synergy",
+      "role": "implementation",
+      "placement": "module-owned"
+    },
+    {
       "path": "src/modules/deck-analysis/02-advanced-analysis/__tests__/forge-synergy-engine.test.ts",
+      "moduleId": "synergy",
+      "role": "test",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/deck-analysis/02-advanced-analysis/__tests__/forge-synergy-v7-foundation.test.ts",
+      "moduleId": "synergy",
+      "role": "test",
+      "placement": "module-owned"
+    },
+    {
+      "path": "src/modules/deck-analysis/02-advanced-analysis/__tests__/forge-synergy-v7-channels.test.ts",
       "moduleId": "synergy",
       "role": "test",
       "placement": "module-owned"

@@ -4,6 +4,10 @@ import type { CommanderPolicy, ResolvedDeckDraft, ResolvedDeckSnapshot } from "@
 import { buildBasicAnalysisV2, type BasicAnalysisHandoffV7 } from "@/modules/deck-analysis/01-basic-analysis/basic-v2";
 import type { IntrinsicCapabilitySet } from "@/modules/deck-analysis/01-basic-analysis/contracts";
 import { buildMechanismsV2 } from "@/modules/deck-analysis/02-advanced-analysis/synergies/mechanism-engine-v2";
+import {
+  ForgeCatalogStore,
+  resolveDefaultForgeCatalogPath,
+} from "@/modules/data-foundation/forge-compiler/forge-catalog-store";
 import { projectInitialPlanInputV2 } from "@/modules/deck-analysis/02-advanced-analysis/initial-plan/plan-v2";
 import { groupComboRoutesV2, valueComboAssessmentV2, type ComboAssessmentV2Input } from "@/modules/deck-analysis/02-advanced-analysis/combos/combo-v2";
 import type { ComboOutlet } from "@/modules/deck-analysis/02-advanced-analysis/combos/fixed-combos";
@@ -149,7 +153,14 @@ function summarizeCase(cfg: CaseFiles) {
     manaModel: "producer-aware",
   });
 
-  const mechV2 = buildMechanismsV2(basicV2);
+  const forgeStore = new ForgeCatalogStore(resolveDefaultForgeCatalogPath(process.cwd()));
+  let mechV2;
+  try {
+    const forgeCardsByOracle = forgeStore.getByOracleIds(basicV2.cardFacts.map((c) => c.oracleId));
+    mechV2 = buildMechanismsV2(basicV2, { forgeCardsByOracle });
+  } finally {
+    forgeStore.close();
+  }
   const planInputV2 = projectInitialPlanInputV2(basicV2);
 
   const v1Roles = basicEvidence.handoff.capabilityFeatures.roles.length;

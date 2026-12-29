@@ -33,6 +33,10 @@ import { createLocalCardRepository, resolveDeckDraft } from "@/lib/workflow/node
 import { buildResolvedDeckSnapshot } from "@/lib/workflow/nodes/i04-snapshot-build";
 import { collectIntrinsicFacts } from "@/lib/analysis-v2/intrinsic-semantics/contracts";
 import {
+  ForgeCatalogStore,
+  resolveDefaultForgeCatalogPath,
+} from "@/modules/data-foundation/forge-compiler/forge-catalog-store";
+import {
   createD13DeckIdentity,
   externalComboProcedureSnapshotSchema,
 } from "@/lib/analysis-v2/combo-retrieval-v2";
@@ -995,8 +999,17 @@ async function runM2Sample(
       };
     }
 
+    const forgeStore = new ForgeCatalogStore(resolveDefaultForgeCatalogPath(REPO_ROOT));
+    let forgeCardsByOracle;
+    try {
+      forgeCardsByOracle = forgeStore.getByOracleIds(basic.cardFacts.map((c) => c.oracleId));
+    } finally {
+      forgeStore.close();
+    }
+
     const baseRegistry = createAdvancedV2Registry({
       initialPlanImporter: () => s24Pkg.response,
+      forgeCardsByOracle,
       ...(useDeterministicS23
         ? { comboEvaluationMode: "deterministic-spellbook-v1" as const, spellbookMetadata }
         : s23Assessments

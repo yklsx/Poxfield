@@ -671,6 +671,7 @@ describe("Module 2 V2 upgrades (S-21@6.0.0, D-13@2.1.0, S-23@4.0.0, S-24@4.0.0, 
         expect(() => validateAdvancedInputsV2({ basic, comboSource: emptySource })).toThrow();
       const registry = createAdvancedV2Registry({
         roleAware,
+        allowLegacyMechanismFallbackForTests: true,
         initialPlanImporter: () => ({
           schemaVersion: "InitialPlanResponse@2",
           phases: [
@@ -3738,7 +3739,10 @@ describe("Module 2 V2 upgrades (S-21@6.0.0, D-13@2.1.0, S-23@4.0.0, S-24@4.0.0, 
     });
 
     // Missing comboAssessments callback on non-empty candidates -> MUST reject!
-    const missingReg = createAdvancedV2Registry({ initialPlanImporter: planStub });
+    const missingReg = createAdvancedV2Registry({
+      initialPlanImporter: planStub,
+      allowLegacyMechanismFallbackForTests: true,
+    });
     const missingCompiled = compileWorkflow(ADVANCED_WORKFLOW_V2, missingReg);
     await expect(
       executeWorkflow(
@@ -3755,6 +3759,7 @@ describe("Module 2 V2 upgrades (S-21@6.0.0, D-13@2.1.0, S-23@4.0.0, S-24@4.0.0, 
     // Mismatched component identity -> MUST reject!
     const badCompReg = createAdvancedV2Registry({
       initialPlanImporter: planStub,
+      allowLegacyMechanismFallbackForTests: true,
       comboAssessments: (ret) =>
         ret.candidates.map((c) => ({
           candidateId: c.candidateId,
@@ -4666,7 +4671,7 @@ describe("Module 2 V2 upgrades (S-21@6.0.0, D-13@2.1.0, S-23@4.0.0, S-24@4.0.0, 
     });
 
     const mech = buildMechanismsV2(basic62);
-    expect(mech.nodeVersion).toBe("6.4.0");
+    expect(mech.nodeVersion).toBe("7.0.0");
     expect(mech.scoringPolicyVersion).toBe("SynergyBaseScorePolicy@1");
 
     // 1. Deserted Temple -> Baldur's Gate MUST exist; Deserted Temple -> Quiet Gate (1-mana land) MUST NOT!
@@ -4830,6 +4835,7 @@ describe("Module 2 V2 upgrades (S-21@6.0.0, D-13@2.1.0, S-23@4.0.0, S-24@4.0.0, 
     // 1. M2-INPUT blocks malformed/mismatched comboSource BEFORE S-24 or S-21 ever runs
     let planImporterCalled = false;
     const guardReg = createAdvancedV2Registry({
+      allowLegacyMechanismFallbackForTests: true,
       initialPlanImporter: () => {
         planImporterCalled = true;
         return {};
@@ -4890,6 +4896,7 @@ describe("Module 2 V2 upgrades (S-21@6.0.0, D-13@2.1.0, S-23@4.0.0, S-24@4.0.0, 
       pointer: cmdDef.pointer,
     });
     const fullReg = createAdvancedV2Registry({
+      allowLegacyMechanismFallbackForTests: true,
       initialPlanImporter: () => ({
         schemaVersion: "InitialPlanResponse@2",
         phases: [

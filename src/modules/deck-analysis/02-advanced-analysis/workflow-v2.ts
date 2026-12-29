@@ -562,6 +562,8 @@ export function createAdvancedV2Registry(params: {
     timeoutMs?: number;
   };
   forgeCardsByOracle?: ReadonlyMap<string, ForgeCardIR>;
+  /** @internal Frozen legacy test opt-in only. Production callers must supply non-empty forgeCardsByOracle. */
+  allowLegacyMechanismFallbackForTests?: boolean;
 }) {
   if (!params.initialPlanImporter && !params.initialPlanProvider) {
     throw new Error(
@@ -762,6 +764,14 @@ export function createAdvancedV2Registry(params: {
       writes: { mechanisms: "MechanismsV2@1" },
       execute: (raw) => {
         const { basic } = basicOnlySchema.parse(raw);
+        if (
+          (!params.forgeCardsByOracle || params.forgeCardsByOracle.size === 0) &&
+          !params.allowLegacyMechanismFallbackForTests
+        ) {
+          throw new Error(
+            `S-21@${MECHANISM_ENGINE_V2_VERSION} requires non-empty forgeCardsByOracle in workflow-v2 entrypoints (legacy fallback is frozen for legacy tests only).`,
+          );
+        }
         return {
           mechanisms: buildMechanismsV2(basic, { forgeCardsByOracle: params.forgeCardsByOracle }),
         };
@@ -867,6 +877,8 @@ export function createAdvancedV4Registry(params: {
     timeoutMs?: number;
   };
   forgeCardsByOracle?: ReadonlyMap<string, ForgeCardIR>;
+  /** @internal Frozen legacy test opt-in only. Production callers must supply non-empty forgeCardsByOracle. */
+  allowLegacyMechanismFallbackForTests?: boolean;
 }) {
   if (!params.initialPlanImporter && !params.initialPlanProvider) {
     throw new Error(
@@ -1064,6 +1076,14 @@ export function createAdvancedV4Registry(params: {
       writes: { mechanisms: "MechanismsV2@1" },
       execute: (raw) => {
         const { basic } = basicOnlySchema.parse(raw);
+        if (
+          (!params.forgeCardsByOracle || params.forgeCardsByOracle.size === 0) &&
+          !params.allowLegacyMechanismFallbackForTests
+        ) {
+          throw new Error(
+            `S-21@${MECHANISM_ENGINE_V2_VERSION} requires non-empty forgeCardsByOracle in workflow-v2 entrypoints (legacy fallback is frozen for legacy tests only).`,
+          );
+        }
         return {
           mechanisms: buildMechanismsV2(basic, { forgeCardsByOracle: params.forgeCardsByOracle }),
         };

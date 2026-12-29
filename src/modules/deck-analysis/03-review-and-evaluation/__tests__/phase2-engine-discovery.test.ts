@@ -774,6 +774,7 @@ describe("Phase 2: S-25 Engine Discovery, A-31 Batched Audit, A-32 Closure, and 
 
     // Verify ADVANCED_WORKFLOW_V4 compiles with S-24 || ([S-21 || D-13->S-23] -> S-25) -> M2-HANDOFF
     const v4Registry = createAdvancedV4Registry({
+      allowLegacyMechanismFallbackForTests: true,
       initialPlanImporter: () => ({
         schemaVersion: "InitialPlanResponse@2",
         phases: advanced.initialPlan.phases.map(({ phase, description, evidence }) => ({

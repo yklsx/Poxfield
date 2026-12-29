@@ -8,8 +8,8 @@
 
 | 文件 | 用途 | 放置方式 |
 |---|---|---|
-| [mechanism-engine-v2.ts](../../../../../src/modules/deck-analysis/02-advanced-analysis/synergies/mechanism-engine-v2.ts) | S-21@6.2.0 零模型倒排索引协同/反协同/等价折叠/多跳链与候选环发现（含净产正费重置、负面代价排除、鹏洛客翻倍与全局去重） | 模块实现 |
-| [synergy-scoring-v2.ts](../../../../../src/modules/deck-analysis/02-advanced-analysis/synergies/synergy-scoring-v2.ts) | SynergyBaseScorePolicy@1 内部边级协同/反协同基础评分（方案 A 独立相对量纲 `(0, 1.0]`，收益 × 异能级重复性 × 方向感知难度） | 模块实现 |
+| [mechanism-engine-v2.ts](../../../../../src/modules/deck-analysis/02-advanced-analysis/synergies/mechanism-engine-v2.ts) | S-21@7.0.0 零模型倒排索引协同/反协同/等价折叠/多跳链与候选环发现入口（Forge 原生路径为生产主路径，旧路径冻结仅保留给旧单测） | 模块实现 |
+| [synergy-scoring-v2.ts](../../../../../src/modules/deck-analysis/02-advanced-analysis/synergies/synergy-scoring-v2.ts) | SynergyBaseScorePolicy@1 内部边级协同/反协同基础评分（独立相对量纲 `(0, 1.0]`，支持 ForgeCardIR@1 原生打分、combatDamageOnly、oncePerTurn 衰减、非施放载体 Axis 3 豁免与单源特异性衰减） | 模块实现 |
 | [scripts/check-analysis-s22-gate.ts](../../../../../scripts/check-analysis-s22-gate.ts) | 命令/脚本 | 保留原路径及源码身份 |
 | [src/lib/analysis-v2/__fixtures__/mechanism-fixture.ts](../../../../../src/lib/analysis-v2/__fixtures__/mechanism-fixture.ts) | 实现 | 保留原路径及源码身份 |
 | [src/lib/analysis-v2/mechanism-analysis.test.ts](../../../../../src/lib/analysis-v2/mechanism-analysis.test.ts) | 测试 | 保留原路径及源码身份 |
@@ -31,11 +31,21 @@
 | [src/lib/analysis-v2/mechanism-candidates.test.ts](../../../../../src/lib/analysis-v2/mechanism-candidates.test.ts) | `test` | `provenance-sensitive-original` |
 | [src/lib/analysis-v2/mechanism-candidates.ts](../../../../../src/lib/analysis-v2/mechanism-candidates.ts) | `implementation` | `provenance-sensitive-original` |
 | [src/modules/deck-analysis/02-advanced-analysis/__tests__/forge-synergy-engine.test.ts](../../../../../src/modules/deck-analysis/02-advanced-analysis/__tests__/forge-synergy-engine.test.ts) | `test` | `module-owned` |
+| [src/modules/deck-analysis/02-advanced-analysis/__tests__/forge-synergy-v7-channels.test.ts](../../../../../src/modules/deck-analysis/02-advanced-analysis/__tests__/forge-synergy-v7-channels.test.ts) | `test` | `module-owned` |
+| [src/modules/deck-analysis/02-advanced-analysis/__tests__/forge-synergy-v7-foundation.test.ts](../../../../../src/modules/deck-analysis/02-advanced-analysis/__tests__/forge-synergy-v7-foundation.test.ts) | `test` | `module-owned` |
 | [src/modules/deck-analysis/02-advanced-analysis/synergies/engine/anti-synergy-detector.ts](../../../../../src/modules/deck-analysis/02-advanced-analysis/synergies/engine/anti-synergy-detector.ts) | `implementation` | `module-owned` |
 | [src/modules/deck-analysis/02-advanced-analysis/synergies/engine/chain-and-anchor-synthesis.ts](../../../../../src/modules/deck-analysis/02-advanced-analysis/synergies/engine/chain-and-anchor-synthesis.ts) | `implementation` | `module-owned` |
 | [src/modules/deck-analysis/02-advanced-analysis/synergies/engine/core-synergy-detectors.ts](../../../../../src/modules/deck-analysis/02-advanced-analysis/synergies/engine/core-synergy-detectors.ts) | `implementation` | `module-owned` |
 | [src/modules/deck-analysis/02-advanced-analysis/synergies/engine/extended-synergy-detectors.ts](../../../../../src/modules/deck-analysis/02-advanced-analysis/synergies/engine/extended-synergy-detectors.ts) | `implementation` | `module-owned` |
+| [src/modules/deck-analysis/02-advanced-analysis/synergies/engine/forge-signal-index.ts](../../../../../src/modules/deck-analysis/02-advanced-analysis/synergies/engine/forge-signal-index.ts) | `implementation` | `module-owned` |
 | [src/modules/deck-analysis/02-advanced-analysis/synergies/engine/forge-synergy-engine.ts](../../../../../src/modules/deck-analysis/02-advanced-analysis/synergies/engine/forge-synergy-engine.ts) | `implementation` | `module-owned` |
+| [src/modules/deck-analysis/02-advanced-analysis/synergies/engine/forge-token-matcher.ts](../../../../../src/modules/deck-analysis/02-advanced-analysis/synergies/engine/forge-token-matcher.ts) | `implementation` | `module-owned` |
+| [src/modules/deck-analysis/02-advanced-analysis/synergies/engine/matchers/anti-synergy-matcher.ts](../../../../../src/modules/deck-analysis/02-advanced-analysis/synergies/engine/matchers/anti-synergy-matcher.ts) | `implementation` | `module-owned` |
+| [src/modules/deck-analysis/02-advanced-analysis/synergies/engine/matchers/event-bus-matcher.ts](../../../../../src/modules/deck-analysis/02-advanced-analysis/synergies/engine/matchers/event-bus-matcher.ts) | `implementation` | `module-owned` |
+| [src/modules/deck-analysis/02-advanced-analysis/synergies/engine/matchers/multiplier-matcher.ts](../../../../../src/modules/deck-analysis/02-advanced-analysis/synergies/engine/matchers/multiplier-matcher.ts) | `implementation` | `module-owned` |
+| [src/modules/deck-analysis/02-advanced-analysis/synergies/engine/matchers/resource-and-scaling-matcher.ts](../../../../../src/modules/deck-analysis/02-advanced-analysis/synergies/engine/matchers/resource-and-scaling-matcher.ts) | `implementation` | `module-owned` |
+| [src/modules/deck-analysis/02-advanced-analysis/synergies/engine/matchers/topdeck-and-opponent-matcher.ts](../../../../../src/modules/deck-analysis/02-advanced-analysis/synergies/engine/matchers/topdeck-and-opponent-matcher.ts) | `implementation` | `module-owned` |
+| [src/modules/deck-analysis/02-advanced-analysis/synergies/engine/matchers/zone-and-topdeck-matcher.ts](../../../../../src/modules/deck-analysis/02-advanced-analysis/synergies/engine/matchers/zone-and-topdeck-matcher.ts) | `implementation` | `module-owned` |
 | [src/modules/deck-analysis/02-advanced-analysis/synergies/engine/mechanism-contracts.ts](../../../../../src/modules/deck-analysis/02-advanced-analysis/synergies/engine/mechanism-contracts.ts) | `implementation` | `module-owned` |
 | [src/modules/deck-analysis/02-advanced-analysis/synergies/engine/selector-predicates.ts](../../../../../src/modules/deck-analysis/02-advanced-analysis/synergies/engine/selector-predicates.ts) | `implementation` | `module-owned` |
 | [src/modules/deck-analysis/02-advanced-analysis/synergies/mechanism-engine-v2.ts](../../../../../src/modules/deck-analysis/02-advanced-analysis/synergies/mechanism-engine-v2.ts) | `implementation` | `module-owned` |

@@ -18,7 +18,7 @@ import {
 } from "./mechanism-contracts";
 
 export function synthesizeChainsAndAnchors(ctx: MechanismEngineContext): MechanismsV2 {
-  const { basic, entries, oneShotDefIds, relationsByPair, spend, getComparisons } = ctx;
+  const { basic, oneShotDefIds, oncePerTurnDefIds, relationsByPair, spend, getComparisons } = ctx;
 
   const relationList = [...relationsByPair.values()].sort((a, b) =>
     a.relationId.localeCompare(b.relationId),
@@ -99,12 +99,37 @@ export function synthesizeChainsAndAnchors(ctx: MechanismEngineContext): Mechani
     dynamicOutByOracle.set(edge.from.oracleId, list);
   }
 
+  const cycleRespectsOncePerTurn = (edges: readonly (typeof dynamicLoopEdges)[number][]): boolean => {
+    if (!oncePerTurnDefIds || oncePerTurnDefIds.size === 0) return true;
+    const optOracles = new Set<string>();
+    for (const edge of edges) {
+      if (edge.from.definitionId && oncePerTurnDefIds.has(edge.from.definitionId)) {
+        optOracles.add(edge.from.oracleId);
+      }
+      if (edge.to.definitionId && oncePerTurnDefIds.has(edge.to.definitionId)) {
+        optOracles.add(edge.to.oracleId);
+      }
+    }
+    if (optOracles.size === 0) return true;
+    // Exception: allow cycle when a flicker-etb-synergy or copy-recovery edge resets the once-per-turn permanent.
+    for (const optOracleId of optOracles) {
+      const hasReset = edges.some(
+        (e) =>
+          (e.family === "flicker-etb-synergy" || e.family === "copy-recovery") &&
+          (e.to.oracleId === optOracleId || e.from.oracleId === optOracleId),
+      );
+      if (!hasReset) return false;
+    }
+    return true;
+  };
+
   for (const e1 of dynamicLoopEdges) {
     for (const e2 of dynamicOutByOracle.get(e1.to.oracleId) ?? []) {
       spend();
       if (!canContinueCausally(e1, e2)) continue;
 
       if (e2.to.oracleId === e1.from.oracleId && canContinueCausally(e2, e1)) {
+        if (!cycleRespectsOncePerTurn([e1, e2])) continue;
         const canonical = canonicalizeCycle([e1, e2]);
         const oracleIds = [...new Set(canonical.map((e) => e.from.oracleId))].sort();
         const relationIds = canonical.map((e) => e.relationId);
@@ -130,6 +155,7 @@ export function synthesizeChainsAndAnchors(ctx: MechanismEngineContext): Mechani
         spend();
         if (!canContinueCausally(e2, e3)) continue;
         if (e3.to.oracleId === e1.from.oracleId && canContinueCausally(e3, e1)) {
+          if (!cycleRespectsOncePerTurn([e1, e2, e3])) continue;
           const canonical = canonicalizeCycle([e1, e2, e3]);
           const oracleIds = [...new Set(canonical.map((e) => e.from.oracleId))].sort();
           if (oracleIds.length === 3) {
@@ -218,6 +244,7 @@ export function synthesizeChainsAndAnchors(ctx: MechanismEngineContext): Mechani
     relationList,
     basic,
     SYNERGY_BASE_SCORE_POLICY_V1,
+    ctx.forgeCardsByOracle,
   );
 
   // D1: Build bidirectional Synergy Anchors (CS Step 5.6: captures both incoming payoff hubs AND

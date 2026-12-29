@@ -18,6 +18,23 @@ export type ForgeSelectorEvalContext = {
   sourceOracleId?: string;
   zone?: "library" | "hand" | "battlefield" | "graveyard" | "exile" | "command" | "stack" | string;
   commanderMaxManaValue?: number;
+  /**
+   * - `"upper-bound"` (default, used by M1 B-01 tutor search pools): `null` counts as a match (`typed-upper-bound`).
+   * - `"strict-synergy"` (used by M2 S-21): three-state evaluation returning `"unconditional"`,
+   *   `"conditional"` (static predicates match, only dynamic board-state predicates remain), or rejected.
+   */
+  mode?: "upper-bound" | "strict-synergy";
+  /**
+   * Lowercased dominant creature subtypes inferred for the current deck (e.g., `"zombie"`, `"elf"`).
+   * Used in `"strict-synergy"` mode to evaluate `"Choose a creature type"` (`ChosenType`) selectors
+   * as `"conditional"` matches rather than rejecting all tribal payoffs.
+   */
+  dominantCreatureSubtypes?: ReadonlySet<string>;
+};
+
+export type ForgeSelectorStrictMatch = {
+  oracleId: string;
+  tier: "unconditional" | "conditional";
 };
 
 const PERMANENT_TYPES = new Set([
@@ -222,30 +239,142 @@ export function matchesForgeSelectorOnCard(
   return hasUnknown ? null : false;
 }
 
+const NONTOKEN_RAW_QUALIFIER_RX = /^(?:!token|nontoken)$/i;
+const CHOSEN_TYPE_RAW_QUALIFIER_RX = /^ChosenType$/i;
+
+function isDynamicBoardStatePredicate(predicate: ForgeSelectorPredicate): boolean {
+  if (predicate.kind === "state") return true;
+  if (predicate.kind === "numeric") {
+    return (
+      predicate.field === "counters" ||
+      predicate.field === "power" ||
+      predicate.field === "toughness"
+    );
+  }
+  return false;
+}
+
+function branchHasSubstantivePredicate(allOf: readonly ForgeSelectorPredicate[]): boolean {
+  return allOf.some((p) => {
+    if (p.kind === "any-object" || p.kind === "source-relation") return false;
+    if (p.kind === "object-kind" && p.operator === "is" && p.value === "card") return false;
+    return true;
+  });
+}
+
 /**
- * Evaluate a `ForgeSelectorAst@1` across an entire deck pool, returning matching oracle IDs
- * and whether the evaluation is `exact` vs `typed-upper-bound` (when dynamic/unknown qualifiers remain).
+ * Three-state strict evaluation for S-21 synergy detection:
+ * - `"unconditional"`: all predicates on at least one branch evaluate to `true` (no unresolved qualifiers, not bare `any-object`).
+ * - `"conditional"`: static predicates all match, no unresolved `rawQualifiers`, only dynamic board-state predicates (`attacking`, `tapped`, `counters`, `*` P/T) are unknown.
+ * - `null`: rejected (false, unresolved `rawQualifiers`, hand self-selection, or bare `any-object`).
+ */
+export function evaluateForgeSelectorStrictOnCard(
+  selector: ForgeSelectorAst,
+  card: Pick<CardFactProfile, "oracleId" | "layout" | "manaValue" | "keywords" | "faces">,
+  context: ForgeSelectorEvalContext = {},
+): "unconditional" | "conditional" | null {
+  if (selector.isPlayerSelector || selector.anyOf.length === 0) return null;
+  const faces = queryableForgeFacesForZone(card, context.zone);
+  if (faces.length === 0) return null;
+
+  let best: "unconditional" | "conditional" | null = null;
+  for (const face of faces) {
+    for (const branch of selector.anyOf) {
+      const hasChosenType = branch.rawQualifiers.some((q) =>
+        CHOSEN_TYPE_RAW_QUALIFIER_RX.test(q.trim()),
+      );
+      // Reject branches with unresolved rawQualifiers (excluding `!token`/`nonToken`, and `ChosenType` when dominant subtypes exist)
+      const unresolvedRaw = branch.rawQualifiers.filter(
+        (q) =>
+          !NONTOKEN_RAW_QUALIFIER_RX.test(q.trim()) &&
+          !CHOSEN_TYPE_RAW_QUALIFIER_RX.test(q.trim()),
+      );
+      if (unresolvedRaw.length > 0) continue;
+      if (hasChosenType) {
+        const dom = context.dominantCreatureSubtypes;
+        if (!dom || dom.size === 0) continue;
+        const isChangeling = card.keywords.some((k) => k.toLowerCase().trim() === "changeling");
+        const matchesChosen =
+          isChangeling || face.subtypes.some((s) => dom.has(s.toLowerCase()));
+        if (!matchesChosen) continue;
+      }
+      // Reject bare `any-object` / unconstrained `Card` branches (e.g., Scroll Rack `Card.YouOwn`)
+      if (!hasChosenType && !branchHasSubstantivePredicate(branch.allOf)) continue;
+
+      let branchFalse = false;
+      let branchRejected = false;
+      let branchDynamic = hasChosenType;
+      for (const pred of branch.allOf) {
+        const v = evaluateForgePredicate(pred, face, card, context);
+        if (v === false) {
+          branchFalse = true;
+          break;
+        }
+        if (v === null) {
+          if (isDynamicBoardStatePredicate(pred)) {
+            branchDynamic = true;
+          } else {
+            branchRejected = true;
+            break;
+          }
+        }
+      }
+      if (branchFalse || branchRejected) continue;
+      if (!branchDynamic) return "unconditional";
+      best = "conditional";
+    }
+  }
+  return best;
+}
+
+/**
+ * Evaluate a `ForgeSelectorAst@1` across an entire deck pool, returning matching oracle IDs,
+ * per-card match tiers, and whether the evaluation is `exact` vs `typed-upper-bound`.
  */
 export function evaluateForgeSelectorPool(
   selector: ForgeSelectorAst,
   candidates: readonly CardFactProfile[],
   context: ForgeSelectorEvalContext = {},
-): { matchingOracleIds: string[]; status: "exact" | "typed-upper-bound" } {
+): {
+  matchingOracleIds: string[];
+  matches: ForgeSelectorStrictMatch[];
+  status: "exact" | "typed-upper-bound";
+} {
   const matchingOracleIds: string[] = [];
+  const matches: ForgeSelectorStrictMatch[] = [];
   let hasUnknown = false;
+
+  if (context.mode === "strict-synergy") {
+    for (const card of candidates) {
+      const tier = evaluateForgeSelectorStrictOnCard(selector, card, context);
+      if (tier !== null) {
+        matchingOracleIds.push(card.oracleId);
+        matches.push({ oracleId: card.oracleId, tier });
+        if (tier === "conditional") hasUnknown = true;
+      }
+    }
+    return {
+      matchingOracleIds,
+      matches,
+      status: hasUnknown ? "typed-upper-bound" : "exact",
+    };
+  }
 
   for (const card of candidates) {
     const verdict = matchesForgeSelectorOnCard(selector, card, context);
     if (verdict === true) {
       matchingOracleIds.push(card.oracleId);
+      matches.push({ oracleId: card.oracleId, tier: "unconditional" });
     } else if (verdict === null) {
       hasUnknown = true;
       matchingOracleIds.push(card.oracleId);
+      matches.push({ oracleId: card.oracleId, tier: "conditional" });
     }
   }
 
   return {
     matchingOracleIds,
+    matches,
     status: hasUnknown ? "typed-upper-bound" : "exact",
   };
 }

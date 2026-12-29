@@ -5,6 +5,10 @@ import type { CommanderPolicy, ResolvedDeckDraft, ResolvedDeckSnapshot } from "@
 import { buildBasicAnalysisV2, type BasicAnalysisHandoffV7 } from "@/modules/deck-analysis/01-basic-analysis/basic-v2";
 import type { IntrinsicCapabilitySet } from "@/modules/deck-analysis/01-basic-analysis/contracts";
 import { buildMechanismsV2 } from "@/modules/deck-analysis/02-advanced-analysis/synergies/mechanism-engine-v2";
+import {
+  ForgeCatalogStore,
+  resolveDefaultForgeCatalogPath,
+} from "@/modules/data-foundation/forge-compiler/forge-catalog-store";
 import { assembleInitialPlanV2 } from "@/modules/deck-analysis/02-advanced-analysis/initial-plan/plan-v2";
 import {
   comboCandidateV3Schema,
@@ -156,7 +160,14 @@ function loadFrozenCaseAsV2(caseId: CaseConfig["caseId"]): {
     manaModel: "producer-aware",
   });
 
-  const mechanisms = buildMechanismsV2(basic);
+  const forgeStore = new ForgeCatalogStore(resolveDefaultForgeCatalogPath(process.cwd()));
+  let mechanisms;
+  try {
+    const forgeCardsByOracle = forgeStore.getByOracleIds(basic.cardFacts.map((c) => c.oracleId));
+    mechanisms = buildMechanismsV2(basic, { forgeCardsByOracle });
+  } finally {
+    forgeStore.close();
+  }
 
   // Lift frozen V1 InitialPlanCandidates into strict InitialPlanCandidates@2.
   const initialPlanRaw = {

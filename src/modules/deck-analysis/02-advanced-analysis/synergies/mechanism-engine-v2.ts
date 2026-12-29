@@ -68,6 +68,8 @@ export function buildMechanismsV2(
   if (options?.forgeCardsByOracle && options.forgeCardsByOracle.size > 0) {
     return buildMechanismsFromForgeIR(basic, options.forgeCardsByOracle);
   }
+  // Legacy path frozen (S-21@7.0.0 D1): retained exclusively for frozen legacy tests.
+  // Production entrypoints (`workflow-v2`, `workbench-analysis-runner`) fail-fast when Forge data is missing.
   const effectiveFacts = basic.cardFacts.map((fact) => {
     const intrinsicRow = basic.staticCharacteristics.intrinsic.cards.find(
       (r) => r.oracleId === fact.oracleId && r.zone === fact.zone,
