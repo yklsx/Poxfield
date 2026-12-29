@@ -5,14 +5,11 @@
 ## 当前基线
 
 - Corpus 版本：`2026-12-04.1`；
-- 10 副 MTGJSON 官方 Commander 预组，仓库内不包含私有玩家牌表；
-- 共 10 副；
-- split 保留 development、calibration 和 holdout 三组历史场景分区，只用于选择不同验收样本，不承载人工标签或统计校准语义；
+- 10 副 MTGJSON 官方 Commander 预组（公开仓库不包含私有玩家牌表）；
+- `split` 仅用于选择不同验收样本分组（`development` / `calibration` / `holdout`），不承载人工标签或统计校准语义；
 - 具体分组、来源、牌表文件和客观预期以 `manifest.json` 为准。
 
-当前正式门禁覆盖默认确定性工作流：文本导入、卡牌唯一解析、Commander 合法性、不可变快照、印刷事实、直接 Scryfall Oracle Tags 和法术力概率。Phase 3 已通过独立 Luna Gate 0～5 和冻结 artifact 纵向验收，并在 2026-09-05 用本 Corpus 的 Planeswalker Party 完成第三套 staged 模拟；在线语义质量仍未并入这条默认 Corpus 门禁，也不由 22/22 结果证明。
-
-官方预组和玩家牌表的客观字段不提供主观强度真值。项目不建设人工标签；角色、协同和游戏计划通过结构/证据 Gate 与 Codex EDH 评审验收，强度保持版本化启发式估计，Bracket 保持独立政策判断。
+当前确定性 Corpus 门禁覆盖文本导入、卡牌唯一解析、Commander 合法性、不可变快照、印刷事实、Scryfall `oracle_tags` 与基础法术力概率。官方预组和玩家牌表的客观字段不提供主观强度真值；强度保持版本化未校准启发式估计，Bracket 保持独立政策判断。
 
 ## 数据准入
 
@@ -40,7 +37,7 @@
 ## 命令
 
 ```powershell
-# 从 MTGJSON 重建来源明确的官方预组，需要网络
+# 从 MTGJSON 重建来源明确的官方预组（需要网络）
 .\scripts\pox-npm.ps1 run corpus:fetch
 
 # 导入默认本地私有牌表包（data/private-inputs/player-deck-bundle.txt）
@@ -53,6 +50,4 @@
 .\scripts\pox-npm.ps1 run corpus:test
 ```
 
-默认私有输入已从根目录 `temp` 迁至被 Git 忽略的 `data/private-inputs/player-deck-bundle.txt`；原始字节与修改时间保留。既有 manifest 的 `private-local://temp#segment-*` 是历史来源身份，保持原值，不因文件归整重新生成 manifest 或验收报告。导入命令会写入 Corpus，只在需要显式重建时运行。
-
-任一牌表失败时命令返回非零退出码，并且不得写入部分成功的 `latest-report.json`。开发新工作流节点前必须先运行该门禁。
+任一牌表失败时命令返回非零退出码，并且不得写入部分成功的 `latest-report.json`。
